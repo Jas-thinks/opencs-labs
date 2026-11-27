@@ -12,6 +12,7 @@ import sys
 from pathlib import Path
 
 import pytest
+import sqlalchemy as sa
 from sqlalchemy import create_engine, inspect
 
 BACKEND = Path(__file__).resolve().parents[1]
@@ -77,6 +78,70 @@ def test_migration_applies_on_sqlite(tmp_path, filename):
         "v_criterion_mastery",
     }:
         assert expected in views, f"missing view {expected}"
+
+
+def test_migration_adds_email_verification(tmp_path):
+    db_path = tmp_path / "migrate-verify.db"
+    url = f"sqlite:///{db_path}"
+    result = _alembic(url, "upgrade", "head")
+    assert result.returncode == 0, result.stderr
+
+    engine = create_engine(url)
+    inspector = inspect(engine)
+    tables = set(inspector.get_table_names())
+    user_columns = {column["name"] for column in inspector.get_columns("users")}
+    verification_columns = {
+        column["name"] for column in inspector.get_columns("email_verifications")
+    }
+    engine.dispose()
+
+    assert "email_verifications" in tables
+    assert "email_verified_at" in user_columns
+    assert "terms_accepted_at" in user_columns
+    assert {
+        "id",
+        "user_id",
+        "token_hash",
+        "expires_at",
+        "consumed_at",
+    } <= verification_columns
+
+
+def test_migration_backfills_existing_accounts_as_verified(tmp_path):
+    """Accounts created before verification existed must not be locked out."""
+    db_path = tmp_path / "migrate-backfill.db"
+    url = f"sqlite:///{db_path}"
+    # Stop one revision short, insert a password account, then finish the chain.
+    assert _alembic(url, "upgrade", "e5f6a7b8c9d0").returncode == 0
+
+    engine = create_engine(url)
+    with engine.begin() as connection:
+        connection.execute(
+            sa.text(
+                "INSERT INTO users (id, email, display_name, role, hub_username, "
+                "password_hash, is_active, preferences, created_at, updated_at) "
+                "VALUES (:id, :email, :name, 'student', :hub, :password_hash, 1, '{}', "
+                "'2026-01-01 00:00:00', '2026-01-01 00:00:00')"
+            ),
+            {
+                "id": "00000000-0000-0000-0000-000000000001",
+                "email": "legacy@test.local",
+                "name": "Legacy User",
+                "hub": "legacyuser",
+                "password_hash": "$2b$12$" + "x" * 53,
+            },
+        )
+    engine.dispose()
+
+    assert _alembic(url, "upgrade", "head").returncode == 0
+
+    engine = create_engine(url)
+    with engine.connect() as connection:
+        verified = connection.execute(
+            sa.text("SELECT email_verified_at FROM users WHERE email = 'legacy@test.local'")
+        ).scalar_one()
+    engine.dispose()
+    assert verified is not None
 
 
 def test_migration_downgrades_cleanly(tmp_path):

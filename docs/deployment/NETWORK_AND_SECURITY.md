@@ -78,13 +78,37 @@ the deployment knowingly runs `OPENCE_ENV=development` so that it can start at
 all. Consequences:
 
 - seeded accounts share one password (`opencs-demo`),
-- there is no self-service registration, but there is no institutional
-  identity either,
+- self-service registration is off by default in production; it must be
+  explicitly unlocked with `OPENCE_SELF_REGISTRATION_IN_PRODUCTION=true`, which
+  also forces email verification and a working SMTP relay (see below),
+- there is no institutional identity either,
 - anyone who can reach `:80` inside the docker bridge could log in as a demo
   user.
 
 This is acceptable **only** because nothing outside the host can reach the
 application. It must be replaced with OIDC before any exposure.
+
+### Self-service registration in production
+
+`Settings.validate_runtime()` refuses to start a production deployment with
+`OPENCE_AUTH_MODE=dev`, because that is password authentication on a live
+system. The single auditable way to allow it is:
+
+```bash
+OPENCE_SELF_REGISTRATION_IN_PRODUCTION=true
+OPENCE_REGISTRATION_ENABLED=true
+OPENCE_EMAIL_VERIFICATION_REQUIRED=true
+OPENCE_SMTP_HOST=smtp.example.edu
+```
+
+All four are required; any missing one is a startup error, not a warning.
+With verification on, a new account cannot sign in until the emailed link is
+used, so registration cannot be used to squat on addresses the registrant does
+not control. Every other production check (strong `OPENCE_JWT_SECRET`,
+`OPENCE_COOKIE_SECURE=true`, hub notebook backend and token) still applies.
+
+Turn it back off as soon as the institutional IdP is available: verified email
+is still weaker than federated identity.
 
 ## 4. Firewall notes
 

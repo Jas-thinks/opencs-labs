@@ -3,6 +3,8 @@ import { useAuth } from "../app/AuthContext";
 import { Layout } from "../app/Layout";
 import { Loading } from "../components/ui";
 import { Login } from "../features/auth/Login";
+import { Signup } from "../features/auth/Signup";
+import { VerifyEmail } from "../features/auth/VerifyEmail";
 import { LearnHome } from "../features/learning/LearnHome";
 import { LessonPage } from "../features/learning/LessonPage";
 import { PracticeHome } from "../features/practice/PracticeHome";
@@ -57,6 +59,8 @@ export function AppRoutes() {
   return (
     <Routes>
       <Route path="/login" element={loading ? <Loading /> : user ? <Landing /> : <Login />} />
+      <Route path="/signup" element={loading ? <Loading /> : user ? <Landing /> : <Signup />} />
+      <Route path="/verify-email" element={<VerifyEmail />} />
       <Route
         element={
           <Protected>

@@ -108,3 +108,21 @@ class FakeGrader:
 
     def available(self) -> bool:
         return True
+
+
+class FakeMailer:
+    """Captures verification links instead of delivering them."""
+
+    def __init__(self) -> None:
+        self.sent: list[dict[str, str]] = []
+        self.failure: Exception | None = None
+
+    def send_verification(self, *, to: str, link: str, display_name: str) -> None:
+        if self.failure is not None:
+            raise self.failure
+        self.sent.append({"to": to, "link": link, "display_name": display_name})
+
+    # test helper
+    def last_token(self) -> str:
+        link = self.sent[-1]["link"]
+        return link.split("token=", 1)[1]

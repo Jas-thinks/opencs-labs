@@ -5,6 +5,7 @@ import type {
   AssignmentOut,
   AttemptCreateResponse,
   AttemptOut,
+  AuthModeResponse,
   CategorySummary,
   CourseInput,
   CourseListResponse,
@@ -37,9 +38,11 @@ import type {
   PreviewResponse,
   QueueRow,
   ReadersResponse,
+  RegisterInput,
   RosterResponse,
   RubricOut,
   ServerStateOut,
+  SessionResponse,
   SnippetResponse,
   StartAssignmentOut,
   StudentDashboard,
@@ -130,12 +133,27 @@ function query(params: Record<string, string | number | boolean | undefined | nu
 export const api = {
   // auth
   login: (email: string, password: string) =>
-    request<{ user: UserOut; expires_in: number }>("/auth/login", {
+    request<SessionResponse>("/auth/login", {
       method: "POST",
       body: JSON.stringify({ email, password }),
     }),
+  register: (payload: RegisterInput) =>
+    request<SessionResponse>("/auth/register", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  verifyEmail: (token: string) =>
+    request<SessionResponse>("/auth/verify-email", {
+      method: "POST",
+      body: JSON.stringify({ token }),
+    }),
+  resendVerification: (email: string) =>
+    request<{ ok: boolean }>("/auth/resend-verification", {
+      method: "POST",
+      body: JSON.stringify({ email }),
+    }),
   logout: () => request<{ ok: boolean }>("/auth/logout", { method: "POST" }),
-  authMode: () => request<{ mode: string }>("/auth/mode"),
+  authMode: () => request<AuthModeResponse>("/auth/mode"),
 
   // profile
   me: () => request<UserOut>("/me"),

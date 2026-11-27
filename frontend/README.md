@@ -31,10 +31,11 @@ src/
 │   └── useAsync      small data-fetching hook
 ├── components/
 │   ├── ui            badges, progress, formatters, states
+│   ├── AuthShell     shared sign in / sign up / verify chrome
 │   ├── Blocks        renders authored lesson blocks
 │   └── Chart         dependency-free SVG chart renderer
 ├── features/
-│   ├── auth          Login
+│   ├── auth          Login, Signup, VerifyEmail
 │   ├── learning      LearnHome, LessonPage
 │   ├── practice      PracticeHome, ExercisePage
 │   ├── datasets      DatasetsHome, DatasetPage
@@ -48,6 +49,10 @@ src/
 - **Session** is an HttpOnly cookie; the client always sends
   `credentials: "include"` and never reads the token.
 - **401** clears the user and routes to `/login` via `onUnauthorized`.
+- **Registration** (`/signup`) creates a student account. When the backend
+  requires email verification it returns `verification_required: true` and no
+  session: the page switches to a "check your email" panel and `/verify-email`
+  completes the flow.
 - **Dataset snippets** are displayed and copied; the UI states clearly that
   they are never auto-executed. "Open in Notebook" opens JupyterLab; the
   student pastes and runs.
@@ -60,5 +65,7 @@ src/
 ## Tests
 
 `src/test/` covers the API client (credentials, query building, error mapping,
-204 handling), formatting helpers and the app shell (login redirect, catalogue
-render for a signed-in student) with `fetch` stubbed.
+204 handling), formatting helpers, the app shell (login redirect, catalogue
+render for a signed-in student), role-based navigation, notebook rendering, and
+the registration flow: field validation, duplicate-email and validation errors,
+password strength, the class-code join, and email verification end to end.

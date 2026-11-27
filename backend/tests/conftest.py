@@ -30,7 +30,7 @@ from app.learning.models import LearningPath, Lesson, Module
 from app.main import app as fastapi_app
 from app.practice.models import Exercise
 from app.users.models import User
-from tests.fakes import FakeGrader, FakeNotebookBackend
+from tests.fakes import FakeGrader, FakeMailer, FakeNotebookBackend
 
 PASSWORD = "test-password"
 _PASSWORD_HASH: str | None = None
@@ -90,8 +90,14 @@ def grader() -> FakeGrader:
 
 
 @pytest.fixture()
-def client(session_factory, backend, grader) -> Iterator[TestClient]:
+def mailer() -> FakeMailer:
+    return FakeMailer()
+
+
+@pytest.fixture()
+def client(session_factory, backend, grader, mailer) -> Iterator[TestClient]:
     from app.main import app
+    from app.integrations.mail import get_mailer
 
     def override_db():
         session = session_factory()
@@ -103,6 +109,7 @@ def client(session_factory, backend, grader) -> Iterator[TestClient]:
     app.dependency_overrides[get_db] = override_db
     app.dependency_overrides[get_notebook_backend] = lambda: backend
     app.dependency_overrides[get_grader] = lambda: grader
+    app.dependency_overrides[get_mailer] = lambda: mailer
     with TestClient(app) as test_client:
         yield test_client
     app.dependency_overrides.clear()

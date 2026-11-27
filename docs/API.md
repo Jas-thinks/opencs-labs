@@ -24,11 +24,58 @@ Interactive documentation is served at `GET /api/docs`.
 | Method | Path | Purpose |
 |---|---|---|
 | POST | `/auth/login` | Dev-mode email+password sign-in; sets the session cookie |
+| POST | `/auth/register` | Self-service sign-up; creates a student account |
+| POST | `/auth/verify-email` | Confirm the emailed registration link |
+| POST | `/auth/resend-verification` | Re-send the verification email |
 | POST | `/auth/token` | Exchange credentials for a bearer token (CLI, load tests) |
 | POST | `/auth/logout` | Clear the session cookie |
-| GET  | `/auth/mode` | The configured auth mode (`dev` / `oidc`) |
+| GET  | `/auth/mode` | `{ mode, registration, verification_required }` |
 
-`LoginResponse`: `{ user: UserOut, expires_in: number }`
+`LoginResponse`: `{ user: UserOut, expires_in: number, verification_required: boolean }`
+
+### `POST /auth/register`
+
+Body: `{ full_name, email, password, accept_terms }` — exactly these four
+fields. `role`, `hub_username`, `is_active`, `password_hash` and the
+verification timestamps are decided server-side and cannot be set from the
+request.
+
+| Status | Meaning |
+|---|---|
+| 201 | Account created. Sets the session cookie, unless verification is required |
+| 403 `FORBIDDEN` | Self-service registration is disabled for this deployment |
+| 409 `EMAIL_TAKEN` | An account with this email already exists |
+| 422 `VALIDATION_ERROR` | Bad email, weak password, blank name, or terms not accepted |
+| 429 `RATE_LIMITED` | More than `OPENCE_RATE_LIMIT_REGISTER_PER_MINUTE` per minute |
+| 503 `UPSTREAM_UNAVAILABLE` | Verification email could not be sent; the account was rolled back |
+
+Password policy: at least 8 characters, at least one letter and one digit, at
+most 72 bytes (bcrypt's limit).
+
+When email verification is enabled the account is created **without** a
+session and the response carries `verification_required: true`. The account
+cannot sign in until the emailed link is used.
+
+### `POST /auth/verify-email`
+
+Body: `{ token }`. Success returns `LoginResponse` and sets the session cookie,
+so confirming the address signs the user in. Unknown, expired and already-used
+tokens all return `400 INVALID_VERIFICATION_TOKEN` with the same message.
+
+### `POST /auth/resend-verification`
+
+Body: `{ email }`. Always returns `{ "ok": true }` — it never reveals whether
+the address exists. Rate limited by
+`OPENCE_RATE_LIMIT_RESEND_VERIFICATION_PER_MINUTE`. No-op for unknown or
+already-verified addresses.
+
+### Production registration
+
+Registration is refused in production unless
+`OPENCE_SELF_REGISTRATION_IN_PRODUCTION=true`, which additionally requires
+`OPENCE_REGISTRATION_ENABLED=true`, `OPENCE_EMAIL_VERIFICATION_REQUIRED=true`
+and a configured `OPENCE_SMTP_HOST`. See
+`docs/deployment/NETWORK_AND_SECURITY.md`.
 
 ## Profile
 

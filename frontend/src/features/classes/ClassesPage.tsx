@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { api } from "../../api/client";
 import type { CourseOut } from "../../api/types";
 import { useAuth } from "../../app/AuthContext";
@@ -17,9 +17,13 @@ export function isStaffRole(role: string | undefined): boolean {
 export function ClassesPage() {
   const { mode, user } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const courses = useAsync(() => api.courses(), []);
   const queue = useAsync(() => (mode === "teach" ? api.gradingQueue() : Promise.resolve(null)), [mode]);
   const [creating, setCreating] = useState(false);
+
+  // Registration redirects here when the optional class code could not be used.
+  const joinWarning = (location.state as { joinWarning?: string } | null)?.joinWarning ?? null;
 
   if (courses.loading) return <Loading label="Loading classes…" />;
   if (courses.error) return <ErrorBox error={courses.error} retry={courses.reload} />;
@@ -50,6 +54,8 @@ export function ClassesPage() {
           </button>
         )}
       </header>
+
+      {joinWarning && <div className="notice notice-warn">{joinWarning}</div>}
 
       {mode === "learn" && <JoinClass onJoined={(course) => navigate(`/classes/${course.id}/stream`)} />}
 

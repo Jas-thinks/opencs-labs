@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { api, onUnauthorized } from "../api/client";
-import type { UserOut } from "../api/types";
+import type { RegisterInput, UserOut } from "../api/types";
 
 export type Mode = "teach" | "learn";
 
@@ -15,6 +15,8 @@ interface AuthContextValue {
   mode: Mode;
   setMode: (mode: Mode) => void;
   signIn: (email: string, password: string) => Promise<void>;
+  /** Resolves to true when the account needs email verification before sign-in. */
+  signUp: (input: RegisterInput) => Promise<boolean>;
   signOut: () => Promise<void>;
   refresh: () => Promise<void>;
 }
@@ -76,6 +78,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(result.user);
   }, []);
 
+  const signUp = useCallback(async (input: RegisterInput) => {
+    const result = await api.register(input);
+    if (result.verification_required) {
+      // No session yet: the emailed link has to be used first.
+      return true;
+    }
+    setUser(result.user);
+    return false;
+  }, []);
+
   const signOut = useCallback(async () => {
     try {
       await api.logout();
@@ -85,8 +97,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo(
-    () => ({ user, loading, isTeacher, canSwitch, mode, setMode, signIn, signOut, refresh }),
-    [user, loading, isTeacher, canSwitch, mode, setMode, signIn, signOut, refresh],
+    () => ({ user, loading, isTeacher, canSwitch, mode, setMode, signIn, signUp, signOut, refresh }),
+    [user, loading, isTeacher, canSwitch, mode, setMode, signIn, signUp, signOut, refresh],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

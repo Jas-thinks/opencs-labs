@@ -14,6 +14,7 @@ from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from fastapi.encoders import jsonable_encoder
 from sqlalchemy import text
 
 from app import __version__
@@ -150,13 +151,16 @@ def create_app() -> FastAPI:
 
 
 async def _validation_handler(request: Request, exc: RequestValidationError) -> JSONResponse:
+    # ``exc.errors()`` carries the original exception object in ``ctx.error``
+    # for custom validators; jsonable_encoder strips it to a JSON-safe shape so
+    # the 422 envelope can always be serialised.
     return JSONResponse(
         status_code=422,
         content={
             "error": {
                 "code": "VALIDATION_ERROR",
                 "message": "The request payload or query is invalid",
-                "details": {"issues": exc.errors()},
+                "details": {"issues": jsonable_encoder(exc.errors())},
             }
         },
     )

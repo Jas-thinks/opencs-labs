@@ -21,7 +21,7 @@ from app.notebooks.models import (  # noqa: F401
 from app.notifications.models import Notification  # noqa: F401
 from app.practice.models import Exercise, PracticeAttempt  # noqa: F401
 from app.stream.models import CoursePost, CoursePostAttachment, PostRead  # noqa: F401
-from app.users.models import User  # noqa: F401
+from app.users.models import EmailVerification, User  # noqa: F401
 
 __all__ = [
     "Assignment",
@@ -30,6 +30,7 @@ __all__ = [
     "CoursePostAttachment",
     "Dataset",
     "DatasetVersion",
+    "EmailVerification",
     "Enrollment",
     "Exercise",
     "GradeCriterionScore",

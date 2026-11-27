@@ -120,10 +120,31 @@ class Settings(BaseSettings):
 
     # --- auth ------------------------------------------------------------
     auth_mode: Literal["dev", "oidc"] = "dev"
+    # Self-service sign-up. Honoured in development whenever auth_mode == "dev";
+    # in production it additionally requires self_registration_in_production.
+    registration_enabled: bool = True
+    # Explicit, auditable acknowledgement that password accounts may be created
+    # on a deployed system. Off by default: production authenticates through the
+    # institution's identity provider. Turning this on also forces email
+    # verification and a working SMTP relay (see validate_runtime).
+    self_registration_in_production: bool = False
     oidc_issuer: str = ""
     oidc_client_id: str = ""
     oidc_client_secret: str = ""
     oidc_scopes: str = "openid email profile"
+
+    # --- registration email verification ---------------------------------
+    # When true, a new account cannot sign in until the emailed link is used.
+    # Forced on by the production guard when self-registration is enabled.
+    email_verification_required: bool = False
+    email_verification_ttl_seconds: int = 24 * 60 * 60
+    email_verify_path: str = "/verify-email"
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_username: str = ""
+    smtp_password: str = ""
+    smtp_from: str = "no-reply@opencs.local"
+    smtp_starttls: bool = True
 
     # --- grading ---------------------------------------------------------
     # docker     = local dev / single-host Compose (needs the Docker socket)
@@ -153,6 +174,8 @@ class Settings(BaseSettings):
     rate_limit_launch_per_minute: int = 10
     rate_limit_evaluate_per_minute: int = 6
     rate_limit_autosave_per_minute: int = 12
+    rate_limit_register_per_minute: int = 5
+    rate_limit_resend_verification_per_minute: int = 3
 
     # --- capacity --------------------------------------------------------
     max_active_sessions: int = 450
@@ -253,8 +276,30 @@ class Settings(BaseSettings):
                 problems.append("notebook backend must be 'hub' in production")
             if not (self.jupyterhub_api_token or self.jupyterhub_shards.strip()):
                 problems.append("OPENCE_JUPYTERHUB_API_TOKEN is required in production")
-            if self.auth_mode == "dev":
+            if self.auth_mode == "dev" and not self.self_registration_in_production:
                 problems.append("dev password authentication cannot be used in production")
+            if self.self_registration_in_production:
+                # Password accounts on a deployed system are only acceptable with
+                # a verified email address and a relay that can send the link.
+                if self.auth_mode != "dev":
+                    problems.append(
+                        "OPENCE_SELF_REGISTRATION_IN_PRODUCTION only creates password "
+                        "accounts; set OPENCE_AUTH_MODE=dev or turn it off"
+                    )
+                if not self.registration_enabled:
+                    problems.append(
+                        "OPENCE_SELF_REGISTRATION_IN_PRODUCTION requires "
+                        "OPENCE_REGISTRATION_ENABLED=true"
+                    )
+                if not self.email_verification_required:
+                    problems.append(
+                        "OPENCE_SELF_REGISTRATION_IN_PRODUCTION requires "
+                        "OPENCE_EMAIL_VERIFICATION_REQUIRED=true"
+                    )
+                if not self.smtp_host:
+                    problems.append(
+                        "OPENCE_SELF_REGISTRATION_IN_PRODUCTION requires OPENCE_SMTP_HOST"
+                    )
         try:
             shards = self.hub_shards
         except ValueError as exc:

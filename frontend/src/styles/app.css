@@ -400,6 +400,25 @@ p {
   box-shadow: 0 0 0 3px rgba(91, 140, 255, 0.15);
 }
 
+.input[aria-invalid="true"],
+.select[aria-invalid="true"],
+.textarea[aria-invalid="true"] {
+  border-color: var(--red);
+}
+
+.input[aria-invalid="true"]:focus,
+.select[aria-invalid="true"]:focus,
+.textarea[aria-invalid="true"]:focus {
+  box-shadow: 0 0 0 3px rgba(242, 96, 107, 0.16);
+}
+
+.input:disabled,
+.select:disabled,
+.textarea:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
 /* ---- code ---- */
 .code-block {
   background: #070c18;
@@ -1190,3 +1209,120 @@ a.work-row:hover,
   flex: 1;
   border-top: 1px solid var(--border);
 }
+
+/* --- auth pages (sign in, sign up, verify email) ---------------------------- */
+.auth-shell {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background:
+    radial-gradient(1000px 500px at 50% -10%, rgba(91, 140, 255, 0.18), transparent), var(--bg);
+}
+
+@media (max-width: 520px) {
+  .auth-shell {
+    padding: 16px;
+    place-items: start center;
+  }
+
+  .auth-shell .card {
+    padding: 18px;
+  }
+
+  .strength-track {
+    max-width: 120px;
+  }
+}
+
+/* --- sign-up form ----------------------------------------------------------- */
+.pw-wrap {
+  position: relative;
+  display: block;
+}
+
+.pw-toggle {
+  position: absolute;
+  top: 50%;
+  right: 8px;
+  transform: translateY(-50%);
+  border: 0;
+  background: transparent;
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 4px 7px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.pw-toggle:hover {
+  color: var(--text);
+  background: var(--bg-raised);
+}
+
+.pw-wrap .input {
+  padding-right: 62px;
+}
+
+.strength {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-top: 2px;
+}
+
+.strength-track {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+  flex: 1;
+  max-width: 168px;
+}
+
+.strength-seg {
+  height: 4px;
+  border-radius: 999px;
+  background: var(--border-strong);
+  transition: background 140ms ease;
+}
+
+.strength-seg.is-weak {
+  background: var(--red);
+}
+
+.strength-seg.is-fair {
+  background: var(--amber);
+}
+
+.strength-seg.is-good,
+.strength-seg.is-strong {
+  background: var(--green);
+}
+
+.field-hint {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-dim);
+}
+
+.field-error {
+  font-size: 12.5px;
+  color: var(--red);
+}
+
+.check {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  cursor: pointer;
+  line-height: 1.5;
+}
+
+.check input {
+  margin: 2px 0 0;
+  accent-color: var(--accent);
+  flex: none;
+}
+

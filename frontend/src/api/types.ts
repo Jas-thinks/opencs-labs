@@ -23,6 +23,27 @@ export interface UserOut {
   teaching?: TeachingSummary;
 }
 
+export interface RegisterInput {
+  full_name: string;
+  email: string;
+  password: string;
+  accept_terms: boolean;
+}
+
+/** `POST /auth/login`, `/auth/register` and `/auth/verify-email`. */
+export interface SessionResponse {
+  user: UserOut;
+  expires_in: number;
+  /** Set by registration when the account cannot sign in until it is verified. */
+  verification_required?: boolean;
+}
+
+export interface AuthModeResponse {
+  mode: string;
+  registration: boolean;
+  verification_required: boolean;
+}
+
 export interface LessonProgressOut {
   status: string;
   last_section: string | null;

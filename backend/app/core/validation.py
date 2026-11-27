@@ -27,3 +27,21 @@ def validate_email(value: str) -> str:
 
 
 EmailAddress = Annotated[str, AfterValidator(validate_email)]
+
+
+def validate_password(value: str) -> str:
+    """Registration password policy.
+
+    bcrypt hashes at most 72 bytes, so longer input is rejected rather than
+    silently truncated.
+    """
+    if len(value.encode("utf-8")) > 72:
+        raise ValueError("password must be at most 72 bytes")
+    if len(value) < 8:
+        raise ValueError("password must be at least 8 characters")
+    if not re.search(r"[A-Za-z]", value) or not re.search(r"\d", value):
+        raise ValueError("password must contain a letter and a number")
+    return value
+
+
+StrongPassword = Annotated[str, AfterValidator(validate_password)]
