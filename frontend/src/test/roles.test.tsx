@@ -33,6 +33,8 @@ function stub(me: object, role: string) {
   const routes: [string, () => Response][] = [
     ["/api/v1/me/notifications/count", () => json({ unread: 3 })],
     ["/api/v1/me/home", () => json({ courses: [], due_soon: [], posts: [], feedback: [] })],
+    ["/api/v1/learning/paths", () => json({ paths: [], total_lessons: 0, completed_lessons: 0 })],
+    ["/api/v1/practice/progress", () => json({ topics: [], total_exercises: 0, completed_exercises: 0 })],
     ["/api/v1/me", () => json(me)],
     ["/api/v1/teaching/queue", () => json({ items: [] })],
     ["/api/v1/courses/c1/posts", () => json({ posts: [], next_cursor: null })],

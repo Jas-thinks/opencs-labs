@@ -45,9 +45,9 @@ function LongText({ text, className }: { text: string; className: string }) {
 export function SandboxedHtml({ html }: { html: string }) {
   const [tall, setTall] = useState(false);
   const doc = `<!doctype html><html><head><meta charset="utf-8"><style>
-    body{font:13px system-ui,sans-serif;color:#e7ecf5;background:#0e1526;margin:8px}
-    table{border-collapse:collapse}td,th{border:1px solid #2f4166;padding:3px 7px;text-align:right}
-    th{background:#182241}</style></head><body>${html}</body></html>`;
+    body{font:13px system-ui,sans-serif;color:#202020;background:#ffffff;margin:8px}
+    table{border-collapse:collapse}td,th{border:1px solid #d8d8d8;padding:3px 7px;text-align:right}
+    th{background:#f4f4f7}</style></head><body>${html}</body></html>`;
   return (
     <div className="nb-html">
       <iframe

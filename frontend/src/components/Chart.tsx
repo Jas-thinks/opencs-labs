@@ -8,7 +8,7 @@ interface ChartSpec {
   data: Record<string, unknown>[];
 }
 
-const PALETTE = ["#5b8cff", "#35d0a0", "#f0b429", "#a78bfa", "#f2606b", "#38bdf8", "#fb923c"];
+const PALETTE = ["#702dff", "#12805c", "#9a6b00", "#962dff", "#d32f2f", "#3366cc", "#c2410c"];
 
 function numeric(value: unknown): number | null {
   if (typeof value === "number" && Number.isFinite(value)) return value;
@@ -117,10 +117,10 @@ export function Chart({ spec, title, caption }: { spec: ChartSpec; title: string
                 x2={width - pad.right}
                 y1={sy(tick)}
                 y2={sy(tick)}
-                stroke="#1d2942"
+                stroke="var(--chart-grid)"
                 strokeWidth={1}
               />
-              <text x={pad.left - 8} y={sy(tick) + 4} textAnchor="end" fontSize={10} fill="#6b7a9b">
+              <text x={pad.left - 8} y={sy(tick) + 4} textAnchor="end" fontSize={10} fill="var(--text-dim)">
                 {tick.toFixed(tick % 1 === 0 ? 0 : 1)}
               </text>
             </g>
@@ -132,13 +132,13 @@ export function Chart({ spec, title, caption }: { spec: ChartSpec; title: string
               y={height - pad.bottom + 18}
               textAnchor="middle"
               fontSize={10}
-              fill="#6b7a9b"
+              fill="var(--text-dim)"
             >
               {tick.toFixed(tick % 1 === 0 ? 0 : 1)}
             </text>
           ))}
-          <line x1={pad.left} x2={width - pad.right} y1={height - pad.bottom} y2={height - pad.bottom} stroke="#2f4166" />
-          <line x1={pad.left} x2={pad.left} y1={pad.top} y2={height - pad.bottom} stroke="#2f4166" />
+          <line x1={pad.left} x2={width - pad.right} y1={height - pad.bottom} y2={height - pad.bottom} stroke="var(--chart-axis)" />
+          <line x1={pad.left} x2={pad.left} y1={pad.top} y2={height - pad.bottom} stroke="var(--chart-axis)" />
 
           {spec.type === "scatter" &&
             groups.map((group, groupIndex) => (
@@ -203,7 +203,7 @@ export function Chart({ spec, title, caption }: { spec: ChartSpec; title: string
             })}
 
           {/* axis labels */}
-          <text x={(pad.left + width - pad.right) / 2} y={height - 6} textAnchor="middle" fontSize={11} fill="#93a1bd">
+          <text x={(pad.left + width - pad.right) / 2} y={height - 6} textAnchor="middle" fontSize={11} fill="var(--text-muted)">
             {spec.x}
           </text>
           <text
@@ -211,7 +211,7 @@ export function Chart({ spec, title, caption }: { spec: ChartSpec; title: string
             y={(pad.top + height - pad.bottom) / 2}
             textAnchor="middle"
             fontSize={11}
-            fill="#93a1bd"
+            fill="var(--text-muted)"
             transform={`rotate(-90 14 ${(pad.top + height - pad.bottom) / 2})`}
           >
             {spec.y}

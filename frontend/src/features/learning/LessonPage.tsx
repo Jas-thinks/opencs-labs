@@ -155,8 +155,8 @@ export function LessonPage() {
           <h2 style={{ marginBottom: 6 }}>Takeaways</h2>
           <ul className="list-reset stack-sm">
             {(data.content.takeaways ?? []).map((item, index) => (
-              <li key={index} className="row" style={{ gap: 9, alignItems: "flex-start" }}>
-                <span style={{ color: "var(--accent-strong)" }}>•</span>
+              <li key={index} className="takeaway">
+                <span className="takeaway-dot">•</span>
                 <span className="small">{item}</span>
               </li>
             ))}

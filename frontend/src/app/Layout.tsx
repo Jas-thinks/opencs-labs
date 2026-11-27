@@ -2,6 +2,7 @@ import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../app/AuthContext";
 import { Badge } from "../components/ui";
 import { NotificationBell } from "../features/notifications/NotificationBell";
+import { initials } from "../lib/name";
 
 type NavItem = { to: string; label: string; icon: string } | { section: string };
 
@@ -27,15 +28,6 @@ const STUDENT_NAV: NavItem[] = [
   { to: "/progress", label: "Progress", icon: "◫" },
 ];
 
-function initials(name: string): string {
-  return name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase() ?? "")
-    .join("");
-}
-
 export function Layout() {
   const { user, signOut, mode, setMode, canSwitch } = useAuth();
   const navigate = useNavigate();
@@ -49,7 +41,7 @@ export function Layout() {
         <div className="brand">
           <span className="brand-mark">O</span>
           <div>
-            <div style={{ lineHeight: 1.1 }}>OpenCS Labs</div>
+            <div className="brand-wordmark">OpenCS Labs</div>
             <div className="small dim" style={{ fontWeight: 500 }}>
               Data Analysis
             </div>
@@ -141,7 +133,7 @@ export function Layout() {
             {user && <NotificationBell />}
           </div>
         </header>
-        <main className="page">
+        <main className={`page${location.pathname === "/home" ? " page-wide" : ""}`}>
           {previewing && (
             <div className="notice notice-info small" style={{ marginBottom: 16 }}>
               Teacher preview: this is the student-facing library. Attach lessons, exercises and datasets to a class from its Stream or Classwork.

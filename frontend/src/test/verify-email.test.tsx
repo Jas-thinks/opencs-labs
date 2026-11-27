@@ -43,6 +43,13 @@ function stubApi(routes: {
     if (url.includes("/api/v1/me/home")) {
       return json({ courses: [], due_soon: [], posts: [], feedback: [] });
     }
+    if (url.includes("/api/v1/learning/paths")) {
+      return json({ paths: [], total_lessons: 0, completed_lessons: 0 });
+    }
+    if (url.includes("/api/v1/practice/progress")) {
+      return json({ topics: [], total_exercises: 0, completed_exercises: 0 });
+    }
+    if (url.includes("/api/v1/courses")) return json({ courses: [] });
     if (url.includes("/api/v1/me/notifications/count")) return json({ unread: 0 });
     if (url.includes("/api/v1/auth/mode")) {
       return json({ mode: "dev", registration: true, verification_required: true });
@@ -133,6 +140,13 @@ describe("email verification", () => {
       if (url.includes("/api/v1/me/home")) {
         return json({ courses: [], due_soon: [], posts: [], feedback: [] });
       }
+      if (url.includes("/api/v1/learning/paths")) {
+        return json({ paths: [], total_lessons: 0, completed_lessons: 0 });
+      }
+      if (url.includes("/api/v1/practice/progress")) {
+        return json({ topics: [], total_exercises: 0, completed_exercises: 0 });
+      }
+      if (url.includes("/api/v1/courses")) return json({ courses: [] });
       if (url.includes("/api/v1/me/notifications/count")) return json({ unread: 0 });
       if (url.includes("/api/v1/me") && signedIn) return json(user);
       if (url.includes("/api/v1/me")) {
