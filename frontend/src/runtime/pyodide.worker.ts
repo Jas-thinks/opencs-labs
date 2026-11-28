@@ -35,7 +35,7 @@ type Pyodide = {
 };
 
 const BOOTSTRAP = String.raw`
-import ast, base64, io, os, sys, time, traceback, types, warnings
+import ast, base64, io, linecache, os, sys, time, traceback, types, warnings
 
 # Agg everywhere: figures are captured as PNG after each run, and the browser
 # backend (backend_pyodide) needs a DOM that a worker does not have.
@@ -123,6 +123,20 @@ def _user_frames(tb):
         tb = tb.tb_next
     return tb
 
+def _short_traceback(exc):
+    """Learner-friendly traceback: only frames from the learner's cell, plus the error line."""
+    if isinstance(exc, SyntaxError):
+        return traceback.format_exception_only(type(exc), exc)
+    frames = traceback.extract_tb(_user_frames(exc.__traceback__))
+    mine = [f for f in frames if f.filename.startswith("<cell")]
+    hidden = len(frames) - len(mine)
+    out = ["Traceback (most recent call last):\n"]
+    out += traceback.format_list(mine)
+    if hidden:
+        out.append("  ... %d frame%s inside libraries hidden\n" % (hidden, "" if hidden == 1 else "s"))
+    out += traceback.format_exception_only(type(exc), exc)
+    return out
+
 def _run(code, key):
     ns = _namespace(key)
     col = _Collector()
@@ -132,6 +146,8 @@ def _run(code, key):
     error = None
     try:
         _patch_matplotlib()
+        # Let tracebacks show the learner's source line.
+        linecache.cache["<cell>"] = (len(code), None, code.splitlines(True), "<cell>")
         tree = ast.parse(code, "<cell>", "exec")
         last = None
         if tree.body and isinstance(tree.body[-1], ast.Expr):
@@ -149,10 +165,7 @@ def _run(code, key):
             col.figures()
         except Exception:
             pass
-        tb = _user_frames(exc.__traceback__)
-        lines = traceback.format_exception(type(exc), exc, tb)
-        if isinstance(exc, SyntaxError):
-            lines = traceback.format_exception_only(type(exc), exc)
+        lines = _short_traceback(exc)
         error = {"ename": type(exc).__name__, "evalue": str(exc), "traceback": ["".join(lines)]}
         col.outputs.append({"output_type": "error", **error})
     finally:
