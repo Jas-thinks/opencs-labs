@@ -119,6 +119,14 @@ lessons:
             - type: code
               language: python
               caption: Depth sweep — the train/test gap is the story.
+              setup: |
+                import pandas as pd
+                from sklearn.model_selection import train_test_split
+                df = pd.read_csv("/opt/opencs/datasets/wine-quality/v1/winequality-red.csv")
+                df["good"] = (df["quality"] >= 6).astype(int)
+                X = df.drop(columns=["quality", "good"])
+                y = df["good"]
+                X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.25, random_state=42, stratify=y)
               source: |
                 from sklearn.tree import DecisionTreeClassifier
 
@@ -152,11 +160,11 @@ lessons:
             - type: output
               kind: text
               text: |
-                alcohol                 0.596
-                volatile_acidity        0.169
-                sulphates               0.146
-                total_sulfur_dioxide    0.089
-                residual_sugar          0.000
+                alcohol                 0.646
+                sulphates               0.248
+                total_sulfur_dioxide    0.086
+                volatile_acidity        0.021
+                fixed_acidity           0.000
                 dtype: float64
 
         - key: visualize
@@ -331,6 +339,14 @@ lessons:
             - type: code
               language: python
               caption: Fit the forest and evaluate honestly.
+              setup: |
+                import pandas as pd
+                from sklearn.model_selection import train_test_split
+                df = pd.read_csv("/opt/opencs/datasets/wine-quality/v1/winequality-red.csv")
+                df["good"] = (df["quality"] >= 6).astype(int)
+                X = df.drop(columns=["quality", "good"])
+                y = df["good"]
+                X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.25, random_state=42, stratify=y)
               source: |
                 from sklearn.ensemble import RandomForestClassifier
 
@@ -362,7 +378,7 @@ lessons:
                 volatile_acidity        0.107
                 total_sulfur_dioxide    0.105
                 density                 0.087
-                chlorides               0.081
+                chlorides               0.075
                 dtype: float64
 
         - key: visualize

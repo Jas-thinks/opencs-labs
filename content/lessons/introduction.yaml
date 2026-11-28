@@ -133,13 +133,13 @@ lessons:
               text: |
                 (244, 7)
                 ['total_bill', 'tip', 'sex', 'smoker', 'day', 'time', 'size']
-                total_bill     float64
-                tip            float64
-                sex             object
-                smoker          object
-                day             object
-                time            object
-                size             int64
+                total_bill    float64
+                tip           float64
+                sex               str
+                smoker            str
+                day               str
+                time              str
+                size            int64
                 dtype: object
             - type: markdown
               text: |
@@ -352,27 +352,28 @@ lessons:
             - type: output
               kind: text
               text: |
-                <class 'pandas.core.frame.DataFrame'>
+                <class 'pandas.DataFrame'>
                 RangeIndex: 891 entries, 0 to 890
                 Data columns (total 15 columns):
-                 #   Column       Non-Null Count  Dtype
-                ---  ------       --------------  -----
-                 0   survived     891 non-null    int64
-                 1   pclass       891 non-null    int64
-                 2   sex          891 non-null    object
+                 #   Column       Non-Null Count  Dtype  
+                ---  ------       --------------  -----  
+                 0   survived     891 non-null    int64  
+                 1   pclass       891 non-null    int64  
+                 2   sex          891 non-null    str    
                  3   age          714 non-null    float64
-                 4   sibsp        891 non-null    int64
-                 5   parch        891 non-null    int64
+                 4   sibsp        891 non-null    int64  
+                 5   parch        891 non-null    int64  
                  6   fare         891 non-null    float64
-                 7   embarked     889 non-null    object
-                 8   class        891 non-null    object
-                 9   who          891 non-null    object
-                 10  adult_male   891 non-null    bool
-                 11  deck         203 non-null    object
-                 12  embark_town  889 non-null    object
-                 13  alive        891 non-null    object
-                 14  alone        891 non-null    bool
-                dtypes: bool(2), float64(2), int64(4), object(7)
+                 7   embarked     889 non-null    str    
+                 8   class        891 non-null    str    
+                 9   who          891 non-null    str    
+                 10  adult_male   891 non-null    bool   
+                 11  deck         203 non-null    str    
+                 12  embark_town  889 non-null    str    
+                 13  alive        891 non-null    str    
+                 14  alone        891 non-null    bool   
+                dtypes: bool(2), float64(2), int64(4), str(7)
+                memory usage: 116.9 KB
             - type: code
               language: python
               caption: Count missing values per column, worst first.

@@ -95,6 +95,20 @@ lessons:
           blocks:
             - type: code
               language: python
+              setup: |
+                import pandas as pd
+                from sklearn.model_selection import train_test_split
+                df = pd.read_csv("/opt/opencs/datasets/titanic/v1/titanic.csv")
+                data = df[["survived", "pclass", "sex", "age", "fare", "sibsp", "parch"]].copy()
+                data["sex"] = (data["sex"] == "female").astype(int)
+                data["age"] = data["age"].fillna(data["age"].median())
+                data["fare"] = data["fare"].fillna(data["fare"].median())
+                X = data.drop(columns="survived")
+                y = data["survived"]
+                X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.25, random_state=42, stratify=y)
+                from sklearn.linear_model import LogisticRegression
+                from sklearn.metrics import confusion_matrix
+                model = LogisticRegression(max_iter=500).fit(X_train, y_train)
               source: |
                 print(confusion_matrix(y_test, model.predict(X_test)))
             - type: output
@@ -120,15 +134,15 @@ lessons:
                 print(classification_report(y_test, model.predict(X_test), digits=3))
             - type: output
               kind: text
-              text: |
-                precision    recall  f1-score   support
+              text: |2
+                              precision    recall  f1-score   support
 
-                0.824       0.818     0.821       137
-                0.713       0.721     0.717        86
+                           0      0.824     0.818     0.821       137
+                           1      0.713     0.721     0.717        86
 
-                accuracy                        0.780       223
-                macro avg   0.768     0.769     0.769       223
-                weighted avg 0.781    0.780     0.780       223
+                    accuracy                          0.780       223
+                   macro avg      0.768     0.769     0.769       223
+                weighted avg      0.781     0.780     0.781       223
 
         - key: visualize
           label: Visualize
@@ -290,6 +304,16 @@ lessons:
           blocks:
             - type: code
               language: python
+              setup: |
+                import numpy as np, pandas as pd
+                from sklearn.model_selection import train_test_split
+                from sklearn.linear_model import LinearRegression
+                df = pd.read_csv("/opt/opencs/datasets/california-housing/v1/housing.csv")
+                X = df[["median_income", "housing_median_age", "total_rooms", "households"]]
+                y = df["median_house_value"]
+                X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, random_state=42)
+                model = LinearRegression().fit(X_train, y_train)
+                pred = model.predict(X_test)
               source: |
                 import pandas as pd, numpy as np
                 from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
@@ -334,7 +358,7 @@ lessons:
             - type: output
               kind: text
               text: |
-                baseline R2  : 0.0
+                baseline R2  : -0.0
                 baseline MAE : 90607.0
 
         - key: visualize

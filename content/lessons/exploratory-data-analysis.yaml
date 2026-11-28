@@ -313,12 +313,12 @@ lessons:
               text: |
                 median_house_value    1.000
                 median_income         0.688
-                total_rooms          0.134
-                housing_median_age   0.106
-                households           0.065
-                total_bedrooms       0.050
-                population          -0.024
-                longitude           -0.046
+                total_rooms           0.134
+                housing_median_age    0.106
+                households            0.066
+                total_bedrooms        0.050
+                population           -0.025
+                longitude            -0.046
                 Name: median_house_value, dtype: float64
 
         - key: execute

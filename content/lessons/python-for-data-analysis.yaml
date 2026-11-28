@@ -62,7 +62,7 @@ lessons:
                 bills = [16.99, 10.34, 21.01]
                 tips = [1.01, 1.66, 3.50]
 
-                tip_pct = [tip / bill * 100 for tip, bill in zip(bills, tips)]
+                tip_pct = [tip / bill * 100 for tip, bill in zip(tips, bills)]
                 print([round(value, 2) for value in tip_pct])
             - type: output
               kind: text
@@ -97,7 +97,7 @@ lessons:
                 print(round(tip_percent(16.99, 1.01), 2))
             - type: output
               kind: text
-              text: "5.95"
+              text: "5.94"
 
         - key: inspect
           label: Inspect
@@ -119,7 +119,7 @@ lessons:
             - type: output
               kind: text
               text: |
-                <class 'pandas.core.frame.DataFrame'>
+                <class 'pandas.DataFrame'>
                 (244, 7)
                 [16.99, 10.34, 21.01]
 

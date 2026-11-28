@@ -117,7 +117,7 @@ lessons:
               kind: text
               text: |
                 (3, 2)
-                [9. 12.]
+                [ 9. 12.]
                 [ 3.  7. 11.]
 
         - key: inspect
@@ -154,8 +154,8 @@ lessons:
             - type: output
               kind: text
               text: |
-                mean: 3.758
-                std : 1.765
+                mean: 3.759
+                std : 1.759
                 min/max: 1.0 6.9
                 quartiles: [1.6  4.35 5.1 ]
                 over 5 cm: 42
@@ -195,7 +195,7 @@ lessons:
               text: |
                 z mean: 0.0
                 z std : 1.0
-                z min/max: -1.56 1.78
+                z min/max: -1.57 1.79
             - type: callout
               variant: info
               title: Standard deviation units

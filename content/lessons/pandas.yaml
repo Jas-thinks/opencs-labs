@@ -121,12 +121,12 @@ lessons:
             - type: output
               kind: text
               text: |
-                <class 'pandas.core.series.Series'>
-                <class 'pandas.core.frame.DataFrame'>
-                   species  petal_length
-                0   setosa           1.4
-                1   setosa           1.4
-                2   setosa           1.3
+                <class 'pandas.Series'>
+                <class 'pandas.DataFrame'>
+                  species  petal_length
+                0  setosa           1.4
+                1  setosa           1.4
+                2  setosa           1.3
             - type: code
               language: python
               caption: Filter, copy, derive.
@@ -322,11 +322,12 @@ lessons:
             - type: output
               kind: text
               text: |
+                day
                 Sat     87
                 Sun     76
                 Thur    62
                 Fri     19
-                Name: day, dtype: int64
+                Name: count, dtype: int64
                 4 distinct days
 
         - key: execute
@@ -388,8 +389,9 @@ lessons:
               kind: text
               text: |
                 (150, 6)
+                genus
                 Iris    150
-                Name: genus, dtype: int64
+                Name: count, dtype: int64
 
         - key: visualize
           label: Visualize

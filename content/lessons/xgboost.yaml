@@ -136,6 +136,7 @@ lessons:
             - type: code
               language: python
               caption: A conservative first XGBoost model.
+              runnable: false  # xgboost is not available in the in-browser runtime; use Open in Notebook
               source: |
                 import xgboost as xgb
                 from sklearn.metrics import accuracy_score, roc_auc_score
@@ -161,6 +162,7 @@ lessons:
             - type: code
               language: python
               caption: Early stopping uses a validation set, not the test set.
+              runnable: false
               source: |
                 X_tr, X_val, y_tr, y_val = train_test_split(
                     X_train, y_train, test_size=0.2, random_state=42, stratify=y_train

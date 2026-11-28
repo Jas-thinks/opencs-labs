@@ -108,7 +108,7 @@ lessons:
                 age            0.199
                 embarked       0.002
                 embark_town    0.002
-                survived       0.000
+                sex            0.000
                 dtype: float64
                 age mean: 29.7 median: 28.0
 
@@ -147,9 +147,9 @@ lessons:
               kind: text
               text: |
                 original mean: 29.7
-                filled mean:   29.36
+                filled mean:   29.32
                 original std:  14.53
-                filled std:    13.3
+                filled std:    12.98
 
         - key: visualize
           label: Visualize
@@ -300,13 +300,13 @@ lessons:
               kind: text
               text: |
                 0 duplicate rows
-                species               object
-                island                object
+                species                  str
+                island                   str
                 bill_length_mm       float64
                 bill_depth_mm        float64
                 flipper_length_mm    float64
                 body_mass_g          float64
-                sex                   object
+                sex                      str
                 year                   int64
                 dtype: object
                 19 missing cells
@@ -347,7 +347,7 @@ lessons:
             - type: output
               kind: text
               text: |
-                2625.0 5875.0 0
+                1750.0 6550.0 0
                 Series([], Name: count, dtype: int64)
             - type: callout
               variant: info
