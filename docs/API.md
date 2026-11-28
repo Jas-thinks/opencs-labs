@@ -97,11 +97,20 @@ and a configured `OPENCE_SMTP_HOST`. See
 | GET  | `/learning/lessons/{slug}` | Full lesson content and progress |
 | POST | `/learning/lessons/{slug}/progress` | `{ status, last_section? }` |
 | POST | `/learning/lessons/{slug}/launch` | Create the lesson notebook and return its URL |
+| POST | `/learning/events` | Batched page interactions `{ events: [{ lesson_slug, stage, block_id, kind, at? }] }` (≤ 200 per call, 60 calls/min) |
 
 `LessonDetail.content` is the authored `stages` array (seven stages:
 explore, understand, inspect, execute, visualize, debug, practice), plus
 `takeaways` and `glossary`. Blocks may be `markdown`, `code`, `output`,
-`table`, `chart`, `callout`, `steps`, `mistakes`, `checklist`.
+`table`, `chart`, `callout`, `steps`, `mistakes`, `checklist`, and (schema v2,
+ADR-012) `exercise`, `debug`, `quiz`, `book_ref`. `code` blocks are editable
+and run in the browser (Pyodide) unless `runnable: false`; optional `setup`,
+`datasets`, `expected`, `timeout_seconds`. Learn-stage exercise/debug checks
+run client-side; they are learning aids, not grades.
+
+Event `kind`: `view`, `run`, `check_pass`, `check_fail`, `hint`, `quiz_pass`,
+`quiz_fail`. Timestamps older than 24 h or in the future are replaced by the
+server time; unknown lessons are dropped (`{ accepted: n }`).
 
 ## Practice
 
@@ -115,10 +124,19 @@ explore, understand, inspect, execute, visualize, debug, practice), plus
 | GET  | `/practice/attempts/{id}` | Own attempt status |
 | POST | `/practice/attempts/{id}/evaluate` | Run automated checks in the sandbox |
 | GET  | `/practice/attempts/{id}/feedback` | Retrieve stored feedback |
+| POST | `/practice/exercises/{slug}/submissions` | Sandbox submit `{ source }`: graded server-side with **all** tests |
+| GET  | `/practice/exercises/{slug}/submissions` | My sandbox and notebook submissions (newest first) |
 
 `AttemptCreateResponse`: `{ attempt, notebook, url, hints }`.
 Evaluation returns `FeedbackResponse`: `{ attempt_id, status, passed, score,
 tests, message, evaluated_at }`. Solution code is never serialised.
+
+Exercise detail also returns `starter_code` (the starter notebook flattened to
+one script), `sample_tests` (tests flagged `sample: true`, or the first test
+when there are at least two — these run in the browser), `hidden_test_count`
+and `timeout_seconds`. Hidden tests never leave the server. A sandbox
+submission records a `PracticeAttempt` with `mode = "sandbox"` and the
+submitted `source`; the result (`SandboxResult`) marks each test `sample`.
 
 ## Dataset catalogue
 
@@ -259,6 +277,13 @@ Rubric upsert:
 A rubric that already has grades attached cannot add or remove criteria; it can
 only update labels, descriptions and maxima in place.
 
+`POST /courses/{id}/assignments` accepts an optional `rubric: { title,
+criteria: [{ key, label, description?, max_points }] }`, created in the same
+transaction. Total marks (`max_points`) is the sum of the criteria; an
+explicit `max_points` that differs is `409 RUBRIC_TOTAL_MISMATCH`. Without a
+rubric a single "Overall" criterion worth `max_points` is created. While no
+grades exist, `PUT …/rubric` keeps `max_points` equal to the rubric total.
+
 ## Submissions and grading
 
 | Method | Path | Auth | Purpose |
@@ -307,6 +332,11 @@ they saw before. Returning sets `released_at`, updates the student-visible
 score and sends an in-app notification. Staff `status` values are
 `submitted | graded` (unreturned draft) `| returned`; the review queue accepts
 `status=draft`.
+
+`POST /submissions/{id}/open-copy` (course staff): copies the submitted
+snapshot into the caller's own notebook workspace (idempotent per
+submission) and returns `{ notebook_id, title, url, created }` so the teacher
+can run every cell in JupyterLab. The student's notebook is never modified.
 
 ## Course stream
 
@@ -368,6 +398,8 @@ drafts and scheduled posts. The stream is one-way (no comments, ADR-010).
 | GET | `/analytics/courses/{id}?assignment_id=&from=&to=` | staff | Class dashboard |
 | GET | `/analytics/courses/{id}/students/{user_id}` | staff or self | Drill-down |
 | GET | `/analytics/courses/{id}/export.csv` | staff | CSV roster export |
+| GET | `/analytics/me/learning?days=` | any user | Learner dashboard: KPIs, activity calendar, streaks, minutes per week, module progress, practice by topic, score trend, next lesson |
+| GET | `/analytics/courses/{id}/insights?assignment_id=` | staff | Funnel, submissions timeline + due dates, per-student score points, criterion mastery with weakest students, scores vs lesson completion, book-track heatmap |
 
 Student dashboard: completion counts, latest/best/average scores with trend,
 per-criterion mastery, idle-capped time on task, late/ungraded counts and a

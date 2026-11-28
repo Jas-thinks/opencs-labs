@@ -29,11 +29,60 @@ Every lesson must contain the **seven stages**, each an ordered list of blocks:
 ### Block types
 
 `markdown`, `code`, `output`, `table`, `chart`, `callout`, `steps`,
-`mistakes`, `checklist`, `dataset`, `glossary`.
+`mistakes`, `checklist`, `dataset`, `glossary`, and the interactive schema-v2
+blocks `exercise`, `debug`, `quiz` and `book_ref` (ADR-012).
 
-Charts declare their data inline under `spec` (`type`, `x`, `y`, `series`,
-`data`). The frontend renders them as SVG — no plotting library, no code
-execution.
+Charts declare their data inline under `spec` (`type`: scatter, bar, line,
+histogram or box; `x`, `y`, `series`, `bins`, `data`). The frontend renders
+them as SVG.
+
+### Interactive code (schema v2)
+
+- **`code`** blocks are editable and run in the learner's browser (Pyodide).
+  - Cells in a lesson share one namespace.
+  - Optional fields: `setup` (hidden code run first), `datasets`, `expected`,
+    `timeout_seconds` (default 10, max 120), and `runnable: false` for code
+    needing seaborn, lxml, pyarrow, openpyxl, xgboost or the network.
+  - A text `output` block right after a code block is shown as **Expected
+    output** and is compared with what the code prints.
+- **`exercise`** fields: `id`, `prompt`, `setup`, `starter`, `checks`
+  (`[{id, description, code}]` assertions, same format as the grader),
+  `hints`, `solution`.
+- **`debug`** fields: `id`, `prompt`, `setup`, broken `code`, `error`,
+  `checks`, `hints`, `fix`, `explanation`.
+- **`quiz`** fields: `id`, `question`, `options: [{text, correct?, explain}]`.
+- **`book_ref`** fields: `chapter`, `section`, `title`, `page`, `url`.
+
+Exercise and debug blocks run in a fresh namespace, so give them a complete
+`setup`. When every exercise/debug block in a lesson passes, the lesson is
+marked complete.
+
+Practice exercise files mark one easy test `sample: true`. Sample tests run in
+the browser ("Run tests"). The rest are hidden and only run on **Submit**,
+which grades on the server. Provide `solution_code` so CI can prove the
+exercise is solvable.
+
+### Verifying content
+
+```
+python scripts/validate_content.py                    # structure
+python scripts/fix_yaml_blocks.py content/lessons/*.yaml
+<notebook-stack python> scripts/verify_content.py      # runs every cell (CPython)
+<notebook-stack python> scripts/verify_content.py --dump /tmp/l.json \
+  && node scripts/verify_content_pyodide.mjs /tmp/l.json   # same, in Pyodide
+```
+
+`--update-expected` rewrites stale `output` blocks from what the code prints.
+
+### Book track
+
+`book-*` modules follow *Python for Data Analysis* (2nd ed.):
+
+- Prose is original. Code is adapted from the book and attributed with
+  `book_ref`.
+- Code is modernised for pandas 3 / NumPy 2, with "Book vs today" callouts
+  where the API changed.
+- The book PDF must never be committed or served.
 
 A lesson may also carry a `notebook_activity` with `cells`, which becomes the
 notebook the student opens from **Open in Notebook**.

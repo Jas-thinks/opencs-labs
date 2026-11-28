@@ -114,6 +114,8 @@ build_artifacts() {
   # of the catalogue); the rest still ship.
   [[ -d "$REPO/datasets/serving" ]] || "${PYTHON_BIN:-$REPO/backend/.venv/bin/python}" "$REPO/scripts/fetch_datasets.py" \
     || say "warning: some datasets could not be fetched"
+  "${PYTHON_BIN:-$REPO/backend/.venv/bin/python}" "$REPO/scripts/fetch_book_datasets.py" \
+    || say "warning: some book datasets could not be fetched"
   git -C "$REPO" checkout -- datasets/manifests 2>/dev/null || true   # drop timestamp-only churn
   tar -C "$REPO/datasets" -czf "$ART/datasets.tgz" serving
 

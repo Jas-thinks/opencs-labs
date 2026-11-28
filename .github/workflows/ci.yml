@@ -100,8 +100,26 @@ jobs:
       # The serving tree is built, not committed: build it, then verify it.
       - name: Build the dataset library
         run: python scripts/fetch_datasets.py
+      - name: Build the book-track datasets
+        run: python scripts/fetch_book_datasets.py
       - name: Verify dataset manifests against serving files
         run: python scripts/sync_datasets.py --skip-upload
+      # Every runnable cell, exercise solution and debug fix must work in BOTH
+      # runtimes: CPython with the notebook image's pins, and Pyodide (browser).
+      - name: Install the notebook data stack
+        run: |
+          python -m venv /tmp/contentenv
+          /tmp/contentenv/bin/pip install -q PyYAML patsy $(grep -iE '^(numpy|pandas|matplotlib|scipy|statsmodels|scikit-learn|patsy)==' notebook-image/requirements.lock)
+      - name: Execute content (CPython)
+        run: /tmp/contentenv/bin/python scripts/verify_content.py
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Execute content (Pyodide)
+        run: |
+          python scripts/fetch_pyodide.py --extra
+          /tmp/contentenv/bin/python scripts/verify_content.py --dump /tmp/lessons.json
+          node scripts/verify_content_pyodide.mjs /tmp/lessons.json
 
   frontend:
     runs-on: ubuntu-latest
