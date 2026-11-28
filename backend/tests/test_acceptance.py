@@ -28,6 +28,20 @@ from app.practice.models import Exercise
 pytestmark = pytest.mark.integration
 
 REPO = Path(__file__).resolve().parents[2]
+
+
+def _content_counts() -> tuple[int, int]:
+    """Lessons reachable from paths.json and exercise files, read from the repo."""
+    import yaml
+
+    content = REPO / "content"
+    paths = json.loads((content / "paths.json").read_text())
+    lessons = sum(
+        len(yaml.safe_load((content / "lessons" / f"{m}.yaml").read_text()).get("lessons", []))
+        for p in paths["paths"]
+        for m in p["modules"]
+    )
+    return lessons, len(list((content / "exercises").glob("*.yaml")))
 CONTENT = REPO / "content"
 MANIFESTS = REPO / "datasets" / "manifests"
 
@@ -158,7 +172,7 @@ def test_full_student_journey(student_client, real_curriculum):
     paths = client.get("/api/v1/learning/paths")
     assert paths.status_code == 200, paths.text
     catalogue = paths.json()
-    assert catalogue["total_lessons"] == 21
+    assert catalogue["total_lessons"] == _content_counts()[0]
 
     lesson_slug = "pandas-series-and-dataframes"
     lesson = client.get(f"/api/v1/learning/lessons/{lesson_slug}")
@@ -187,7 +201,7 @@ def test_full_student_journey(student_client, real_curriculum):
     # --- Browse datasets ---------------------------------------------------
     datasets = client.get("/api/v1/datasets")
     assert datasets.status_code == 200
-    assert datasets.json()["total"] == 10
+    assert datasets.json()["total"] == len(load_manifests(MANIFESTS))
 
     detail = client.get("/api/v1/datasets/iris")
     assert detail.status_code == 200
@@ -214,7 +228,7 @@ def test_full_student_journey(student_client, real_curriculum):
     # --- Open Practice -> complete an exercise -----------------------------
     exercises = client.get("/api/v1/practice/exercises")
     assert exercises.status_code == 200
-    assert exercises.json()["total"] == 22
+    assert exercises.json()["total"] == _content_counts()[1]
 
     attempt = client.post("/api/v1/practice/exercises/pandas-select-iris/attempts")
     assert attempt.status_code == 201, attempt.text
@@ -275,12 +289,12 @@ def test_every_lesson_and_exercise_is_reachable(student_client, real_curriculum)
 
     modules = client.get("/api/v1/learning/modules").json()["modules"]
     lesson_slugs = [lesson["slug"] for module in modules for lesson in module["lessons"]]
-    assert len(lesson_slugs) == 21
+    assert len(lesson_slugs) == _content_counts()[0]
     for slug in lesson_slugs:
         assert client.get(f"/api/v1/learning/lessons/{slug}").status_code == 200, slug
 
     exercises = client.get("/api/v1/practice/exercises?limit=100").json()["exercises"]
-    assert len(exercises) == 22
+    assert len(exercises) == _content_counts()[1]
     for exercise in exercises:
         assert client.get(f"/api/v1/practice/exercises/{exercise['slug']}").status_code == 200
 
@@ -288,7 +302,7 @@ def test_every_lesson_and_exercise_is_reachable(student_client, real_curriculum)
 def test_every_dataset_snippet_is_valid_and_non_executing(student_client, real_curriculum):
     client = student_client
     datasets = client.get("/api/v1/datasets?limit=100").json()["datasets"]
-    assert len(datasets) == 10
+    assert len(datasets) == len(load_manifests(MANIFESTS))
     for dataset in datasets:
         response = client.get(f"/api/v1/datasets/{dataset['slug']}/snippet")
         assert response.status_code == 200, dataset["slug"]
