@@ -111,3 +111,8 @@ export function useAuth(): AuthContextValue {
   }
   return context;
 }
+
+/** Like useAuth, but returns null outside the provider (shared components, tests). */
+export function useOptionalAuth(): AuthContextValue | null {
+  return useContext(AuthContext);
+}

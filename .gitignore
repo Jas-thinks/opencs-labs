@@ -49,3 +49,6 @@ deploy/distributed/secrets/
 
 # Reference books / PDFs are never committed or served (copyright)
 *.pdf
+
+# Self-hosted in-browser runtime (scripts/fetch_pyodide.py)
+frontend/public/pyodide/

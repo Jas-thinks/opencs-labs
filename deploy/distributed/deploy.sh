@@ -101,9 +101,12 @@ build_artifacts() {
   git -C "$REPO" archive --format=tar --prefix="$sha/" HEAD | gzip -1 > "$ART/code.tgz"
   echo "$sha" > "$ART/SHA"
 
+  say "pyodide (pinned, sha256-verified; served at /pyodide/)"
+  "${PYTHON_BIN:-python3}" "$REPO/scripts/fetch_pyodide.py" --extra --dest "$REPO/frontend/public/pyodide"
+
   say "frontend (same-origin API base)"
   (cd "$REPO/frontend" && npm ci --no-audit --no-fund --silent && VITE_API_BASE=/api/v1 npm run build --silent)
-  find "$REPO/frontend/dist" -type f \( -name '*.js' -o -name '*.css' -o -name '*.html' -o -name '*.svg' \) -exec gzip -9 -k -f {} \;
+  find "$REPO/frontend/dist" -type f \( -name '*.js' -o -name '*.css' -o -name '*.html' -o -name '*.svg' -o -name '*.mjs' -o -name '*.wasm' -o -name '*.json' -o -name '*.zip' \) -exec gzip -9 -k -f {} \;
   tar -C "$REPO/frontend/dist" -czf "$ART/frontend.tgz" .
 
   say "datasets"
@@ -135,7 +138,7 @@ ship() {  # alias: code + scripts + env + role artifacts, then flip `current`
     edge|control) r "$a" "d=$ROOT/releases/$sha/frontend-dist; [ -d \$d ] || { mkdir -p \$d.tmp && tar xzf - -C \$d.tmp && mv \$d.tmp \$d; }; [ -L $ROOT/frontend ] || rm -rf $ROOT/frontend; ln -sfn current/frontend-dist $ROOT/frontend" < "$ART/frontend.tgz" ;;
   esac
   case "$role" in
-    api|control|hub) r "$a" "mkdir -p $ROOT/datasets && tar xzf - -C $ROOT/datasets" < "$ART/datasets.tgz" ;;
+    api|control|hub|edge) r "$a" "mkdir -p $ROOT/datasets && tar xzf - -C $ROOT/datasets" < "$ART/datasets.tgz" ;;
   esac
   # Keep the previous release for rollback, prune older ones.
   r "$a" "cd $ROOT && { [ -L current ] && ln -sfn \$(readlink current) previous || true; } && ln -sfn releases/$sha current && ls -1t releases | tail -n +4 | sed 's|^|releases/|' | xargs -r rm -rf; echo current=\$(readlink current)"

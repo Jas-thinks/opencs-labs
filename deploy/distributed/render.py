@@ -339,6 +339,24 @@ http {{
             include {ROOT}/env/nb-proxy.inc;
         }}
 
+        # In-browser Python (Pyodide, pinned and self-hosted; see ADR-012).
+        # File names are versioned by the pinned release, so cache forever.
+        location /pyodide/ {{
+            types {{ application/wasm wasm; text/javascript mjs; application/json json; application/zip zip whl; }}
+            add_header Cache-Control "public, max-age=31536000, immutable";
+            add_header X-Content-Type-Options "nosniff" always;
+            try_files $uri =404;
+        }}
+
+        # Read-only dataset files for the browser runtime: /datasets/<slug>/v<N>/<file>.
+        # Versions are immutable (a change is a new v<N>).
+        location /datasets/ {{
+            alias {ROOT}/datasets/serving/;
+            add_header Cache-Control "public, max-age=31536000, immutable";
+            add_header X-Content-Type-Options "nosniff" always;
+            autoindex off;
+        }}
+
         location /assets/ {{
             expires 1y;
             add_header Cache-Control "public, max-age=31536000, immutable";
