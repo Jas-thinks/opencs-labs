@@ -300,7 +300,8 @@ JOBS_QUERY = r"""
 SELECT 'jobs_' || status, count(*) FROM jobs GROUP BY status
 UNION ALL SELECT 'oldest_pending_job_seconds',
        coalesce(extract(epoch FROM now() - min(run_at)), 0) FROM jobs WHERE status = 'pending'
-UNION ALL SELECT 'unread_notifications', count(*) FROM notifications WHERE read_at IS NULL;
+UNION ALL SELECT 'unread_notifications', count(*) FROM notifications WHERE read_at IS NULL
+UNION ALL SELECT 'published_datasets', count(*) FROM datasets WHERE is_published;
 """
 
 

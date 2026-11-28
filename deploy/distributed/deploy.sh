@@ -376,7 +376,7 @@ ALTER ROLE opencs_monitor PASSWORD '$monpw';
 GRANT pg_monitor TO opencs_monitor;
 GRANT CONNECT ON DATABASE opencs TO opencs_monitor;
 SQL
-sudo -u postgres psql -q -d opencs -c 'GRANT SELECT ON jobs, notifications TO opencs_monitor'"
+sudo -u postgres psql -q -d opencs -c 'GRANT SELECT ON jobs, notifications, datasets TO opencs_monitor'"
   for a in pg1 pg2; do
     r "$a" "cat > /tmp/pg_hba.opencs" < "$BUILD/$a/pg_hba.opencs"
     rsudo "$a" "h=/etc/postgresql/16/main/pg_hba.conf; sed -i '/# BEGIN opencs/,/# END opencs/d' \$h

@@ -108,6 +108,8 @@ def alert_rules(inv: dict) -> str:
               "sum(opencs_hub_running_servers) / clamp_min(sum(opencs_hub_server_limit), 1) > 0.85",
               "10m", "warning", "Notebook capacity is almost exhausted"),
         _rule("HubDown", "opencs_hub_up == 0", "2m", "critical", "JupyterHub on {{ $labels.node }} is down"),
+        _rule("DatasetCatalogueEmpty", "opencs_published_datasets == 0", "5m", "critical",
+              "No published datasets: the serving tree is missing or the seed did not run"),
         _rule("BackupStale", "opencs_backup_age_seconds > 26 * 3600 or opencs_backup_age_seconds < 0", "30m",
               "warning", "The latest database backup is missing or older than 26 h"),
     ]

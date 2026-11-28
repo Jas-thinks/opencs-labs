@@ -27,6 +27,7 @@ from app.courses.models import Course, Enrollment  # noqa: E402
 from app.datasets.manifests import load_manifests, verify_file  # noqa: E402
 from app.datasets.models import Dataset, DatasetVersion  # noqa: E402
 from app.db.base import utcnow  # noqa: E402
+import app.db.registry  # noqa: E402,F401  (register every model so all foreign keys resolve)
 from app.db.session import SessionLocal  # noqa: E402
 from app.learning.models import LearningPath, Lesson, Module  # noqa: E402
 from app.grading.models import Assignment, Rubric, RubricCriterion  # noqa: E402
@@ -140,6 +141,7 @@ def upsert_course(db: Session, users: dict[str, User]) -> Course:
 def upsert_datasets(db: Session) -> int:
     manifests = load_manifests(REPO / "datasets" / "manifests")
     count = 0
+    skipped: list[str] = []
     for manifest in manifests:
         # Honour OPENCE_DATASET_SERVING_DIR: deployments keep the tree outside
         # the code checkout (one copy shared by every release).
@@ -150,6 +152,7 @@ def upsert_datasets(db: Session) -> int:
             # dataset whose loading cell would fail; integrity failures below
             # (size/checksum) still abort.
             log(f"  - dataset {manifest.slug} skipped: {'; '.join(problems)}")
+            skipped.append(manifest.slug)
             continue
         if problems:
             raise SystemExit(
@@ -197,7 +200,14 @@ def upsert_datasets(db: Session) -> int:
             version.published_at = utcnow()
         count += 1
     db.flush()
-    log(f"  + {count} datasets")
+    log(f"  + {count} datasets" + (f" ({len(skipped)} skipped: {', '.join(skipped)})" if skipped else ""))
+    if manifests and count == 0:
+        # An empty catalogue is never a valid outcome: it means the serving tree
+        # is missing or OPENCE_DATASET_SERVING_DIR points at the wrong place.
+        raise SystemExit(
+            f"no dataset could be verified under {settings.serving_dir}; "
+            "run `make fetch-datasets` or set OPENCE_DATASET_SERVING_DIR"
+        )
     return count
 
 

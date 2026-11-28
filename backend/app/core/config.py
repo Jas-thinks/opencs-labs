@@ -24,7 +24,10 @@ def _find_env_file() -> Path | None:
     return None
 
 
-REPO_ROOT = Path(__file__).resolve().parents[2]
+# backend/app/core/config.py -> parents[3] is the repository root. (It was
+# parents[2] == backend/, which pointed every default below at a directory that
+# does not exist, so a local install silently found no datasets.)
+REPO_ROOT = Path(__file__).resolve().parents[3]
 
 
 class Settings(BaseSettings):

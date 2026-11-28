@@ -124,7 +124,12 @@ def create_app() -> FastAPI:
     def ready():
         with SessionLocal() as session:
             session.execute(text("SELECT 1"))
-        return {"status": "ready", "database": "ok"}
+            datasets = session.execute(
+                text("SELECT count(*) FROM datasets WHERE is_published")
+            ).scalar_one()
+        # An empty catalogue is a deployment fault (wrong serving dir / unseeded),
+        # surfaced here and alerted on by the monitoring stack.
+        return {"status": "ready", "database": "ok", "datasets": int(datasets)}
 
     @app.get("/metrics", tags=["ops"], include_in_schema=False)
     def metrics():
