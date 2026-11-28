@@ -9,6 +9,7 @@
 import { useSyncExternalStore } from "react";
 import type { NotebookOutput } from "../api/types";
 import {
+  referencedDatasetDirs,
   referencedDatasetFiles,
   type CheckResult,
   type CheckSpec,
@@ -75,6 +76,24 @@ export function datasetFile(slug: string, fetcher: typeof fetch = fetch): Promis
       .then((manifest) => `${key}/${manifest.file}`);
     pending.catch(() => manifestFiles.delete(key));
     manifestFiles.set(key, pending);
+  }
+  return pending;
+}
+
+const allFiles = new Map<string, Promise<string[]>>();
+
+/** Main file plus every extra file of a dataset version ("slug/vN"), from its served manifest. */
+export function datasetAllFiles(key: string, fetcher: typeof fetch = fetch): Promise<string[]> {
+  let pending = allFiles.get(key);
+  if (!pending) {
+    pending = fetcher(`/dataset-files/${key}/manifest.json`)
+      .then((response) => {
+        if (!response.ok) throw new Error(`unknown dataset ${key}`);
+        return response.json() as Promise<{ file: string; extra_files?: string[] }>;
+      })
+      .then((manifest) => [manifest.file, ...(manifest.extra_files ?? [])].map((f) => `${key}/${f}`));
+    pending.catch(() => allFiles.delete(key));
+    allFiles.set(key, pending);
   }
   return pending;
 }
@@ -212,7 +231,8 @@ export class PythonRuntime {
     try {
       const declared = await Promise.all((options.datasets ?? []).map((slug) => datasetFile(slug)));
       const allCode = [code, ...(tests ?? []).map((t) => t.code)].join("\n");
-      files = [...new Set([...declared, ...referencedDatasetFiles(allCode)])];
+      const indirect = (await Promise.all(referencedDatasetDirs(allCode).map((key) => datasetAllFiles(key)))).flat();
+      files = [...new Set([...declared, ...referencedDatasetFiles(allCode), ...indirect])];
     } catch (exc) {
       const evalue = String((exc as Error)?.message ?? exc);
       const error = { ename: "FileNotFoundError", evalue, traceback: [`FileNotFoundError: ${evalue}`] };

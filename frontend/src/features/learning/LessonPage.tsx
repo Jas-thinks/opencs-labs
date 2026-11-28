@@ -90,6 +90,41 @@ export function LessonPage() {
     return () => window.removeEventListener("keydown", onKey);
   }, [goTo, stageIndex]);
 
+  // Every runnable code cell in lesson order, keyed like StageView keys them.
+  const lessonCells = useMemo(
+    () =>
+      stages.flatMap((stage) =>
+        stage.blocks.flatMap((block, index) =>
+          block.type === "code" && block.runnable !== false && (!block.language || block.language === "python")
+            ? [{ id: block.id ?? `${stage.key}-${index}`, source: block.source, setup: block.setup, datasets: block.datasets }]
+            : [],
+        ),
+      ),
+    [stages],
+  );
+
+  const runEarlier = useCallback(
+    async (blockId: string) => {
+      const index = lessonCells.findIndex((cell) => cell.id === blockId);
+      const runtime = getRuntime();
+      const datasets = (data?.datasets ?? []).map((d) => d.slug);
+      const namespace = `lesson:${lessonSlug}`;
+      for (const cell of lessonCells.slice(0, Math.max(0, index))) {
+        if (cell.setup) await runtime.run(cell.setup, { namespace, datasets, timeoutMs: 60_000 });
+        let code = cell.source;
+        try {
+          code = window.localStorage.getItem(`opencs:draft:${auth?.user?.id ?? "anon"}:${lessonSlug}:${cell.id}`) ?? code;
+        } catch {
+          /* storage unavailable */
+        }
+        const result = await runtime.run(code, { namespace, datasets: [...datasets, ...(cell.datasets ?? [])], timeoutMs: 120_000 });
+        if (result.interrupted) return false;
+      }
+      return true;
+    },
+    [auth?.user?.id, data, lessonCells, lessonSlug],
+  );
+
   const lessonContext = useMemo<LessonContextValue>(
     () => ({
       lessonSlug,
@@ -111,8 +146,9 @@ export function LessonPage() {
         });
       },
       passed: (blockId: string) => passed.has(blockId),
+      runEarlier,
     }),
-    [data, lessonSlug, passed, passedKey, stageKey],
+    [data, lessonSlug, passed, passedKey, stageKey, runEarlier],
   );
 
   // Every exercise and debug block solved => lesson complete (sticky on the server).

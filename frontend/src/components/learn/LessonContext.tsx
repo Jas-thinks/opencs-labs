@@ -14,6 +14,8 @@ export interface LessonContextValue {
   onCheck: (blockId: string, passed: boolean) => void;
   /** True once the block passed in this browser (persisted). */
   passed: (blockId: string) => boolean;
+  /** Run every runnable code cell that comes before this one in the lesson (all stages). */
+  runEarlier?: (blockId: string) => Promise<boolean>;
 }
 
 export const LessonContext = createContext<LessonContextValue | null>(null);

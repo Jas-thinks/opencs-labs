@@ -182,6 +182,11 @@ function RunnableCode({
         expected={block.expected ?? expected}
         timeoutMs={block.timeout_seconds ? Math.min(block.timeout_seconds, 120) * 1000 : undefined}
         onRun={() => lesson.track("run", blockId)}
+        recover={
+          lesson.runEarlier
+            ? { label: "▶ Run earlier cells, then this one", action: () => lesson.runEarlier!(blockId) }
+            : undefined
+        }
       />
     </div>
   );

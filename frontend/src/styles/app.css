@@ -2205,3 +2205,13 @@ a.work-row:hover,
   font-size: 12px;
   box-shadow: 0 8px 24px rgba(8, 15, 52, 0.08);
 }
+.code-cell-recover {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 6px;
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+  background: rgba(51, 102, 204, 0.07);
+}

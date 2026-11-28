@@ -88,3 +88,12 @@ describe("PythonRuntime", () => {
     expect(run).toMatchObject({ namespace: "lesson::check", tests: [{ id: "t" }] });
   });
 });
+
+describe("indirect dataset paths", () => {
+  it("treats directory prefixes and templates as whole-dataset references", async () => {
+    const { referencedDatasetDirs } = await import("../runtime/protocol");
+    const code = `base = "/opt/opencs/datasets/movielens-1m/v1/"\nf"/opt/opencs/datasets/us-baby-names/v1/yob/yob{year}.txt"\npd.read_csv("/opt/opencs/datasets/tips/v1/tips.csv")`;
+    expect(referencedDatasetDirs(code)).toEqual(["movielens-1m/v1", "us-baby-names/v1"]);
+    expect(referencedDatasetFiles(code)).toEqual(["tips/v1/tips.csv"]);
+  });
+});

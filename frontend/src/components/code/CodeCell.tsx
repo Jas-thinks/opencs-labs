@@ -30,6 +30,8 @@ export interface CodeCellProps {
   actions?: (code: string) => ReactNode;
   /** Extra content under the outputs (e.g. check results). */
   footer?: ReactNode;
+  /** Offered when the run fails with NameError (e.g. "run earlier cells"). */
+  recover?: { label: string; action: () => Promise<boolean> };
   /** Controlled code (when the parent owns the draft). */
   code?: string;
   onCodeChange?: (code: string) => void;
@@ -80,6 +82,7 @@ export function CodeCell(props: CodeCellProps) {
   const [result, setResult] = useState<RunResult | null>(null);
   const [running, setRunning] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [recovering, setRecovering] = useState(false);
   const root = useRef<HTMLDivElement | null>(null);
   const modified = code !== source;
 
@@ -189,6 +192,26 @@ export function CodeCell(props: CodeCellProps) {
         <div className={`code-cell-status${result && !result.ok && !running ? " is-error" : ""}`} role="status">
           {statusLine}
           {modified && !running && <span className="dim"> · edited</span>}
+        </div>
+      )}
+      {props.recover && result?.error?.ename === "NameError" && !running && (
+        <div className="code-cell-recover">
+          <span className="small">This cell uses a name defined in an earlier cell.</span>
+          <button
+            className="btn btn-sm"
+            type="button"
+            disabled={recovering}
+            onClick={async () => {
+              setRecovering(true);
+              try {
+                if (await props.recover!.action()) await run();
+              } finally {
+                setRecovering(false);
+              }
+            }}
+          >
+            {recovering ? "Running earlier cells…" : props.recover.label}
+          </button>
         </div>
       )}
       {outputs && outputs.length > 0 && (

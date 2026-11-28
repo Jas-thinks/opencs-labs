@@ -45,7 +45,7 @@ export type WorkerResponse =
       durationMs: number;
     };
 
-const MOUNT_RE = /\/opt\/opencs\/datasets\/([A-Za-z0-9._-]+\/v\d+\/[A-Za-z0-9._\/-]+)/g;
+const PATH_RE = /\/opt\/opencs\/datasets\/([A-Za-z0-9._-]+\/v\d+)\/([^"'\s)]*)/g;
 
 /**
  * Dataset files referenced by literal paths in the source. Content is authored
@@ -54,9 +54,24 @@ const MOUNT_RE = /\/opt\/opencs\/datasets\/([A-Za-z0-9._-]+\/v\d+\/[A-Za-z0-9._\
  */
 export function referencedDatasetFiles(code: string): string[] {
   const found = new Set<string>();
-  for (const match of code.matchAll(MOUNT_RE)) {
-    const path = match[1].replace(/[.,)]+$/, "");
-    if (!path.includes("..")) found.add(path);
+  for (const match of code.matchAll(PATH_RE)) {
+    const rest = match[2].replace(/[.,]+$/, "");
+    if (!rest || rest.endsWith("/") || rest.includes("{") || match[0].includes("..")) continue;
+    found.add(`${match[1]}/${rest}`);
+  }
+  return [...found];
+}
+
+/**
+ * Datasets whose files are addressed indirectly — a directory prefix
+ * (`base = ".../movielens-1m/v1/"`) or a template (`f".../yob{year}.txt"`).
+ * Every file listed in their manifest is mounted.
+ */
+export function referencedDatasetDirs(code: string): string[] {
+  const found = new Set<string>();
+  for (const match of code.matchAll(PATH_RE)) {
+    const rest = match[2];
+    if (!match[0].includes("..") && (!rest || rest.endsWith("/") || rest.includes("{"))) found.add(match[1]);
   }
   return [...found];
 }
