@@ -1,0 +1,82 @@
+slug: book-movielens-ratings
+title: MovieLens Ratings by Group
+topic: "Book Ch 14 · Data analysis examples"
+difficulty: Hard
+position: 1142
+estimated_minutes: 30
+datasets: [movielens-1m]
+related_lesson: book-case-movielens
+objective: Merge the three MovieLens tables, pivot mean ratings by title and gender, filter by number of ratings and rank agreement and disagreement.
+instructions:
+  markdown: |
+    The starter loads `ratings`, `users` and `movies` from MovieLens 1M (*Python for Data Analysis* §14.2).
+    Produce:
+
+    * `data` — the three tables merged into one row per rating (1,000,209 rows).
+    * `mean_ratings` — mean rating with `title` as rows and `gender` (`F`, `M`) as columns,
+      restricted to titles with **at least 300** ratings.
+    * `top_male` — the 10 titles from `mean_ratings` with the highest mean rating by men, as a
+      Series of the `M` column, highest first.
+    * `gap` — `M − F` for each title in `mean_ratings` (a Series).
+    * `most_agreed` — the 5 titles with the smallest **absolute** gap, as a list of titles.
+starter_notebook:
+  intro_markdown: |
+    # MovieLens ratings by group
+
+    Join, pivot, filter and rank a million ratings.
+  cells:
+    - source: |
+        import pandas as pd
+
+        base = "/opt/opencs/datasets/movielens-1m/v1/"
+        ratings = pd.read_csv(base + "ratings.csv", usecols=["user_id", "movie_id", "rating"],
+                              dtype={"user_id": "int32", "movie_id": "int16", "rating": "int8"})
+        users = pd.read_csv(base + "users.csv", dtype={"gender": "category"})
+        movies = pd.read_csv(base + "movies.csv")
+    - source: |
+        data = None          # TODO: merge ratings, users, movies
+        mean_ratings = None  # TODO: pivot_table, titles with >= 300 ratings
+        top_male = None      # TODO
+        gap = None           # TODO
+        most_agreed = None   # TODO: list of 5 titles
+        print(data.shape, top_male, most_agreed, sep="\n\n")
+hints:
+  - "`ratings.merge(users, on=\"user_id\").merge(movies, on=\"movie_id\")`"
+  - "`counts = data.groupby(\"title\").size()`; `mean_ratings.loc[counts.index[counts >= 300]]`."
+  - "`gap.abs().nsmallest(5).index.tolist()`"
+solution_code: |
+  data = ratings.merge(users, on="user_id").merge(movies, on="movie_id")
+  pivot = data.pivot_table(index="title", columns="gender", values="rating", aggfunc="mean", observed=True)
+  counts = data.groupby("title").size()
+  mean_ratings = pivot.loc[counts.index[counts >= 300]]
+  top_male = mean_ratings["M"].sort_values(ascending=False).head(10)
+  gap = mean_ratings["M"] - mean_ratings["F"]
+  most_agreed = gap.abs().nsmallest(5).index.tolist()
+evaluation:
+  type: python_assertions
+  timeout_seconds: 90
+  tests:
+    - id: data
+      description: data has one row per rating with title and gender
+      sample: true
+      code: |
+        assert data.shape[0] == 1000209, data.shape
+        assert {"title", "gender", "rating"} <= set(data.columns)
+    - id: mean_ratings
+      description: mean_ratings keeps only titles with 300+ ratings
+      code: |
+        counts = data.groupby("title").size()
+        assert len(mean_ratings) == int((counts >= 300).sum()), len(mean_ratings)
+        assert list(mean_ratings.columns) == ["F", "M"], list(mean_ratings.columns)
+        assert abs(mean_ratings.loc["Toy Story (1995)", "F"] - 4.1876) < 1e-3
+    - id: top_male
+      description: top_male is the 10 best titles for men, sorted
+      code: |
+        assert len(top_male) == 10 and top_male.is_monotonic_decreasing
+        assert top_male.index[0] == mean_ratings["M"].idxmax()
+    - id: gap
+      description: gap and most_agreed are consistent
+      code: |
+        assert abs(gap.loc["Dirty Dancing (1987)"] + 0.8305) < 1e-3, gap.loc["Dirty Dancing (1987)"]
+        assert isinstance(most_agreed, list) and len(most_agreed) == 5
+        assert all(abs(gap.loc[t]) <= gap.abs().nsmallest(5).max() + 1e-12 for t in most_agreed)

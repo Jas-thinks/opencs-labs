@@ -1,0 +1,2549 @@
+slug: book-ch14-case-studies
+title: "Ch 14 · Data Analysis Examples (capstones)"
+description: Five end-to-end analyses of real datasets — Bitly click logs, MovieLens ratings, US baby names, the USDA food database and 2012 election donations — following chapter 14 of Python for Data Analysis.
+
+lessons:
+  - slug: book-case-bitly
+    title: "Capstone: 1.USA.gov clicks from Bitly"
+    objective: Load JSON-lines click records, count time zones in pure Python and in pandas, clean missing values, parse user agents and compare Windows with other operating systems by time zone.
+    summary: Book §14.1. Parse JSON lines into records, count time zones with a dict, Counter and value_counts, fill missing and unknown zones, extract browsers, and chart the Windows share for the busiest time zones.
+    estimated_minutes: 35
+    datasets: [bitly-usagov]
+    exercises: [book-bitly-timezones]
+    notebook_activity:
+      title: Bitly clicks capstone
+      intro_markdown: |
+        # 1.USA.gov clicks from Bitly
+
+        Companion notebook for *Python for Data Analysis* §14.1. Each line of the file is
+        one anonymous click on a shortened .gov link, stored as JSON.
+      cells:
+        - source: |
+            import json
+            from collections import Counter
+            import numpy as np
+            import pandas as pd
+
+            path = "/opt/opencs/datasets/bitly-usagov/v1/example.txt"
+            with open(path) as f:
+                records = [json.loads(line) for line in f]
+            Counter(rec["tz"] for rec in records if "tz" in rec).most_common(5)
+        - source: |
+            frame = pd.DataFrame(records)
+            tz = frame["tz"].fillna("Missing").replace("", "Unknown")
+            tz.value_counts().head(10)
+        - source: |
+            browsers = frame["a"].dropna().str.split().str[0]
+            browsers.value_counts().head(8)
+        - source: |
+            cframe = frame[frame["a"].notna()].copy()
+            cframe["os"] = np.where(cframe["a"].str.contains("Windows"), "Windows", "Not Windows")
+            counts = cframe.groupby(["tz", "os"]).size().unstack(fill_value=0)
+            top = counts.loc[counts.sum(axis=1).nlargest(10).index]
+            top.div(top.sum(axis=1), axis=0).round(3)
+    content:
+      stages:
+        - key: explore
+          label: Explore
+          blocks:
+            - type: book_ref
+              chapter: 14
+              section: "14.1"
+              title: 1.USA.gov Data from Bitly
+              page: 403
+              url: https://wesmckinney.com/book/data-analysis-examples.html
+            - type: markdown
+              text: |
+                In 2011 the URL shortener Bitly and the US government published a live
+                feed of clicks on `1.usa.gov` short links. Each click was logged as a
+                small JSON object: the browser's user-agent string (`a`), the user's time
+                zone (`tz`), country, city, the target URL and more.
+
+                This capstone walks the full arc of an analysis on messy, semi-structured
+                data: **read raw text → structure it → count → clean → derive new
+                columns → aggregate → plot**. Start by looking at a single line.
+            - type: code
+              source: |
+                import json
+
+                path = "/opt/opencs/datasets/bitly-usagov/v1/example.txt"
+                with open(path) as f:
+                    first = f.readline()
+                print(first[:80])
+                with open(path) as f:
+                    records = [json.loads(line) for line in f]
+                print(len(records), type(records[0]).__name__)
+                print(records[0]["tz"], "|", records[0]["a"][:40])
+              datasets: [bitly-usagov]
+            - type: output
+              kind: text
+              text: |
+                { "a": "Mozilla\/5.0 (Windows NT 6.1; WOW64) AppleWebKit\/535.11 (KHTML, like Ge
+                3560 dict
+                America/New_York | Mozilla/5.0 (Windows NT 6.1; WOW64) Appl
+
+        - key: understand
+          label: Understand
+          blocks:
+            - type: steps
+              items:
+                - title: JSON lines
+                  text: Each line is a complete JSON object, so `json.loads(line)` in a list comprehension turns the file into a list of dicts.
+                - title: Not every record has every key
+                  text: Some clicks have no `tz` or `a`. Pure-Python code must guard with `if "tz" in rec`; pandas turns absent keys into `NaN`.
+                - title: Count two ways
+                  text: A dict or `collections.Counter` works on plain records; `Series.value_counts()` does it in one call once the data is a DataFrame.
+                - title: Missing vs empty
+                  text: An absent key (`NaN`) and an empty string `""` mean different things — label them `Missing` and `Unknown` separately.
+                - title: Derive and aggregate
+                  text: Parse the agent string into a browser or OS flag, then `groupby` two keys and `unstack` into a table.
+            - type: callout
+              variant: info
+              title: Book vs today
+              text: |
+                The book selects the ten biggest time zones with `agg_counts.sum(1).argsort()`
+                and then `.take(...)`. Today `counts.sum(axis=1).nlargest(10).index` says
+                the same thing directly. It also fills empty strings with
+                `clean_tz[clean_tz == ""] = "Unknown"`; chaining `.fillna(...).replace("", "Unknown")`
+                is clearer and plays well with copy-on-write. Text columns now load as the
+                `str` dtype, and `value_counts()` names its result `count`.
+            - type: quiz
+              id: q-missing-vs-empty
+              question: After `frame = pd.DataFrame(records)`, how does a click that had **no** `tz` key appear in `frame["tz"]`?
+              options:
+                - text: As NaN
+                  correct: true
+                  explain: pandas fills keys missing from a record with NaN when it builds the frame.
+                - text: As an empty string ""
+                  explain: The empty string is a real value present in the JSON — the user's time zone was blank.
+                - text: The row is dropped
+                  explain: Every record becomes a row; absent keys just become missing values.
+
+        - key: inspect
+          label: Inspect
+          blocks:
+            - type: markdown
+              text: |
+                Count time zones **without pandas** first. The dict version shows the
+                mechanics; `Counter` packages the same idea.
+            - type: code
+              source: |
+                from collections import Counter
+
+                time_zones = [rec["tz"] for rec in records if "tz" in rec]
+                print(len(time_zones), "records with a tz key")
+
+                counts = {}
+                for tz in time_zones:
+                    counts[tz] = counts.get(tz, 0) + 1
+                top = sorted(counts.items(), key=lambda kv: kv[1], reverse=True)[:3]
+                print(top)
+            - type: output
+              kind: text
+              text: |
+                3440 records with a tz key
+                [('America/New_York', 1251), ('', 521), ('America/Chicago', 400)]
+            - type: code
+              source: |
+                for tz, n in Counter(time_zones).most_common(6):
+                    print(f"{tz!r:24} {n}")
+            - type: output
+              kind: text
+              text: |
+                'America/New_York'       1251
+                ''                       521
+                'America/Chicago'        400
+                'America/Los_Angeles'    382
+                'America/Denver'         191
+                'Europe/London'          74
+
+        - key: execute
+          label: Execute
+          blocks:
+            - type: code
+              caption: Into a DataFrame; value_counts does the counting.
+              source: |
+                import numpy as np
+                import pandas as pd
+
+                frame = pd.DataFrame(records)
+                print(frame.shape)
+                print(frame["tz"].isna().sum(), "missing,", (frame["tz"] == "").sum(), "empty")
+              timeout_seconds: 30
+            - type: output
+              kind: text
+              text: |
+                (3560, 18)
+                120 missing, 521 empty
+            - type: code
+              caption: Label missing and empty time zones separately, then count.
+              source: |
+                clean_tz = frame["tz"].fillna("Missing").replace("", "Unknown")
+                tz_counts = clean_tz.value_counts()
+                print(tz_counts.head(8))
+            - type: output
+              kind: text
+              text: |
+                tz
+                America/New_York       1251
+                Unknown                 521
+                America/Chicago         400
+                America/Los_Angeles     382
+                America/Denver          191
+                Missing                 120
+                Europe/London            74
+                Asia/Tokyo               37
+                Name: count, dtype: int64
+            - type: code
+              caption: The first token of the agent string is roughly the browser family.
+              source: |
+                browsers = frame["a"].dropna().str.split().str[0]
+                print(browsers.value_counts().head(6))
+            - type: output
+              kind: text
+              text: |
+                a
+                Mozilla/5.0               2594
+                Mozilla/4.0                601
+                GoogleMaps/RochesterNY     121
+                Opera/9.80                  34
+                TEST_INTERNET_AGENT         24
+                GoogleProducer              21
+                Name: count, dtype: int64
+            - type: code
+              caption: Flag Windows users, then count by time zone and OS.
+              source: |
+                cframe = frame[frame["a"].notna()].copy()
+                cframe["os"] = np.where(cframe["a"].str.contains("Windows"), "Windows", "Not Windows")
+                agg_counts = cframe.groupby(["tz", "os"]).size().unstack(fill_value=0)
+                top10 = agg_counts.loc[agg_counts.sum(axis=1).nlargest(10).index]
+                print(top10)
+            - type: output
+              kind: text
+              text: |
+                os                   Not Windows  Windows
+                tz                                       
+                America/New_York             339      912
+                                             245      276
+                America/Chicago              115      285
+                America/Los_Angeles          130      252
+                America/Denver               132       59
+                Europe/London                 43       31
+                Asia/Tokyo                     2       35
+                Pacific/Honolulu               0       36
+                Europe/Madrid                 16       19
+                America/Sao_Paulo             13       20
+            - type: exercise
+              id: ex-country-counts
+              title: Clicks by country
+              prompt: |
+                Records also carry a two-letter country code `c`. Build a Series
+                `country_counts` with the number of clicks per country, where clicks with no
+                `c` are labelled `"Missing"`, sorted from most to least clicks.
+              setup: |
+                import json
+                import pandas as pd
+                with open("/opt/opencs/datasets/bitly-usagov/v1/example.txt") as f:
+                    frame = pd.DataFrame([json.loads(line) for line in f])
+              starter: |
+                country_counts = None  # TODO: fillna then value_counts
+                print(country_counts.head())
+              checks:
+                - id: top
+                  description: US is the top country with 2305 clicks
+                  code: |
+                    assert country_counts.index[0] == "US" and country_counts.iloc[0] == 2305, country_counts.head()
+                - id: missing
+                  description: missing countries are labelled Missing and all clicks are counted
+                  code: |
+                    assert "Missing" in country_counts.index
+                    assert country_counts.sum() == 3560, country_counts.sum()
+              hints:
+                - "`frame[\"c\"].fillna(\"Missing\")` labels the absent values."
+                - "`value_counts()` already sorts in descending order."
+              solution: |
+                country_counts = frame["c"].fillna("Missing").value_counts()
+                print(country_counts.head())
+
+        - key: visualize
+          label: Visualize
+          blocks:
+            - type: code
+              caption: Normalise each row to shares, so small and large time zones are comparable.
+              source: |
+                shares = top10.div(top10.sum(axis=1), axis=0)
+                print(shares.round(3).head(4))
+            - type: output
+              kind: text
+              text: |2
+                os                   Not Windows  Windows
+                tz                                       
+                America/New_York           0.271    0.729
+                                           0.470    0.530
+                America/Chicago            0.288    0.712
+                America/Los_Angeles        0.340    0.660
+            - type: code
+              caption: A stacked horizontal bar per time zone (the blank label is the empty time zone).
+              source: |
+                import matplotlib.pyplot as plt
+
+                ax = shares.plot(kind="barh", stacked=True, figsize=(7, 4),
+                                 title="Share of Windows users, top 10 time zones")
+                ax.set_xlabel("share of clicks")
+                plt.tight_layout()
+                plt.show()
+            - type: chart
+              title: Top time zones by clicks
+              caption: Clean time-zone counts (empty strings labelled Unknown, absent keys Missing).
+              spec:
+                type: bar
+                x: tz
+                y: clicks
+                data:
+                  - {tz: America/New_York, clicks: 1251}
+                  - {tz: Unknown, clicks: 521}
+                  - {tz: America/Chicago, clicks: 400}
+                  - {tz: America/Los_Angeles, clicks: 382}
+                  - {tz: America/Denver, clicks: 191}
+                  - {tz: Missing, clicks: 120}
+                  - {tz: Europe/London, clicks: 74}
+
+        - key: debug
+          label: Debug
+          blocks:
+            - type: debug
+              id: dbg-missing-key
+              title: Not every record has a time zone
+              prompt: |
+                This pure-Python count crashes part-way through the file. Make it skip
+                records without a `tz` key so `counts` holds the time-zone counts.
+              setup: |
+                import json
+                with open("/opt/opencs/datasets/bitly-usagov/v1/example.txt") as f:
+                    records = [json.loads(line) for line in f]
+              code: |
+                counts = {}
+                for rec in records:
+                    counts[rec["tz"]] = counts.get(rec["tz"], 0) + 1
+                print(len(counts))
+              error: KeyError
+              checks:
+                - id: ny
+                  description: America/New_York has 1251 clicks
+                  code: |
+                    assert counts["America/New_York"] == 1251, counts.get("America/New_York")
+                - id: total
+                  description: 3440 records counted
+                  code: |
+                    assert sum(counts.values()) == 3440, sum(counts.values())
+              hints:
+                - A KeyError on a dict means the key is absent from that record.
+                - Add `if "tz" not in rec: continue`, or iterate over `[r["tz"] for r in records if "tz" in r]`.
+              fix: |
+                counts = {}
+                for rec in records:
+                    if "tz" not in rec:
+                        continue
+                    counts[rec["tz"]] = counts.get(rec["tz"], 0) + 1
+                print(len(counts))
+              explanation: About 120 records have no tz key, so rec["tz"] raises KeyError; guard with a membership test.
+            - type: debug
+              id: dbg-chained-fill
+              title: A fill that never lands
+              prompt: |
+                The author relabels empty time zones as "Unknown", but afterwards the count
+                of "Unknown" is still 0. Make the relabelling actually change `frame["tz"]`.
+              setup: |
+                import json
+                import warnings
+                import pandas as pd
+                warnings.simplefilter("ignore")
+                with open("/opt/opencs/datasets/bitly-usagov/v1/example.txt") as f:
+                    frame = pd.DataFrame([json.loads(line) for line in f])
+              code: |
+                frame["tz"][frame["tz"] == ""] = "Unknown"
+                n_unknown = (frame["tz"] == "Unknown").sum()
+                print(n_unknown)
+              checks:
+                - id: count
+                  description: 521 clicks are now labelled Unknown
+                  code: |
+                    assert n_unknown == 521, n_unknown
+                    assert (frame["tz"] == "").sum() == 0
+              hints:
+                - "`frame[\"tz\"][mask] = ...` is chained assignment: the second step writes to a temporary copy."
+                - Under copy-on-write, assign the whole column back, or use `frame.loc[mask, "tz"] = ...`.
+              fix: |
+                frame["tz"] = frame["tz"].replace("", "Unknown")
+                n_unknown = (frame["tz"] == "Unknown").sum()
+                print(n_unknown)
+              explanation: With copy-on-write (always on in pandas 3) chained assignment modifies a temporary object and never the frame; assign the column back or use a single loc call.
+
+        - key: practice
+          label: Practice
+          blocks:
+            - type: exercise
+              id: ex-top-browsers-by-os
+              title: Browser families of Windows users
+              prompt: |
+                Using `cframe` (rows with an agent, plus an `os` column), build `win_browsers`:
+                the five most common browser families (first token of `a`) **among Windows
+                users only**, as a Series of counts.
+              setup: |
+                import json
+                import numpy as np
+                import pandas as pd
+                with open("/opt/opencs/datasets/bitly-usagov/v1/example.txt") as f:
+                    frame = pd.DataFrame([json.loads(line) for line in f])
+                cframe = frame[frame["a"].notna()].copy()
+                cframe["os"] = np.where(cframe["a"].str.contains("Windows"), "Windows", "Not Windows")
+              starter: |
+                windows = None       # TODO: Windows rows only
+                win_browsers = None  # TODO: first token of a, value_counts, top 5
+                print(win_browsers)
+              checks:
+                - id: length
+                  description: five browser families
+                  code: |
+                    assert len(win_browsers) == 5, len(win_browsers)
+                - id: top
+                  description: Mozilla/5.0 leads among Windows users
+                  code: |
+                    assert win_browsers.index[0] == "Mozilla/5.0", win_browsers.index[0]
+                    assert win_browsers.sum() <= 2246
+              hints:
+                - "Filter with `cframe[cframe[\"os\"] == \"Windows\"]`."
+                - "`.str.split().str[0]` takes the first token; `value_counts().head(5)` the top five."
+              solution: |
+                windows = cframe[cframe["os"] == "Windows"]
+                win_browsers = windows["a"].str.split().str[0].value_counts().head(5)
+                print(win_browsers)
+            - type: exercise
+              id: ex-windows-share
+              title: Windows share per time zone
+              prompt: |
+                Using `cframe`, compute `win_share`: for each of the **five** time zones with
+                the most clicks (empty time zones excluded), the fraction of clicks that came
+                from Windows. Sort it from highest to lowest share.
+              setup: |
+                import json
+                import numpy as np
+                import pandas as pd
+                with open("/opt/opencs/datasets/bitly-usagov/v1/example.txt") as f:
+                    frame = pd.DataFrame([json.loads(line) for line in f])
+                cframe = frame[frame["a"].notna()].copy()
+                cframe["os"] = np.where(cframe["a"].str.contains("Windows"), "Windows", "Not Windows")
+              starter: |
+                named = cframe[cframe["tz"] != ""]
+                counts = None     # TODO: groupby tz and os, size, unstack
+                top5 = None       # TODO: five busiest time zones
+                win_share = None  # TODO: Windows / total, sorted descending
+                print(win_share)
+              checks:
+                - id: zones
+                  description: the five busiest named time zones
+                  code: |
+                    assert set(win_share.index) == {"America/New_York", "America/Chicago", "America/Los_Angeles", "America/Denver", "Europe/London"}, list(win_share.index)
+                - id: values
+                  description: shares are sorted and New York's is about 0.67
+                  code: |
+                    assert win_share.is_monotonic_decreasing
+                    assert abs(win_share["America/New_York"] - 912 / 1251) < 1e-9, win_share["America/New_York"]
+              hints:
+                - "`named.groupby([\"tz\", \"os\"]).size().unstack(fill_value=0)` gives one row per time zone."
+                - "Divide the Windows column by the row sums, then `sort_values(ascending=False)`."
+              solution: |
+                named = cframe[cframe["tz"] != ""]
+                counts = named.groupby(["tz", "os"]).size().unstack(fill_value=0)
+                top5 = counts.loc[counts.sum(axis=1).nlargest(5).index]
+                win_share = (top5["Windows"] / top5.sum(axis=1)).sort_values(ascending=False)
+                print(win_share)
+            - type: checklist
+              items:
+                - I can read a JSON-lines file into records and a DataFrame.
+                - I can count values with a dict, Counter and value_counts, and handle missing keys.
+                - I can derive a category from text, group by two keys, unstack and normalise rows.
+      takeaways:
+        - JSON lines load naturally as a list of dicts; pd.DataFrame(records) fills absent keys with NaN.
+        - Distinguish missing values from empty strings and label both before counting.
+        - String methods (split, contains with na=False) turn raw text into analysable categories.
+        - groupby two keys + unstack + row normalisation compares groups of very different sizes.
+      glossary:
+        - term: JSON lines
+          definition: A text format with one complete JSON object per line, common for logs and event streams.
+        - term: User-agent string
+          definition: The text a browser sends to identify its software, version and operating system.
+        - term: Row normalisation
+          definition: Dividing each row by its total so the values become shares that sum to 1.
+
+  - slug: book-case-movielens
+    title: "Capstone: MovieLens 1M ratings"
+    objective: Merge ratings, users and movies into one table, compute mean ratings by title and gender with pivot_table, filter to well-rated titles and measure where viewers disagree.
+    summary: Book §14.2. Load a million ratings efficiently, merge three tables, pivot mean rating by title × gender, keep titles with at least 250 ratings, rank women's favourites and measure disagreement by difference and standard deviation.
+    estimated_minutes: 35
+    datasets: [movielens-1m]
+    exercises: [book-movielens-ratings]
+    notebook_activity:
+      title: MovieLens capstone
+      intro_markdown: |
+        # MovieLens 1M ratings
+
+        Companion notebook for *Python for Data Analysis* §14.2. One million ratings
+        from 6,040 users on about 3,900 films.
+      cells:
+        - source: |
+            import pandas as pd
+
+            base = "/opt/opencs/datasets/movielens-1m/v1/"
+            ratings = pd.read_csv(base + "ratings.csv", usecols=["user_id", "movie_id", "rating"],
+                                  dtype={"user_id": "int32", "movie_id": "int16", "rating": "int8"})
+            users = pd.read_csv(base + "users.csv", dtype={"gender": "category"})
+            movies = pd.read_csv(base + "movies.csv")
+            data = ratings.merge(users, on="user_id").merge(movies, on="movie_id")
+            data.shape
+        - source: |
+            mean_ratings = data.pivot_table(index="title", columns="gender", values="rating",
+                                            aggfunc="mean", observed=True)
+            ratings_by_title = data.groupby("title").size()
+            active_titles = ratings_by_title.index[ratings_by_title >= 250]
+            mean_ratings = mean_ratings.loc[active_titles]
+            mean_ratings.sort_values("F", ascending=False).head(10)
+        - source: |
+            mean_ratings["diff"] = mean_ratings["M"] - mean_ratings["F"]
+            mean_ratings.sort_values("diff").head(10)
+        - source: |
+            data.groupby("title")["rating"].std().loc[active_titles].sort_values(ascending=False).head(10)
+    content:
+      stages:
+        - key: explore
+          label: Explore
+          blocks:
+            - type: book_ref
+              chapter: 14
+              section: "14.2"
+              title: MovieLens 1M Dataset
+              page: 413
+              url: https://wesmckinney.com/book/data-analysis-examples.html
+            - type: markdown
+              text: |
+                GroupLens Research collected movie ratings from MovieLens users in the
+                late 1990s. The 1M release has three related tables: **ratings**
+                (user, movie, stars), **users** (gender, age band, occupation, zip) and
+                **movies** (title, genres).
+
+                Questions that mix the tables — *which films do women rate highest?*,
+                *which films divide audiences most?* — need them joined first. Along
+                the way you will see how to load a million rows quickly by reading only
+                the columns you need with compact dtypes.
+            - type: code
+              source: |
+                import pandas as pd
+
+                base = "/opt/opencs/datasets/movielens-1m/v1/"
+                users = pd.read_csv(base + "users.csv", dtype={"gender": "category"})
+                movies = pd.read_csv(base + "movies.csv")
+                print(users.head(3))
+                print(movies.head(3))
+              datasets: [movielens-1m]
+            - type: output
+              kind: text
+              text: |2
+                   user_id gender  age  occupation    zip
+                0        1      F    1          10  48067
+                1        2      M   56          16  70072
+                2        3      M   25          15  55117
+                   movie_id                    title                        genres
+                0         1         Toy Story (1995)   Animation|Children's|Comedy
+                1         2           Jumanji (1995)  Adventure|Children's|Fantasy
+                2         3  Grumpier Old Men (1995)                Comedy|Romance
+
+        - key: understand
+          label: Understand
+          blocks:
+            - type: steps
+              items:
+                - title: Load lean
+                  text: "`usecols=` skips the timestamp, and small integer dtypes (`int8` for 1–5 stars) cut memory by more than half."
+                - title: Merge on shared keys
+                  text: "`ratings.merge(users, on=\"user_id\").merge(movies, on=\"movie_id\")` gives one row per rating with every attribute attached."
+                - title: Pivot to compare groups
+                  text: "`pivot_table(index=\"title\", columns=\"gender\", values=\"rating\", aggfunc=\"mean\")` puts F and M means side by side."
+                - title: Filter out noise
+                  text: A film with three ratings can average 5.0 by luck. Keep titles with at least 250 ratings before ranking.
+                - title: Measure disagreement
+                  text: The M − F difference shows gender gaps; the standard deviation of all ratings shows overall polarisation.
+            - type: callout
+              variant: info
+              title: Book vs today
+              text: |
+                The book reads the original `::`-separated `.dat` files with
+                `engine="python"`; here they are provided as CSV, which the fast C parser
+                reads in well under a second. `pivot_table(..., rows=..., cols=...)` became
+                `index=`/`columns=`, and grouping by a categorical column takes
+                `observed=True` to skip unused categories (the default in pandas 3).
+            - type: callout
+              variant: warning
+              title: Heavy cells
+              text: |
+                The ratings file is about 21 MB. In the browser, loading and merging can take
+                several seconds — those cells have a longer time limit. Run them once and
+                reuse `data`.
+            - type: quiz
+              id: q-why-250
+              question: Why restrict the ranking to titles with at least 250 ratings?
+              options:
+                - text: Averages over few ratings are unreliable and dominate the extremes of a ranking.
+                  correct: true
+                  explain: A handful of 5-star ratings beats a classic rated by thousands; a minimum count removes that noise.
+                - text: pivot_table cannot compute means for small groups.
+                  explain: It can; the problem is statistical, not technical.
+                - text: Titles with fewer ratings have missing gender information.
+                  explain: Every rating has a user with a gender; the filter is about sample size.
+
+        - key: inspect
+          label: Inspect
+          blocks:
+            - type: markdown
+              text: |
+                Load the big table with only three columns and compact dtypes, and check
+                how much memory it uses.
+            - type: code
+              source: |
+                ratings = pd.read_csv(
+                    base + "ratings.csv",
+                    usecols=["user_id", "movie_id", "rating"],
+                    dtype={"user_id": "int32", "movie_id": "int16", "rating": "int8"},
+                )
+                print(ratings.shape)
+                print(ratings.dtypes.to_dict())
+                print(round(ratings.memory_usage(index=False).sum() / 1e6, 1), "MB")
+              timeout_seconds: 90
+            - type: output
+              kind: text
+              text: |
+                (1000209, 3)
+                {'user_id': dtype('int32'), 'movie_id': dtype('int16'), 'rating': dtype('int8')}
+                7.0 MB
+            - type: code
+              source: |
+                print(ratings["rating"].value_counts().sort_index())
+                print(users["gender"].value_counts())
+            - type: output
+              kind: text
+              text: |
+                rating
+                1     56174
+                2    107557
+                3    261197
+                4    348971
+                5    226310
+                Name: count, dtype: int64
+                gender
+                M    4331
+                F    1709
+                Name: count, dtype: int64
+
+        - key: execute
+          label: Execute
+          blocks:
+            - type: code
+              caption: Merge all three tables into one rating-level frame.
+              source: |
+                data = ratings.merge(users, on="user_id").merge(movies, on="movie_id")
+                print(data.shape)
+                print(data.iloc[0])
+              timeout_seconds: 90
+            - type: output
+              kind: text
+              text: |
+                (1000209, 9)
+                user_id                                            1
+                movie_id                                        1193
+                rating                                             5
+                gender                                             F
+                age                                                1
+                occupation                                        10
+                zip                                            48067
+                title         One Flew Over the Cuckoo's Nest (1975)
+                genres                                         Drama
+                Name: 0, dtype: object
+            - type: code
+              caption: Mean rating by title and gender, then keep titles with 250+ ratings.
+              source: |
+                mean_ratings = data.pivot_table(index="title", columns="gender", values="rating",
+                                                aggfunc="mean", observed=True)
+                ratings_by_title = data.groupby("title").size()
+                active_titles = ratings_by_title.index[ratings_by_title >= 250]
+                print(len(ratings_by_title), "titles,", len(active_titles), "with 250+ ratings")
+                mean_ratings = mean_ratings.loc[active_titles]
+                print(mean_ratings.loc[["Toy Story (1995)", "Titanic (1997)"]].round(3))
+              timeout_seconds: 90
+            - type: output
+              kind: text
+              text: |
+                3706 titles, 1216 with 250+ ratings
+                gender                F      M
+                title                         
+                Toy Story (1995)  4.188  4.131
+                Titanic (1997)    3.764  3.499
+            - type: code
+              caption: Women's top-rated films among the active titles.
+              source: |
+                top_female = mean_ratings.sort_values("F", ascending=False)
+                print(top_female.head(5).round(3))
+            - type: output
+              kind: text
+              text: |
+                gender                                                  F      M
+                title                                                           
+                Close Shave, A (1995)                               4.644  4.474
+                Wrong Trousers, The (1993)                          4.588  4.478
+                Sunset Blvd. (a.k.a. Sunset Boulevard) (1950)       4.573  4.465
+                Wallace & Gromit: The Best of Aardman Animation...  4.563  4.385
+                Schindler's List (1993)                             4.563  4.491
+            - type: code
+              caption: Where men and women disagree most, and which films divide everyone.
+              source: |
+                mean_ratings["diff"] = mean_ratings["M"] - mean_ratings["F"]
+                print(mean_ratings.sort_values("diff").head(3).round(3))
+                print(mean_ratings.sort_values("diff", ascending=False).head(3).round(3))
+                rating_std = data.groupby("title")["rating"].std().loc[active_titles]
+                print(rating_std.sort_values(ascending=False).head(4).round(3))
+              timeout_seconds: 90
+            - type: output
+              kind: text
+              text: |
+                gender                         F      M   diff
+                title                                         
+                Dirty Dancing (1987)       3.790  2.960 -0.831
+                Jumpin' Jack Flash (1986)  3.255  2.578 -0.676
+                Grease (1978)              3.975  3.367 -0.608
+                gender                                      F      M   diff
+                title                                                      
+                Good, The Bad and The Ugly, The (1966)  3.495  4.221  0.726
+                Kentucky Fried Movie, The (1977)        2.879  3.555  0.676
+                Dumb & Dumber (1994)                    2.698  3.337  0.639
+                title
+                Dumb & Dumber (1994)               1.321
+                Blair Witch Project, The (1999)    1.316
+                Natural Born Killers (1994)        1.307
+                Tank Girl (1995)                   1.278
+                Name: rating, dtype: float64
+            - type: exercise
+              id: ex-most-rated
+              timeout_seconds: 90
+              title: The most-rated films
+              prompt: |
+                Using `ratings` and `movies`, build `most_rated`: a Series of the number of
+                ratings per **title** for the 5 most-rated films, largest first.
+              setup: |
+                import pandas as pd
+                base = "/opt/opencs/datasets/movielens-1m/v1/"
+                ratings = pd.read_csv(base + "ratings.csv", usecols=["movie_id", "rating"],
+                                      dtype={"movie_id": "int16", "rating": "int8"})
+                movies = pd.read_csv(base + "movies.csv")
+              starter: |
+                counts = None      # TODO: ratings per movie_id
+                most_rated = None  # TODO: attach titles, top 5
+                print(most_rated)
+              checks:
+                - id: top
+                  description: American Beauty leads with 3428 ratings
+                  code: |
+                    assert most_rated.index[0] == "American Beauty (1999)", most_rated.index[0]
+                    assert most_rated.iloc[0] == 3428, most_rated.iloc[0]
+                - id: len
+                  description: five titles, sorted descending
+                  code: |
+                    assert len(most_rated) == 5 and most_rated.is_monotonic_decreasing
+              hints:
+                - "`ratings[\"movie_id\"].value_counts()` counts ratings per film."
+                - Merge or map with `movies.set_index("movie_id")["title"]` to turn ids into titles.
+              solution: |
+                counts = ratings["movie_id"].value_counts()
+                titles = movies.set_index("movie_id")["title"]
+                most_rated = pd.Series(counts.to_numpy(), index=titles.loc[counts.index].to_numpy()).head(5)
+                print(most_rated)
+
+        - key: visualize
+          label: Visualize
+          blocks:
+            - type: code
+              caption: Female vs male mean rating for every active title; points below the line are preferred by women.
+              source: |
+                import matplotlib.pyplot as plt
+
+                fig, ax = plt.subplots(figsize=(5, 5))
+                ax.scatter(mean_ratings["F"], mean_ratings["M"], s=6, alpha=0.4)
+                ax.plot([1.5, 4.8], [1.5, 4.8], color="C1", lw=1)
+                ax.set_xlabel("mean rating (F)")
+                ax.set_ylabel("mean rating (M)")
+                ax.set_title("Active titles: women vs men")
+                plt.show()
+            - type: chart
+              title: Biggest gender gaps (M − F)
+              caption: Negative values are films women rated higher; positive, films men rated higher.
+              spec:
+                type: bar
+                x: title
+                y: diff
+                data:
+                  - {title: Dirty Dancing (1987), diff: -0.831}
+                  - {title: Jumpin' Jack Flash (1986), diff: -0.676}
+                  - {title: Grease (1978), diff: -0.608}
+                  - {title: "Good, The Bad and The Ugly, The (1966)", diff: 0.726}
+                  - {title: "Kentucky Fried Movie, The (1977)", diff: 0.676}
+                  - {title: Dumb & Dumber (1994), diff: 0.639}
+
+        - key: debug
+          label: Debug
+          blocks:
+            - type: debug
+              id: dbg-merge-key
+              title: Merging on the wrong key
+              prompt: |
+                The author tries to attach titles to ratings, but the merge fails. Fix it so
+                `rated` has one row per rating with a `title` column.
+              setup: |
+                import pandas as pd
+                ratings = pd.DataFrame({"user_id": [1, 1, 2, 3], "movie_id": [10, 20, 10, 30], "rating": [5, 3, 4, 2]})
+                movies = pd.DataFrame({"movie_id": [10, 20, 30], "title": ["Alpha (1990)", "Beta (1991)", "Gamma (1992)"]})
+              code: |
+                rated = ratings.merge(movies, on="user_id")
+                print(rated)
+              error: KeyError
+              checks:
+                - id: rows
+                  description: four rows with titles
+                  code: |
+                    assert len(rated) == 4 and "title" in rated.columns, rated
+                    assert rated.loc[rated["movie_id"] == 10, "title"].unique().tolist() == ["Alpha (1990)"]
+              hints:
+                - "`on=` must name a column present in **both** tables."
+                - "`movies` has `movie_id`, not `user_id`."
+              fix: |
+                rated = ratings.merge(movies, on="movie_id")
+                print(rated)
+              explanation: The join key must exist on both sides; ratings and movies share movie_id.
+            - type: debug
+              id: dbg-mean-strings
+              title: Averaging every column
+              prompt: |
+                The author wants the mean rating per gender, but aggregating the whole merged
+                frame fails on the text columns. Produce `by_gender`, a Series of mean
+                ratings indexed by gender.
+              setup: |
+                import pandas as pd
+                data = pd.DataFrame({
+                    "gender": ["F", "M", "F", "M"],
+                    "title": ["Alpha (1990)", "Alpha (1990)", "Beta (1991)", "Beta (1991)"],
+                    "rating": [5, 3, 4, 2],
+                })
+              code: |
+                by_gender = data.groupby("gender").mean()["rating"]
+                print(by_gender)
+              error: TypeError
+              checks:
+                - id: values
+                  description: F 4.5, M 2.5
+                  code: |
+                    assert by_gender.to_dict() == {"F": 4.5, "M": 2.5}, by_gender.to_dict()
+              hints:
+                - In pandas 2+ `mean()` no longer silently drops text columns.
+                - Select the column before aggregating — `data.groupby("gender")["rating"]`.
+              fix: |
+                by_gender = data.groupby("gender")["rating"].mean()
+                print(by_gender)
+              explanation: groupby(...).mean() tries to average the title strings; select the numeric column first (or pass numeric_only=True).
+
+        - key: practice
+          label: Practice
+          blocks:
+            - type: exercise
+              id: ex-age-pivot
+              timeout_seconds: 90
+              title: Ratings by age band
+              prompt: |
+                Using the merged `data`, build `age_pivot`: mean rating with titles as rows
+                and the `age` band as columns, restricted to titles with **at least 1000**
+                ratings. Then store in `young_fav` the title with the highest mean rating
+                among users aged under 18 (age band `1`).
+              setup: |
+                import pandas as pd
+                base = "/opt/opencs/datasets/movielens-1m/v1/"
+                ratings = pd.read_csv(base + "ratings.csv", usecols=["user_id", "movie_id", "rating"],
+                                      dtype={"user_id": "int32", "movie_id": "int16", "rating": "int8"})
+                users = pd.read_csv(base + "users.csv", usecols=["user_id", "age"])
+                movies = pd.read_csv(base + "movies.csv", usecols=["movie_id", "title"])
+                data = ratings.merge(users, on="user_id").merge(movies, on="movie_id")
+              starter: |
+                counts = data.groupby("title").size()
+                popular = None    # TODO: titles with >= 1000 ratings
+                age_pivot = None  # TODO: pivot_table restricted to popular titles
+                young_fav = None  # TODO: title with highest mean in column 1
+                print(young_fav)
+              checks:
+                - id: shape
+                  description: age_pivot has 7 age columns and only popular titles
+                  code: |
+                    assert age_pivot.shape[1] == 7, age_pivot.shape
+                    assert (data.groupby("title").size().loc[age_pivot.index] >= 1000).all()
+                    assert len(age_pivot) == 207, len(age_pivot)
+                - id: fav
+                  description: young_fav is the top title for the under-18 band
+                  code: |
+                    assert young_fav == age_pivot[1].idxmax(), young_fav
+              hints:
+                - "`counts.index[counts >= 1000]` gives the popular titles."
+                - "`data.pivot_table(index=\"title\", columns=\"age\", values=\"rating\", aggfunc=\"mean\").loc[popular]`"
+                - "`age_pivot[1].idxmax()` returns the label of the largest value."
+              solution: |
+                counts = data.groupby("title").size()
+                popular = counts.index[counts >= 1000]
+                age_pivot = data.pivot_table(index="title", columns="age", values="rating", aggfunc="mean").loc[popular]
+                young_fav = age_pivot[1].idxmax()
+                print(young_fav)
+            - type: exercise
+              id: ex-polarising
+              timeout_seconds: 90
+              title: The most polarising popular films
+              prompt: |
+                Using `data`, compute `polarising`: the standard deviation of ratings per title
+                for titles with at least 500 ratings, sorted from highest to lowest, top 5.
+              setup: |
+                import pandas as pd
+                base = "/opt/opencs/datasets/movielens-1m/v1/"
+                ratings = pd.read_csv(base + "ratings.csv", usecols=["movie_id", "rating"],
+                                      dtype={"movie_id": "int16", "rating": "int8"})
+                movies = pd.read_csv(base + "movies.csv", usecols=["movie_id", "title"])
+                data = ratings.merge(movies, on="movie_id")
+              starter: |
+                stats = None       # TODO: groupby title, agg count and std
+                polarising = None  # TODO
+                print(polarising)
+              checks:
+                - id: len
+                  description: five titles sorted by std
+                  code: |
+                    assert len(polarising) == 5 and polarising.is_monotonic_decreasing, polarising
+                - id: counts
+                  description: all have at least 500 ratings and the top std is about 1.32
+                  code: |
+                    n = data.groupby("title").size()
+                    assert (n.loc[polarising.index] >= 500).all()
+                    assert abs(polarising.iloc[0] - 1.321) < 0.01, polarising.iloc[0]
+              hints:
+                - "`data.groupby(\"title\")[\"rating\"].agg([\"count\", \"std\"])`"
+                - Filter rows where count >= 500, then sort the std column.
+              solution: |
+                stats = data.groupby("title")["rating"].agg(["count", "std"])
+                polarising = stats.loc[stats["count"] >= 500, "std"].sort_values(ascending=False).head(5)
+                print(polarising)
+            - type: checklist
+              items:
+                - I can load a large CSV efficiently with usecols and compact dtypes.
+                - I can merge several related tables on their shared keys.
+                - I can pivot group means side by side and filter by group size before ranking.
+                - I can measure disagreement with differences and standard deviations.
+      takeaways:
+        - Read only the columns you need with compact dtypes to keep a million-row table fast.
+        - Merge related tables on shared keys before asking cross-table questions.
+        - pivot_table puts group means side by side for direct comparison.
+        - Filter by group size before ranking averages; use diff and std to measure disagreement.
+      glossary:
+        - term: Merge (join)
+          definition: Combining two tables by matching rows on one or more key columns.
+        - term: Pivot table
+          definition: A summary table where one key becomes rows, another becomes columns and cells hold an aggregate.
+        - term: Polarisation
+          definition: How spread out opinions are; here, the standard deviation of a film's ratings.
+
+  - slug: book-case-baby-names
+    title: "Capstone: US baby names 1880–2010"
+    objective: Combine yearly name files, compute births and name proportions by sex and year, extract the top 1000 names and use them to study naming trends, diversity, last letters and names that switched sex.
+    summary: Book §14.3. Read and concatenate yearly files, pivot births by sex and year, add proportions with groupby transform, keep the top 1000 names per year and sex, then measure trends, diversity, the last-letter shift and the Lesley-to-Leslie switch.
+    estimated_minutes: 45
+    datasets: [us-baby-names]
+    exercises: [book-baby-names-trends]
+    notebook_activity:
+      title: US baby names capstone
+      intro_markdown: |
+        # US baby names 1880–2010
+
+        Companion notebook for *Python for Data Analysis* §14.3. Social Security
+        Administration counts of every name given to at least five babies of one sex
+        in a year. The loading cell takes a few seconds in the browser.
+      cells:
+        - source: |
+            import numpy as np
+            import pandas as pd
+
+            names = pd.read_csv("/opt/opencs/datasets/us-baby-names/v1/babynames.csv")
+            total_births = names.pivot_table(index="year", columns="sex", values="births", aggfunc="sum")
+            total_births.tail()
+        - source: |
+            names["prop"] = names["births"] / names.groupby(["year", "sex"])["births"].transform("sum")
+            top1000 = (names.sort_values(["year", "sex", "births"], ascending=[True, True, False])
+                            .groupby(["year", "sex"]).head(1000))
+            len(top1000)
+        - source: |
+            trends = top1000.pivot_table(index="year", columns="name", values="births", aggfunc="sum")
+            trends[["John", "Harry", "Mary", "Marilyn"]].plot(subplots=True, figsize=(8, 6))
+        - source: |
+            def half_count(props):
+                return props.sort_values(ascending=False).cumsum().searchsorted(0.5) + 1
+
+            diversity = top1000.groupby(["year", "sex"])["prop"].apply(half_count).unstack("sex")
+            diversity.plot(title="Names needed to cover 50% of births")
+        - source: |
+            last_letter = names["name"].str[-1]
+            table = names.pivot_table(index=last_letter, columns=["sex", "year"], values="births", aggfunc="sum")
+            letter_prop = table / table.sum()
+            letter_prop.loc[["d", "n", "y"], "M"].T.plot()
+    content:
+      stages:
+        - key: explore
+          label: Explore
+          blocks:
+            - type: book_ref
+              chapter: 14
+              section: "14.3"
+              title: US Baby Names 1880–2010
+              page: 419
+              url: https://wesmckinney.com/book/data-analysis-examples.html
+            - type: markdown
+              text: |
+                The US Social Security Administration publishes how many babies received
+                each first name, by sex, every year since 1880 (names given to fewer than
+                five babies are left out for privacy). It is a wonderful dataset for
+                practising grouping: 131 years × two sexes × thousands of names.
+
+                You will ask questions a curious person might: How many babies were born
+                each year? Which names rose and fell? Are parents choosing more varied
+                names than they used to? Did the *last letter* of boys' names change?
+
+                The combined file has about 1.7 million rows — the loading cell takes a
+                few seconds in the browser.
+            - type: code
+              source: |
+                import numpy as np
+                import pandas as pd
+
+                names = pd.read_csv("/opt/opencs/datasets/us-baby-names/v1/babynames.csv")
+                print(names.shape)
+                print(names.head(4))
+                print(names["year"].min(), names["year"].max(), names["name"].nunique(), "distinct names")
+              datasets: [us-baby-names]
+              timeout_seconds: 120
+            - type: output
+              kind: text
+              text: |
+                (1690784, 4)
+                        name sex  births  year
+                0       Mary   F    7065  1880
+                1       Anna   F    2604  1880
+                2       Emma   F    2003  1880
+                3  Elizabeth   F    1939  1880
+                1880 2010 88496 distinct names
+
+        - key: understand
+          label: Understand
+          blocks:
+            - type: steps
+              items:
+                - title: One file per year, then one table
+                  text: The raw data is one headerless `name,sex,births` file per year. Read each, add a `year` column, and `pd.concat` them.
+                - title: Totals with pivot_table
+                  text: "`pivot_table(index=\"year\", columns=\"sex\", values=\"births\", aggfunc=\"sum\")` gives births per year for each sex."
+                - title: Proportions with transform
+                  text: "`groupby([\"year\", \"sex\"])[\"births\"].transform(\"sum\")` returns each row's group total, aligned to the row — divide to get `prop`."
+                - title: Top N per group
+                  text: Sort by births within each year and sex, then `groupby(...).head(1000)` keeps the 1000 most common names per group.
+                - title: Derived keys
+                  text: Grouping keys can be computed arrays — like the last letter of each name — not just existing columns.
+            - type: callout
+              variant: info
+              title: Book vs today
+              text: |
+                The book adds proportions and extracts the top 1000 with
+                `groupby(...).apply(func)`. `transform("sum")` and `sort_values(...).groupby(...).head(1000)`
+                do the same far faster and avoid `apply`'s changed handling of grouping
+                columns in pandas 3. `aggfunc=sum` (the builtin) is now spelled `aggfunc="sum"`,
+                and `subtable.sum(1)` must be written `sum(axis=1)`.
+            - type: quiz
+              id: q-transform
+              question: "`names.groupby([\"year\", \"sex\"])[\"births\"].transform(\"sum\")` returns…"
+              options:
+                - text: A Series as long as `names`, holding each row's year-and-sex total.
+                  correct: true
+                  explain: transform broadcasts the group result back to every row, keeping the original index.
+                - text: One value per (year, sex) group, indexed by year and sex.
+                  explain: That is what `.sum()` (an aggregation) returns.
+                - text: The cumulative sum of births within each group.
+                  explain: That would be `cumsum()`.
+
+        - key: inspect
+          label: Inspect
+          blocks:
+            - type: markdown
+              text: |
+                The combined file was built with the **read-and-concat** pattern. The `yob/`
+                folder keeps one raw file per decade so you can try it yourself.
+            - type: code
+              source: |
+                pieces = []
+                for year in range(1880, 2011, 10):
+                    frame = pd.read_csv(f"/opt/opencs/datasets/us-baby-names/v1/yob/yob{year}.txt",
+                                        names=["name", "sex", "births"])
+                    frame["year"] = year
+                    pieces.append(frame)
+                decades = pd.concat(pieces, ignore_index=True)
+                print(decades.shape)
+                print(decades.groupby("year").size().head(4))
+            - type: output
+              kind: text
+              text: |
+                (187272, 4)
+                year
+                1880    2000
+                1890    2695
+                1900    3733
+                1910    4628
+                dtype: int64
+            - type: code
+              caption: Births per year by sex.
+              source: |
+                total_births = names.pivot_table(index="year", columns="sex", values="births", aggfunc="sum")
+                print(total_births.loc[[1880, 1910, 1960, 2010]])
+              timeout_seconds: 60
+            - type: output
+              kind: text
+              text: |
+                sex         F        M
+                year                  
+                1880    90993   110493
+                1910   396416   194198
+                1960  2022062  2132588
+                2010  1759010  1898382
+
+        - key: execute
+          label: Execute
+          blocks:
+            - type: code
+              caption: Each name's share of its year-and-sex births, plus a sanity check.
+              source: |
+                names["prop"] = names["births"] / names.groupby(["year", "sex"])["births"].transform("sum")
+                check = names.groupby(["year", "sex"])["prop"].sum()
+                print(np.allclose(check, 1))
+                print(names.head(3).round(4))
+              timeout_seconds: 60
+            - type: output
+              kind: text
+              text: |
+                True
+                   name sex  births  year    prop
+                0  Mary   F    7065  1880  0.0776
+                1  Anna   F    2604  1880  0.0286
+                2  Emma   F    2003  1880  0.0220
+            - type: code
+              caption: The 1000 most popular names for every year and sex.
+              source: |
+                top1000 = (names.sort_values(["year", "sex", "births"], ascending=[True, True, False])
+                                .groupby(["year", "sex"]).head(1000)
+                                .reset_index(drop=True))
+                print(len(top1000))
+                print(top1000[(top1000["year"] == 2010)].groupby("sex").head(2))
+              timeout_seconds: 60
+            - type: output
+              kind: text
+              text: |
+                261877
+                            name sex  births  year      prop
+                259877  Isabella   F   22731  2010  0.012923
+                259878    Sophia   F   20477  2010  0.011641
+                260877     Jacob   M   21875  2010  0.011523
+                260878     Ethan   M   17866  2010  0.009411
+            - type: code
+              caption: Naming trends — births per year for four names.
+              source: |
+                trends = top1000.pivot_table(index="year", columns="name", values="births", aggfunc="sum")
+                subset = trends[["John", "Harry", "Mary", "Marilyn"]]
+                print(subset.loc[[1900, 1950, 2000, 2010]])
+              timeout_seconds: 60
+            - type: output
+              kind: text
+              text: |
+                name     John   Harry     Mary  Marilyn
+                year                                   
+                1900   9880.0  2272.0  16785.0      NaN
+                1950  79562.0  5356.0  65564.0   9287.0
+                2000  20066.0   438.0   6174.0    520.0
+                2010  11424.0   363.0   2826.0    531.0
+            - type: code
+              caption: Diversity — how many of the top names does it take to cover half of all births?
+              source: |
+                table = top1000.pivot_table(index="year", columns="sex", values="prop", aggfunc="sum")
+                print(table.loc[[1880, 1960, 2010]].round(3))
+
+                def half_count(props):
+                    return props.sort_values(ascending=False).cumsum().searchsorted(0.5) + 1
+
+                diversity = top1000.groupby(["year", "sex"])["prop"].apply(half_count).unstack("sex")
+                print(diversity.loc[[1880, 1960, 2010]])
+              timeout_seconds: 60
+            - type: output
+              kind: text
+              text: |
+                sex       F      M
+                year              
+                1880  1.000  0.997
+                1960  0.940  0.975
+                2010  0.737  0.843
+                sex     F    M
+                year          
+                1880   38   14
+                1960   60   30
+                2010  246  117
+            - type: code
+              caption: The last-letter revolution — share of boys' births by final letter.
+              source: |
+                last_letters = names["name"].str[-1].rename("last_letter")
+                letters = names.pivot_table(index=last_letters, columns=["sex", "year"], values="births", aggfunc="sum")
+                subtable = letters.reindex(columns=[1910, 1960, 2010], level="year")
+                letter_prop = subtable / subtable.sum()
+                print(letter_prop["M"].loc[["a", "d", "e", "n", "y"]].round(3))
+              timeout_seconds: 120
+            - type: output
+              kind: text
+              text: |
+                year          1910   1960   2010
+                last_letter                     
+                a            0.005  0.002  0.015
+                d            0.114  0.123  0.023
+                e            0.148  0.084  0.068
+                n            0.143  0.153  0.363
+                y            0.077  0.161  0.058
+            - type: code
+              caption: Boy names that became girl names — the Lesley family.
+              source: |
+                all_names = pd.Series(top1000["name"].unique())
+                lesley_like = all_names[all_names.str.contains("Lesl")]
+                filtered = top1000[top1000["name"].isin(lesley_like)]
+                print(filtered.groupby("name")["births"].sum())
+                by_sex = filtered.pivot_table(index="year", columns="sex", values="births", aggfunc="sum")
+                by_sex = by_sex.div(by_sex.sum(axis=1), axis=0)
+                print(by_sex.loc[[1900, 1940, 1960, 1980, 2010]].round(3))
+            - type: output
+              kind: text
+              text: |
+                name
+                Leslee       993
+                Lesley     35009
+                Lesli        929
+                Leslie    370429
+                Lesly      10067
+                Name: births, dtype: int64
+                sex       F      M
+                year              
+                1900  0.095  0.905
+                1940  0.152  0.848
+                1960  0.758  0.242
+                1980  0.918  0.082
+                2010  1.000    NaN
+            - type: exercise
+              id: ex-decade-top
+              title: Top names of one decade file
+              prompt: |
+                `y1950` holds the raw `yob1950.txt` file with columns `name, sex, births`.
+                Build `top3`: a DataFrame with the three most common names **for each sex**
+                (6 rows, columns `name, sex, births`), girls first, most births first within
+                each sex.
+              timeout_seconds: 30
+              setup: |
+                import pandas as pd
+                y1950 = pd.read_csv("/opt/opencs/datasets/us-baby-names/v1/yob/yob1950.txt", names=["name", "sex", "births"])
+              starter: |
+                top3 = None  # TODO: sort, then groupby("sex").head(3)
+                print(top3)
+              checks:
+                - id: shape
+                  description: six rows, three per sex
+                  code: |
+                    assert len(top3) == 6 and top3["sex"].value_counts().to_dict() == {"F": 3, "M": 3}, top3
+                - id: order
+                  description: Linda leads the girls and James the boys
+                  code: |
+                    assert top3.iloc[0]["name"] == "Linda" and top3.iloc[3]["name"] == "James", top3
+                    assert list(top3["sex"]) == ["F", "F", "F", "M", "M", "M"]
+              hints:
+                - "`sort_values([\"sex\", \"births\"], ascending=[True, False])` puts F before M and big counts first."
+                - "`groupby(\"sex\").head(3)` keeps the first three rows of each group."
+              solution: |
+                top3 = y1950.sort_values(["sex", "births"], ascending=[True, False]).groupby("sex").head(3)
+                print(top3)
+
+        - key: visualize
+          label: Visualize
+          blocks:
+            - type: code
+              caption: Rise and fall of four names, and the shrinking share of the top 1000.
+              source: |
+                import matplotlib.pyplot as plt
+
+                subset.plot(subplots=True, figsize=(8, 6), grid=False, title="Births per year")
+                plt.show()
+                diversity.plot(title="Number of popular names in the top 50%")
+                plt.show()
+            - type: code
+              caption: Boys' names ending in d, n and y across all years.
+              source: |
+                all_years = letters / letters.sum()
+                dny = all_years.loc[["d", "n", "y"], "M"].T
+                dny.plot(title="Share of boys' births by last letter")
+                plt.show()
+              timeout_seconds: 60
+            - type: chart
+              title: Names needed to cover 50% of births
+              caption: Diversity has grown for both sexes, faster for girls (selected years).
+              spec:
+                type: line
+                x: year
+                y: names
+                series: sex
+                data:
+                  - {year: 1880, sex: F, names: 38}
+                  - {year: 1880, sex: M, names: 14}
+                  - {year: 1900, sex: F, names: 49}
+                  - {year: 1900, sex: M, names: 25}
+                  - {year: 1920, sex: F, names: 50}
+                  - {year: 1920, sex: M, names: 31}
+                  - {year: 1940, sex: F, names: 46}
+                  - {year: 1940, sex: M, names: 25}
+                  - {year: 1960, sex: F, names: 60}
+                  - {year: 1960, sex: M, names: 30}
+                  - {year: 1980, sex: F, names: 80}
+                  - {year: 1980, sex: M, names: 35}
+                  - {year: 2000, sex: F, names: 155}
+                  - {year: 2000, sex: M, names: 77}
+                  - {year: 2010, sex: F, names: 246}
+                  - {year: 2010, sex: M, names: 117}
+
+        - key: debug
+          label: Debug
+          blocks:
+            - type: debug
+              id: dbg-header-row
+              title: The first name became a header
+              prompt: |
+                Reading a raw year file this way loses the first row and then fails on the
+                `births` column. Read it so the columns are named `name, sex, births` and no
+                row is lost.
+              setup: |
+                import pandas as pd
+                path = "/opt/opencs/datasets/us-baby-names/v1/yob/yob1880.txt"
+              code: |
+                y1880 = pd.read_csv(path)
+                total = y1880["births"].sum()
+                print(total)
+              error: KeyError
+              checks:
+                - id: columns
+                  description: columns are name, sex, births
+                  code: |
+                    assert list(y1880.columns) == ["name", "sex", "births"], list(y1880.columns)
+                - id: first
+                  description: Mary (the first line) is kept
+                  code: |
+                    assert y1880.iloc[0]["name"] == "Mary", y1880.iloc[0]
+                    assert total == y1880["births"].sum()
+              hints:
+                - The yob files have no header line, so read_csv uses the first data row as column names.
+                - "Pass `names=[\"name\", \"sex\", \"births\"]` (which also implies `header=None`)."
+              fix: |
+                y1880 = pd.read_csv(path, names=["name", "sex", "births"])
+                total = y1880["births"].sum()
+                print(total)
+              explanation: Without names=, read_csv treats "Mary,F,7065" as the header; supplying the column names keeps every row.
+            - type: debug
+              id: dbg-agg-vs-transform
+              title: Dividing by an aggregated Series
+              prompt: |
+                The author wants each name's share of births within its year and sex, but the
+                division fails. Fix the line that builds `prop` so it has one value per row.
+              setup: |
+                import pandas as pd
+                names = pd.DataFrame({
+                    "name": ["Mary", "Anna", "John", "William", "Mary", "John"],
+                    "sex": ["F", "F", "M", "M", "F", "M"],
+                    "births": [70, 30, 90, 10, 80, 120],
+                    "year": [1880, 1880, 1880, 1880, 1881, 1881],
+                })
+              code: |
+                names["prop"] = names["births"] / names.groupby(["year", "sex"])["births"].sum()
+                print(names)
+              error: ValueError
+              checks:
+                - id: values
+                  description: prop is births divided by the year/sex total
+                  code: |
+                    assert names["prop"].round(2).tolist() == [0.7, 0.3, 0.9, 0.1, 1.0, 1.0], names["prop"].tolist()
+              hints:
+                - "`.sum()` returns one row per (year, sex) group, with a different index from `names`."
+                - "`.transform(\"sum\")` returns the group total for every original row."
+              fix: |
+                names["prop"] = names["births"] / names.groupby(["year", "sex"])["births"].transform("sum")
+                print(names)
+              explanation: An aggregation has a (year, sex) index that cannot align with the row index; transform keeps the original index.
+
+        - key: practice
+          label: Practice
+          blocks:
+            - type: exercise
+              id: ex-name-peak
+              title: When did a name peak?
+              prompt: |
+                Using `names` (all years, with a `prop` column), find for the **girls'** name
+                `"Marilyn"` the year in which its proportion of births was highest. Store the
+                year in `peak_year` (an int) and that proportion in `peak_prop` (a float).
+              timeout_seconds: 120
+              setup: |
+                import pandas as pd
+                names = pd.read_csv("/opt/opencs/datasets/us-baby-names/v1/babynames.csv")
+                names["prop"] = names["births"] / names.groupby(["year", "sex"])["births"].transform("sum")
+              starter: |
+                marilyn = None    # TODO: rows for Marilyn, sex F, indexed by year
+                peak_year = None  # TODO
+                peak_prop = None  # TODO
+                print(peak_year, peak_prop)
+              checks:
+                - id: year
+                  description: peak_year is the year of the highest proportion
+                  code: |
+                    m = names[(names["name"] == "Marilyn") & (names["sex"] == "F")].set_index("year")["prop"]
+                    assert isinstance(peak_year, int) and peak_year == int(m.idxmax()), peak_year
+                - id: prop
+                  description: peak_prop is that maximum proportion
+                  code: |
+                    m = names[(names["name"] == "Marilyn") & (names["sex"] == "F")]["prop"]
+                    assert isinstance(peak_prop, float) and abs(peak_prop - m.max()) < 1e-12, peak_prop
+              hints:
+                - Filter on both name and sex, then `set_index("year")["prop"]`.
+                - "`idxmax()` returns the year label; `max()` the value. Wrap them in `int(...)` and `float(...)`."
+              solution: |
+                marilyn = names[(names["name"] == "Marilyn") & (names["sex"] == "F")].set_index("year")["prop"]
+                peak_year = int(marilyn.idxmax())
+                peak_prop = float(marilyn.max())
+                print(peak_year, peak_prop)
+            - type: exercise
+              id: ex-diversity-2010
+              title: Diversity in a single year
+              prompt: |
+                Using the raw 2010 file `y2010`, compute `girls_half` and `boys_half`: how many
+                of the most popular names (taken in order of births) are needed to reach 50%
+                of all births of that sex in 2010. Both should be ints.
+              timeout_seconds: 30
+              setup: |
+                import numpy as np
+                import pandas as pd
+                y2010 = pd.read_csv("/opt/opencs/datasets/us-baby-names/v1/yob/yob2010.txt", names=["name", "sex", "births"])
+              starter: |
+                def half_count(births):
+                    shares = None  # TODO: sorted descending, divided by the total, cumulative sum
+                    return None    # TODO: searchsorted(0.5) + 1
+
+                girls_half = half_count(y2010.loc[y2010["sex"] == "F", "births"])
+                boys_half = half_count(y2010.loc[y2010["sex"] == "M", "births"])
+                print(girls_half, boys_half)
+              checks:
+                - id: ints
+                  description: both are ints
+                  code: |
+                    assert isinstance(girls_half, (int, np.integer)) and isinstance(boys_half, (int, np.integer))
+                - id: values
+                  description: girls need more names than boys, and the counts reach 50%
+                  code: |
+                    g = y2010.loc[y2010["sex"] == "F", "births"].sort_values(ascending=False)
+                    assert g.iloc[:girls_half].sum() >= g.sum() / 2 > g.iloc[:girls_half - 1].sum()
+                    assert girls_half > boys_half > 50, (girls_half, boys_half)
+              hints:
+                - "`(births.sort_values(ascending=False) / births.sum()).cumsum()` gives the running share."
+                - "`.searchsorted(0.5)` finds the first position reaching 0.5; add 1 to turn a position into a count."
+              solution: |
+                def half_count(births):
+                    shares = (births.sort_values(ascending=False) / births.sum()).cumsum()
+                    return int(shares.searchsorted(0.5)) + 1
+
+                girls_half = half_count(y2010.loc[y2010["sex"] == "F", "births"])
+                boys_half = half_count(y2010.loc[y2010["sex"] == "M", "births"])
+                print(girls_half, boys_half)
+            - type: checklist
+              items:
+                - I can read many similar files and combine them with pd.concat.
+                - I can add within-group proportions with groupby transform and check they sum to 1.
+                - I can take the top N rows per group and pivot them to follow trends.
+                - I can group by derived keys such as the last letter of a string.
+      takeaways:
+        - Read-and-concat turns a folder of similar files into one tidy table.
+        - transform returns group results aligned to each row — ideal for proportions.
+        - Sort then groupby().head(n) extracts the top n per group without apply.
+        - Computed keys (like a name's last letter) open up new questions for groupby and pivot_table.
+      glossary:
+        - term: Tidy data
+          definition: A layout with one row per observation and one column per variable, here one row per name, sex and year.
+        - term: transform
+          definition: A groupby operation that returns a result the same length as the input, aligned to the original rows.
+        - term: searchsorted
+          definition: Finds the position at which a value would be inserted to keep a sorted array in order.
+
+  - slug: book-case-usda-food
+    title: "Capstone: the USDA food database"
+    objective: Load a large nested JSON document, flatten food records and their nutrient lists into two tables, clean and merge them, and answer nutrition questions with groupby.
+    summary: Book §14.4. json.load the database, build a food-info table, flatten every food's nutrient list with its food id, drop duplicates, rename clashing columns, merge, then find median zinc by food group and the richest food for each nutrient.
+    estimated_minutes: 40
+    datasets: [usda-food]
+    exercises: [book-usda-nutrients]
+    notebook_activity:
+      title: USDA food database capstone
+      intro_markdown: |
+        # The USDA food database
+
+        Companion notebook for *Python for Data Analysis* §14.4. A 32 MB JSON document with
+        6,636 foods, each carrying a list of nutrient measurements. Loading takes a while
+        in the browser.
+      cells:
+        - source: |
+            import json
+            import pandas as pd
+
+            with open("/opt/opencs/datasets/usda-food/v1/database.json") as f:
+                db = json.load(f)
+            info = pd.DataFrame(db, columns=["description", "group", "id", "manufacturer"])
+            info["group"].value_counts().head(10)
+        - source: |
+            nutrients = pd.json_normalize(db, record_path="nutrients", meta=["id"])
+            nutrients = nutrients.drop_duplicates()
+            nutrients = nutrients.rename(columns={"description": "nutrient", "group": "nutgroup"})
+            info = info.rename(columns={"description": "food", "group": "fgroup"})
+            ndata = nutrients.merge(info, on="id")
+            ndata.shape
+        - source: |
+            result = ndata.groupby(["nutrient", "fgroup"])["value"].quantile(0.5)
+            result["Zinc, Zn"].sort_values().plot(kind="barh")
+        - source: |
+            idx = ndata.groupby(["nutgroup", "nutrient"])["value"].idxmax()
+            max_foods = ndata.loc[idx, ["nutgroup", "nutrient", "value", "food"]]
+            max_foods[max_foods["nutgroup"] == "Amino Acids"]
+    content:
+      stages:
+        - key: explore
+          label: Explore
+          blocks:
+            - type: book_ref
+              chapter: 14
+              section: "14.4"
+              title: USDA Food Database
+              page: 434
+              url: https://wesmckinney.com/book/data-analysis-examples.html
+            - type: markdown
+              text: |
+                The US Department of Agriculture publishes nutrient measurements for
+                thousands of foods. This version is one big JSON document: a **list of
+                foods**, where every food has a few descriptive fields plus a **nested list
+                of nutrients** (value, units, nutrient name, nutrient group).
+
+                Nested data like this is everywhere — API responses, logs, configuration.
+                The skill here is to split it into **flat tables** that pandas can group
+                and join: one table of foods, one of measurements, linked by the food id.
+            - type: code
+              source: |
+                import json
+
+                with open("/opt/opencs/datasets/usda-food/v1/database.json") as f:
+                    db = json.load(f)
+                print(len(db), "foods")
+                print(sorted(db[0].keys()))
+                print(db[0]["description"], "|", db[0]["group"])
+                print(len(db[0]["nutrients"]), "nutrients;", db[0]["nutrients"][0])
+              datasets: [usda-food]
+              timeout_seconds: 120
+            - type: output
+              kind: text
+              text: |
+                6636 foods
+                ['description', 'group', 'id', 'manufacturer', 'nutrients', 'portions', 'tags']
+                Cheese, caraway | Dairy and Egg Products
+                162 nutrients; {'value': 25.18, 'units': 'g', 'description': 'Protein', 'group': 'Composition'}
+
+        - key: understand
+          label: Understand
+          blocks:
+            - type: steps
+              items:
+                - title: Pick the flat fields
+                  text: "`pd.DataFrame(db, columns=[...])` builds a table from a list of dicts, keeping only the keys you name."
+                - title: Flatten the nested lists
+                  text: Each food's `nutrients` list becomes rows tagged with that food's `id`, so the measurements can be linked back.
+                - title: Clean before joining
+                  text: Drop exact duplicate rows, and rename columns that clash — both tables have `description` and `group`.
+                - title: Merge on the id
+                  text: "`nutrients.merge(info, on=\"id\")` attaches food name and group to every measurement."
+                - title: Group to answer questions
+                  text: Median value per nutrient and food group, or the row with the largest value per nutrient via `idxmax`.
+            - type: callout
+              variant: info
+              title: Book vs today
+              text: |
+                The book builds one small DataFrame per food and concatenates 6,636 of them,
+                and finds the richest food with `groupby(...).apply(lambda x: x.loc[x.value.idxmax()])`.
+                `pd.json_normalize(db, record_path="nutrients", meta=["id"])` flattens the
+                nested lists in one call, and `ndata.loc[grouped["value"].idxmax()]` replaces
+                the apply. Both are much faster, which matters in the browser.
+            - type: quiz
+              id: q-rename-clash
+              question: Both tables have `description` and `group` columns. What happens if you merge on `id` without renaming them?
+              options:
+                - text: pandas keeps both, suffixed `_x` and `_y`, which makes the result confusing.
+                  correct: true
+                  explain: Overlapping non-key columns get suffixes; renaming first gives meaningful names like food and nutrient.
+                - text: The merge raises an error.
+                  explain: merge handles overlapping names by adding suffixes; it does not fail.
+                - text: The columns from the right table overwrite the left ones.
+                  explain: Nothing is overwritten; both copies are kept with suffixes.
+
+        - key: inspect
+          label: Inspect
+          blocks:
+            - type: markdown
+              text: |
+                Start with the food-level fields, then look at one food's nutrient list as a table.
+            - type: code
+              source: |
+                import pandas as pd
+
+                info = pd.DataFrame(db, columns=["description", "group", "id", "manufacturer"])
+                print(info.shape)
+                print(info["group"].value_counts().head(6))
+            - type: output
+              kind: text
+              text: |
+                (6636, 4)
+                group
+                Vegetables and Vegetable Products    812
+                Beef Products                        618
+                Baked Products                       496
+                Breakfast Cereals                    403
+                Legumes and Legume Products          365
+                Fast Foods                           365
+                Name: count, dtype: int64
+            - type: code
+              source: |
+                first = pd.DataFrame(db[0]["nutrients"])
+                print(first.shape)
+                print(first.head(4))
+            - type: output
+              kind: text
+              text: |
+                (162, 4)
+                   value units                  description        group
+                0  25.18     g                      Protein  Composition
+                1  29.20     g            Total lipid (fat)  Composition
+                2   3.06     g  Carbohydrate, by difference  Composition
+                3   3.28     g                          Ash        Other
+
+        - key: execute
+          label: Execute
+          blocks:
+            - type: code
+              caption: The book's pattern on three foods — one frame per food, tagged with its id, then concat.
+              source: |
+                pieces = []
+                for rec in db[:3]:
+                    frame = pd.DataFrame(rec["nutrients"])
+                    frame["id"] = rec["id"]
+                    pieces.append(frame)
+                print(pd.concat(pieces, ignore_index=True).groupby("id").size())
+            - type: output
+              kind: text
+              text: |
+                id
+                1008    162
+                1009    237
+                1018    213
+                dtype: int64
+            - type: code
+              caption: The same for every food in one call, then remove duplicate rows.
+              source: |
+                nutrients = pd.json_normalize(db, record_path="nutrients", meta=["id"])
+                print(nutrients.shape)
+                print(nutrients.duplicated().sum(), "duplicates")
+                nutrients = nutrients.drop_duplicates()
+                print(nutrients.shape)
+              timeout_seconds: 120
+            - type: output
+              kind: text
+              text: |
+                (389355, 5)
+                14179 duplicates
+                (375176, 5)
+            - type: code
+              caption: Rename the clashing columns, then merge measurements with food info.
+              source: |
+                info = info.rename(columns={"description": "food", "group": "fgroup"})
+                nutrients = nutrients.rename(columns={"description": "nutrient", "group": "nutgroup"})
+                ndata = nutrients.merge(info, on="id", how="outer")
+                print(ndata.shape)
+                print(ndata.columns.tolist())
+              timeout_seconds: 60
+            - type: output
+              kind: text
+              text: |
+                (375176, 8)
+                ['value', 'units', 'nutrient', 'nutgroup', 'id', 'food', 'fgroup', 'manufacturer']
+            - type: code
+              caption: Median zinc content by food group.
+              source: |
+                result = ndata.groupby(["nutrient", "fgroup"])["value"].quantile(0.5)
+                zinc = result["Zinc, Zn"].sort_values()
+                print(zinc.tail(5))
+              timeout_seconds: 60
+            - type: output
+              kind: text
+              text: |
+                fgroup
+                Spices and Herbs                 2.750
+                Breakfast Cereals                2.885
+                Nut and Seed Products            3.290
+                Lamb, Veal, and Game Products    3.940
+                Beef Products                    5.390
+                Name: value, dtype: float64
+            - type: code
+              caption: The food with the most of each nutrient (shown for amino acids).
+              source: |
+                idx = ndata.groupby(["nutgroup", "nutrient"])["value"].idxmax()
+                max_foods = ndata.loc[idx, ["nutgroup", "nutrient", "value", "food"]].set_index(["nutgroup", "nutrient"])
+                max_foods["food"] = max_foods["food"].str[:45]
+                print(max_foods.loc["Amino Acids", "food"].head(6))
+              timeout_seconds: 60
+            - type: output
+              kind: text
+              text: |
+                nutrient
+                Alanine                     Gelatins, dry powder, unsweetened
+                Arginine                         Seeds, sesame flour, low-fat
+                Aspartic acid                             Soy protein isolate
+                Cystine          Seeds, cottonseed flour, low fat (glandless)
+                Glutamic acid                             Soy protein isolate
+                Glycine                     Gelatins, dry powder, unsweetened
+                Name: food, dtype: str
+            - type: exercise
+              id: ex-food-groups
+              title: Food groups with the most entries
+              prompt: |
+                Using `info` (one row per food), build `group_counts`: the number of foods in
+                each food group, sorted from most to fewest, and `n_groups`: how many distinct
+                groups there are (an int).
+              timeout_seconds: 120
+              setup: |
+                import json
+                import pandas as pd
+                with open("/opt/opencs/datasets/usda-food/v1/database.json") as f:
+                    db = json.load(f)
+                info = pd.DataFrame(db, columns=["description", "group", "id", "manufacturer"])
+              starter: |
+                group_counts = None  # TODO
+                n_groups = None      # TODO
+                print(group_counts.head(), n_groups)
+              checks:
+                - id: counts
+                  description: group_counts covers every food, sorted descending
+                  code: |
+                    assert group_counts.sum() == len(info) and group_counts.is_monotonic_decreasing
+                - id: n
+                  description: n_groups is an int equal to the number of groups
+                  code: |
+                    assert isinstance(n_groups, int) and n_groups == info["group"].nunique() == len(group_counts), n_groups
+              hints:
+                - "`info[\"group\"].value_counts()`"
+                - "`len(group_counts)` or `info[\"group\"].nunique()`; wrap in `int(...)`."
+              solution: |
+                group_counts = info["group"].value_counts()
+                n_groups = int(info["group"].nunique())
+                print(group_counts.head(), n_groups)
+
+        - key: visualize
+          label: Visualize
+          blocks:
+            - type: code
+              caption: Median zinc by food group (all groups).
+              source: |
+                import matplotlib.pyplot as plt
+
+                ax = zinc.plot(kind="barh", figsize=(7, 6), title="Median zinc (mg per 100 g) by food group")
+                ax.set_xlabel("mg")
+                plt.tight_layout()
+                plt.show()
+            - type: chart
+              title: Median zinc by food group (top 5)
+              caption: Food groups with the highest median zinc content.
+              spec:
+                type: bar
+                x: fgroup
+                y: zinc
+                data:
+                  - {fgroup: Beef Products, zinc: 5.39}
+                  - {fgroup: "Lamb, Veal, and Game Products", zinc: 3.94}
+                  - {fgroup: Nut and Seed Products, zinc: 3.29}
+                  - {fgroup: Breakfast Cereals, zinc: 2.885}
+                  - {fgroup: Spices and Herbs, zinc: 2.75}
+
+        - key: debug
+          label: Debug
+          blocks:
+            - type: debug
+              id: dbg-lost-id
+              title: Measurements without a food
+              prompt: |
+                The nutrient rows were flattened, but the merge with the food table fails.
+                Keep each food's `id` when flattening so the merge works.
+              setup: |
+                import pandas as pd
+                db = [
+                    {"id": 1, "description": "Cheese", "group": "Dairy",
+                     "nutrients": [{"description": "Protein", "group": "Composition", "units": "g", "value": 25.0},
+                                   {"description": "Zinc, Zn", "group": "Elements", "units": "mg", "value": 3.1}]},
+                    {"id": 2, "description": "Apple", "group": "Fruits",
+                     "nutrients": [{"description": "Protein", "group": "Composition", "units": "g", "value": 0.3}]},
+                ]
+                info = pd.DataFrame(db, columns=["description", "group", "id"]).rename(columns={"description": "food", "group": "fgroup"})
+              code: |
+                nutrients = pd.json_normalize(db, record_path="nutrients")
+                nutrients = nutrients.rename(columns={"description": "nutrient", "group": "nutgroup"})
+                ndata = nutrients.merge(info, on="id")
+                print(ndata)
+              error: KeyError
+              checks:
+                - id: rows
+                  description: three measurements, each with its food name
+                  code: |
+                    assert len(ndata) == 3, ndata
+                    assert ndata.loc[ndata["nutrient"] == "Zinc, Zn", "food"].tolist() == ["Cheese"]
+              hints:
+                - The flattened records only contain the keys inside each nutrient dict.
+                - "`json_normalize(..., meta=[\"id\"])` copies the parent's id onto every nutrient row."
+              fix: |
+                nutrients = pd.json_normalize(db, record_path="nutrients", meta=["id"])
+                nutrients = nutrients.rename(columns={"description": "nutrient", "group": "nutgroup"})
+                ndata = nutrients.merge(info, on="id")
+                print(ndata)
+              explanation: Without meta=["id"] the nutrient rows lose the link to their food, so there is no id column to merge on.
+            - type: debug
+              id: dbg-suffixes
+              title: description_x and description_y
+              prompt: |
+                The merge "works", but `ndata["food"]` fails because the clashing columns were
+                never renamed. Rename them in both tables before merging so `ndata` has
+                `nutrient`, `nutgroup`, `food` and `fgroup` columns.
+              setup: |
+                import pandas as pd
+                nutrients = pd.DataFrame({"description": ["Protein", "Zinc, Zn", "Protein"],
+                                          "group": ["Composition", "Elements", "Composition"],
+                                          "value": [25.0, 3.1, 0.3], "id": [1, 1, 2]})
+                info = pd.DataFrame({"description": ["Cheese", "Apple"], "group": ["Dairy", "Fruits"], "id": [1, 2]})
+              code: |
+                ndata = nutrients.merge(info, on="id")
+                cheese = ndata[ndata["food"] == "Cheese"]
+                print(cheese)
+              error: KeyError
+              checks:
+                - id: columns
+                  description: the renamed columns exist
+                  code: |
+                    assert {"nutrient", "nutgroup", "food", "fgroup"} <= set(ndata.columns), ndata.columns.tolist()
+                    assert len(cheese) == 2
+              hints:
+                - "Overlapping column names get `_x`/`_y` suffixes; there is no column called `food`."
+                - "Rename `description`/`group` to `nutrient`/`nutgroup` in one table and `food`/`fgroup` in the other."
+              fix: |
+                nutrients = nutrients.rename(columns={"description": "nutrient", "group": "nutgroup"})
+                info = info.rename(columns={"description": "food", "group": "fgroup"})
+                ndata = nutrients.merge(info, on="id")
+                cheese = ndata[ndata["food"] == "Cheese"]
+                print(cheese)
+              explanation: merge suffixes overlapping columns instead of naming them meaningfully; rename before merging.
+
+        - key: practice
+          label: Practice
+          blocks:
+            - type: exercise
+              id: ex-protein-rich
+              title: Protein-rich food groups
+              prompt: |
+                Using `ndata` (merged measurements), compute `protein_by_group`: the **median**
+                value of the nutrient `"Protein"` for each food group (`fgroup`), sorted from
+                highest to lowest. Then store the top group's name in `top_group`.
+              timeout_seconds: 120
+              setup: |
+                import json
+                import pandas as pd
+                with open("/opt/opencs/datasets/usda-food/v1/database.json") as f:
+                    db = json.load(f)
+                info = pd.DataFrame(db, columns=["description", "group", "id"]).rename(columns={"description": "food", "group": "fgroup"})
+                nutrients = (pd.json_normalize(db, record_path="nutrients", meta=["id"])
+                               .drop_duplicates()
+                               .rename(columns={"description": "nutrient", "group": "nutgroup"}))
+                ndata = nutrients.merge(info, on="id")
+              starter: |
+                protein = None           # TODO: rows where nutrient == "Protein"
+                protein_by_group = None  # TODO: median value per fgroup, sorted descending
+                top_group = None         # TODO
+                print(protein_by_group.head(), top_group)
+              checks:
+                - id: sorted
+                  description: protein_by_group has one median per food group, sorted
+                  code: |
+                    assert protein_by_group.is_monotonic_decreasing
+                    assert len(protein_by_group) == ndata.loc[ndata["nutrient"] == "Protein", "fgroup"].nunique()
+                - id: top
+                  description: top_group is the first label
+                  code: |
+                    p = ndata[ndata["nutrient"] == "Protein"].groupby("fgroup")["value"].median()
+                    assert top_group == p.idxmax(), top_group
+              hints:
+                - Filter with a boolean mask on the `nutrient` column.
+                - "`groupby(\"fgroup\")[\"value\"].median().sort_values(ascending=False)`"
+              solution: |
+                protein = ndata[ndata["nutrient"] == "Protein"]
+                protein_by_group = protein.groupby("fgroup")["value"].median().sort_values(ascending=False)
+                top_group = protein_by_group.index[0]
+                print(protein_by_group.head(), top_group)
+            - type: exercise
+              id: ex-units
+              title: Nutrients and their units
+              prompt: |
+                Using `nutrients`, build `units_per_nutrient`: for each nutrient name, the number
+                of **distinct** units it is reported in, and `multi_unit`: a sorted list of the
+                nutrients reported in more than one unit (an empty list if there are none).
+              timeout_seconds: 120
+              setup: |
+                import json
+                import pandas as pd
+                with open("/opt/opencs/datasets/usda-food/v1/database.json") as f:
+                    db = json.load(f)
+                nutrients = (pd.json_normalize(db, record_path="nutrients", meta=["id"])
+                               .drop_duplicates()
+                               .rename(columns={"description": "nutrient", "group": "nutgroup"}))
+              starter: |
+                units_per_nutrient = None  # TODO: groupby nutrient, nunique of units
+                multi_unit = None          # TODO: sorted list of names with more than one unit
+                print(units_per_nutrient.head(), multi_unit)
+              checks:
+                - id: per
+                  description: one count per nutrient
+                  code: |
+                    assert len(units_per_nutrient) == nutrients["nutrient"].nunique()
+                    assert (units_per_nutrient >= 1).all()
+                - id: multi
+                  description: multi_unit lists exactly the nutrients with several units
+                  code: |
+                    expected = sorted(units_per_nutrient[units_per_nutrient > 1].index)
+                    assert isinstance(multi_unit, list) and multi_unit == expected, multi_unit
+              hints:
+                - "`nutrients.groupby(\"nutrient\")[\"units\"].nunique()`"
+                - "`sorted(units_per_nutrient[units_per_nutrient > 1].index)`"
+              solution: |
+                units_per_nutrient = nutrients.groupby("nutrient")["units"].nunique()
+                multi_unit = sorted(units_per_nutrient[units_per_nutrient > 1].index)
+                print(units_per_nutrient.head(), multi_unit)
+            - type: checklist
+              items:
+                - I can load a nested JSON document and build a flat table from chosen keys.
+                - I can flatten nested lists while keeping the parent id (json_normalize with meta).
+                - I can drop duplicates, rename clashing columns and merge on a key.
+                - I can find medians per group and the row with the maximum value per group.
+      takeaways:
+        - Split nested JSON into flat tables linked by an id.
+        - json_normalize(record_path=..., meta=[...]) flattens nested lists in one call.
+        - Rename overlapping columns before merging to avoid _x/_y suffixes.
+        - groupby + idxmax picks the row with the largest value in each group without apply.
+      glossary:
+        - term: Nested data
+          definition: Records that contain lists or dicts of further records, like each food's list of nutrients.
+        - term: Flattening
+          definition: Turning nested records into rows of a flat table, copying parent fields such as the id onto each row.
+        - term: idxmax
+          definition: Returns the index label of the maximum value; per group, it locates the row holding each group's maximum.
+
+  - slug: book-case-fec-2012
+    title: "Capstone: 2012 election donations"
+    objective: Enrich campaign-contribution records with a party mapping, clean occupation and employer labels, and compare donations by occupation, employer, donation size and state.
+    summary: Book §14.5. Map candidates to parties, keep positive contributions to Obama and Romney, normalise occupations and employers with dict.get, pivot totals by party, find top occupations per candidate, bucket amounts with pd.cut and compare states.
+    estimated_minutes: 45
+    datasets: [fec-2012]
+    exercises: [book-fec-donations]
+    notebook_activity:
+      title: FEC 2012 capstone
+      intro_markdown: |
+        # 2012 election donations
+
+        Companion notebook for *Python for Data Analysis* §14.5, using a 120,000-row sample
+        of the Federal Election Commission contributions file.
+      cells:
+        - source: |
+            import numpy as np
+            import pandas as pd
+
+            fec = pd.read_csv("/opt/opencs/datasets/fec-2012/v1/fec_2012_sample.csv",
+                              dtype={"contbr_zip": str}, low_memory=False)
+            parties = {name: "Republican" for name in fec["cand_nm"].unique()}
+            parties["Obama, Barack"] = "Democrat"
+            fec["party"] = fec["cand_nm"].map(parties)
+            fec = fec[fec["contb_receipt_amt"] > 0]
+            fec_mrbo = fec[fec["cand_nm"].isin(["Obama, Barack", "Romney, Mitt"])]
+        - source: |
+            occ_mapping = {
+                "INFORMATION REQUESTED PER BEST EFFORTS": "NOT PROVIDED",
+                "INFORMATION REQUESTED": "NOT PROVIDED",
+                "INFORMATION REQUESTED (BEST EFFORTS)": "NOT PROVIDED",
+                "C.E.O.": "CEO",
+            }
+            fec["contbr_occupation"] = fec["contbr_occupation"].map(lambda x: occ_mapping.get(x, x))
+            by_occupation = fec.pivot_table(index="contbr_occupation", columns="party",
+                                            values="contb_receipt_amt", aggfunc="sum")
+            by_occupation[by_occupation.sum(axis=1) > 250_000]
+        - source: |
+            bins = np.array([0, 1, 10, 100, 1000, 10000, 100_000, 1_000_000, 10_000_000])
+            labels = pd.cut(fec_mrbo["contb_receipt_amt"], bins)
+            bucket_sums = fec_mrbo.groupby(["cand_nm", labels], observed=True)["contb_receipt_amt"].sum().unstack(0)
+            bucket_sums.div(bucket_sums.sum(axis=1), axis=0)
+        - source: |
+            totals = fec_mrbo.groupby(["cand_nm", "contbr_st"])["contb_receipt_amt"].sum().unstack(0).fillna(0)
+            totals = totals[totals.sum(axis=1) > 100_000]
+            totals.div(totals.sum(axis=1), axis=0).head(10)
+    content:
+      stages:
+        - key: explore
+          label: Explore
+          blocks:
+            - type: book_ref
+              chapter: 14
+              section: "14.5"
+              title: 2012 Federal Election Commission Database
+              page: 440
+              url: https://wesmckinney.com/book/data-analysis-examples.html
+            - type: markdown
+              text: |
+                US campaign-finance law requires presidential campaigns to report every
+                contribution: who gave, their city, state, occupation and employer, how much
+                and when. The Federal Election Commission publishes the records. The full
+                2012 file has about a million rows; here you work with a **reproducible
+                120,000-row random sample** that loads quickly in the browser.
+
+                The analysis is about **enriching and cleaning categories**: add a party for
+                each candidate, tidy inconsistent occupation and employer spellings, then slice
+                the money by occupation, employer, donation size and state.
+            - type: code
+              source: |
+                import numpy as np
+                import pandas as pd
+
+                fec = pd.read_csv("/opt/opencs/datasets/fec-2012/v1/fec_2012_sample.csv",
+                                  dtype={"contbr_zip": str}, low_memory=False)
+                print(fec.shape)
+                print(fec.iloc[0][["cand_nm", "contbr_st", "contbr_employer", "contbr_occupation",
+                                   "contb_receipt_amt", "contb_receipt_dt"]])
+              datasets: [fec-2012]
+              timeout_seconds: 90
+            - type: output
+              kind: text
+              text: |
+                (120000, 16)
+                cand_nm              Bachmann, Michelle
+                contbr_st                            AL
+                contbr_employer                 RETIRED
+                contbr_occupation               RETIRED
+                contb_receipt_amt                  50.0
+                contb_receipt_dt              23-JUN-11
+                Name: 0, dtype: object
+            - type: callout
+              variant: warning
+              title: A sample, not the full file
+              text: |
+                Because this is a 120,000-row sample (about 12% of the contributions), counts
+                and dollar totals are roughly an eighth of the book's, and rankings near the
+                bottom of a list can differ. Shares and proportions — like Obama's fraction of
+                the money in each donation bucket — are close to the book's figures. Thresholds
+                in this lesson are scaled down accordingly.
+
+        - key: understand
+          label: Understand
+          blocks:
+            - type: steps
+              items:
+                - title: Add information with a mapping
+                  text: A dict from candidate name to party plus `Series.map` adds a `party` column in one step.
+                - title: Restrict the data
+                  text: Keep positive amounts (refunds are negative) and the two main candidates for head-to-head comparisons.
+                - title: Normalise labels
+                  text: "`mapping.get(x, x)` replaces known variants (\"C.E.O.\" → \"CEO\") and leaves everything else unchanged."
+                - title: Pivot and rank
+                  text: "`pivot_table` totals donations by occupation and party; `groupby(...).nlargest(n)` finds each candidate's top occupations."
+                - title: Bucket numbers
+                  text: "`pd.cut(amounts, bins)` turns dollar amounts into intervals you can group by."
+            - type: callout
+              variant: info
+              title: Book vs today
+              text: |
+                The book uses `grouped.apply(get_top_amounts, "contbr_occupation", n=7)` and
+                `by_occupation.sum(1)`. Today `groupby([...])["contb_receipt_amt"].sum()` followed
+                by `groupby(level=0).nlargest(7)` avoids apply, and `sum(axis=1)` must be
+                spelled out. Grouping by the categorical result of `pd.cut` takes
+                `observed=True` (the pandas 3 default) to skip empty buckets. The raw file's
+                zip codes mix numbers and text, so read `contbr_zip` as `str`.
+            - type: quiz
+              id: q-dict-get
+              question: "With `m = {\"C.E.O.\": \"CEO\"}`, what does `fec[\"contbr_occupation\"].map(lambda x: m.get(x, x))` do to the value \"TEACHER\"?"
+              options:
+                - text: Leaves it as "TEACHER"
+                  correct: true
+                  explain: get returns the default (the value itself) when the key is not in the mapping.
+                - text: Turns it into NaN
+                  explain: That is what `.map(m)` with a plain dict does for unmapped values — the reason to use get with a default.
+                - text: Raises a KeyError
+                  explain: dict.get never raises for a missing key.
+
+        - key: inspect
+          label: Inspect
+          blocks:
+            - type: markdown
+              text: |
+                Which candidates are in the sample, and how many contributions did each receive?
+            - type: code
+              source: |
+                print(fec["cand_nm"].value_counts())
+            - type: output
+              kind: text
+              text: |
+                cand_nm
+                Obama, Barack                     71097
+                Paul, Ron                         17071
+                Romney, Mitt                      12804
+                Gingrich, Newt                     5820
+                Santorum, Rick                     5569
+                Cain, Herman                       2466
+                Perry, Rick                        1677
+                Bachmann, Michelle                 1613
+                Roemer, Charles E. 'Buddy' III      685
+                Pawlenty, Timothy                   561
+                Huntsman, Jon                       486
+                Johnson, Gary Earl                  144
+                McCotter, Thaddeus G                  7
+                Name: count, dtype: int64
+            - type: code
+              caption: Map candidates to parties and look at refunds (negative amounts).
+              source: |
+                parties = {
+                    "Bachmann, Michelle": "Republican", "Cain, Herman": "Republican",
+                    "Gingrich, Newt": "Republican", "Huntsman, Jon": "Republican",
+                    "Johnson, Gary Earl": "Republican", "McCotter, Thaddeus G": "Republican",
+                    "Obama, Barack": "Democrat", "Paul, Ron": "Republican",
+                    "Pawlenty, Timothy": "Republican", "Perry, Rick": "Republican",
+                    "Roemer, Charles E. 'Buddy' III": "Republican", "Romney, Mitt": "Republican",
+                    "Santorum, Rick": "Republican",
+                }
+                fec["party"] = fec["cand_nm"].map(parties)
+                print(fec["party"].value_counts(dropna=False))
+                print((fec["contb_receipt_amt"] > 0).value_counts())
+            - type: output
+              kind: text
+              text: |
+                party
+                Democrat      71097
+                Republican    48903
+                Name: count, dtype: int64
+                contb_receipt_amt
+                True     118779
+                False      1221
+                Name: count, dtype: int64
+
+        - key: execute
+          label: Execute
+          blocks:
+            - type: code
+              caption: Keep positive contributions, and a head-to-head subset for Obama and Romney.
+              source: |
+                fec = fec[fec["contb_receipt_amt"] > 0]
+                fec_mrbo = fec[fec["cand_nm"].isin(["Obama, Barack", "Romney, Mitt"])]
+                print(len(fec), len(fec_mrbo))
+                print(fec["contbr_occupation"].value_counts().head(8))
+            - type: output
+              kind: text
+              text: |
+                118779 83095
+                contbr_occupation
+                RETIRED                                   28003
+                INFORMATION REQUESTED                      4231
+                ATTORNEY                                   3878
+                HOMEMAKER                                  3573
+                PHYSICIAN                                  2848
+                INFORMATION REQUESTED PER BEST EFFORTS     2651
+                TEACHER                                    1717
+                ENGINEER                                   1632
+                Name: count, dtype: int64
+            - type: code
+              caption: Normalise occupation and employer spellings with dict.get, then total by party.
+              source: |
+                occ_mapping = {
+                    "INFORMATION REQUESTED PER BEST EFFORTS": "NOT PROVIDED",
+                    "INFORMATION REQUESTED": "NOT PROVIDED",
+                    "INFORMATION REQUESTED (BEST EFFORTS)": "NOT PROVIDED",
+                    "C.E.O.": "CEO",
+                }
+                emp_mapping = {
+                    "INFORMATION REQUESTED PER BEST EFFORTS": "NOT PROVIDED",
+                    "INFORMATION REQUESTED": "NOT PROVIDED",
+                    "SELF": "SELF-EMPLOYED",
+                    "SELF EMPLOYED": "SELF-EMPLOYED",
+                }
+                fec = fec.assign(
+                    contbr_occupation=fec["contbr_occupation"].map(lambda x: occ_mapping.get(x, x)),
+                    contbr_employer=fec["contbr_employer"].map(lambda x: emp_mapping.get(x, x)),
+                )
+                fec_mrbo = fec[fec["cand_nm"].isin(["Obama, Barack", "Romney, Mitt"])]
+                by_occupation = fec.pivot_table(index="contbr_occupation", columns="party",
+                                                values="contb_receipt_amt", aggfunc="sum")
+                over_250k = by_occupation[by_occupation.sum(axis=1) > 250_000]
+                print(over_250k.round(0))
+            - type: output
+              kind: text
+              text: |
+                party               Democrat  Republican
+                contbr_occupation                       
+                ATTORNEY           1161553.0    909422.0
+                CEO                 270591.0    506822.0
+                CONSULTANT          267484.0    328999.0
+                ENGINEER            128322.0    205718.0
+                EXECUTIVE           158428.0    474014.0
+                HOMEMAKER           510272.0   1603227.0
+                INVESTOR             94199.0    324583.0
+                LAWYER              397911.0     52856.0
+                NOT PROVIDED        584196.0   2570056.0
+                OWNER               131157.0    287942.0
+                PHYSICIAN           498649.0    424484.0
+                PRESIDENT           199196.0    515767.0
+                PROFESSOR           261779.0     37918.0
+                REAL ESTATE          59204.0    203146.0
+                RETIRED            3027655.0   2674588.0
+                SELF-EMPLOYED        95237.0    200653.0
+            - type: code
+              caption: Top occupations and employers for each candidate.
+              source: |
+                def top_amounts(frame, key, n=5):
+                    totals = frame.groupby(["cand_nm", key])["contb_receipt_amt"].sum()
+                    return totals.groupby(level=0, group_keys=False).nlargest(n)
+
+                print(top_amounts(fec_mrbo, "contbr_occupation", n=4).round(0))
+                print(top_amounts(fec_mrbo, "contbr_employer", n=4).round(0))
+            - type: output
+              kind: text
+              text: |
+                cand_nm        contbr_occupation
+                Obama, Barack  RETIRED              3027655.0
+                               ATTORNEY             1161553.0
+                               NOT PROVIDED          584196.0
+                               HOMEMAKER             510272.0
+                Romney, Mitt   NOT PROVIDED         1398458.0
+                               RETIRED              1215693.0
+                               HOMEMAKER             989276.0
+                               ATTORNEY              626822.0
+                Name: contb_receipt_amt, dtype: float64
+                cand_nm        contbr_employer
+                Obama, Barack  RETIRED            2694985.0
+                               SELF-EMPLOYED      2215106.0
+                               NOT EMPLOYED        998807.0
+                               NOT PROVIDED        610511.0
+                Romney, Mitt   NOT PROVIDED       1495498.0
+                               RETIRED            1215943.0
+                               HOMEMAKER           989276.0
+                               SELF-EMPLOYED       917545.0
+                Name: contb_receipt_amt, dtype: float64
+            - type: code
+              caption: Bucket donation sizes with pd.cut and compare the candidates.
+              source: |
+                bins = np.array([0, 1, 10, 100, 1000, 10000, 100_000, 1_000_000, 10_000_000])
+                labels = pd.cut(fec_mrbo["contb_receipt_amt"], bins)
+                grouped = fec_mrbo.groupby(["cand_nm", labels], observed=True)
+                print(grouped.size().unstack(0))
+                bucket_sums = grouped["contb_receipt_amt"].sum().unstack(0)
+                normed_sums = bucket_sums.div(bucket_sums.sum(axis=1), axis=0)
+                print(normed_sums.round(3))
+            - type: output
+              kind: text
+              text: |
+                cand_nm              Obama, Barack  Romney, Mitt
+                contb_receipt_amt                               
+                (0, 1]                        66.0           8.0
+                (1, 10]                     4758.0         460.0
+                (10, 100]                  44633.0        3846.0
+                (100, 1000]                18399.0        5139.0
+                (1000, 10000]               2684.0        3100.0
+                (10000, 100000]                NaN           1.0
+                (1000000, 10000000]            1.0           NaN
+                cand_nm              Obama, Barack  Romney, Mitt
+                contb_receipt_amt                               
+                (0, 1]                       0.849         0.151
+                (1, 10]                      0.915         0.085
+                (10, 100]                    0.910         0.090
+                (100, 1000]                  0.711         0.289
+                (1000, 10000]                0.452         0.548
+                (10000, 100000]                NaN         1.000
+                (1000000, 10000000]          1.000           NaN
+            - type: code
+              caption: Donations by state — totals and each candidate's share.
+              source: |
+                totals = fec_mrbo.groupby(["cand_nm", "contbr_st"])["contb_receipt_amt"].sum().unstack(0).fillna(0)
+                totals = totals[totals.sum(axis=1) > 100_000]
+                percent = totals.div(totals.sum(axis=1), axis=0)
+                print(len(totals), "states over $100k")
+                print(percent.head(8).round(3))
+            - type: output
+              kind: text
+              text: |
+                37 states over $100k
+                cand_nm    Obama, Barack  Romney, Mitt
+                contbr_st                             
+                AL                 0.486         0.514
+                AZ                 0.460         0.540
+                CA                 0.682         0.318
+                CO                 0.615         0.385
+                CT                 0.425         0.575
+                DC                 0.771         0.229
+                FL                 0.473         0.527
+                GA                 0.595         0.405
+            - type: exercise
+              id: ex-party-totals
+              title: Money by party
+              prompt: |
+                Using `fec` (positive contributions with a `party` column), compute
+                `party_totals`: total dollars per party, and `dem_share`: the Democratic share of
+                all dollars (a float between 0 and 1).
+              timeout_seconds: 90
+              setup: |
+                import pandas as pd
+                fec = pd.read_csv("/opt/opencs/datasets/fec-2012/v1/fec_2012_sample.csv",
+                                  usecols=["cand_nm", "contb_receipt_amt"])
+                fec = fec[fec["contb_receipt_amt"] > 0]
+                fec["party"] = fec["cand_nm"].map(lambda n: "Democrat" if n == "Obama, Barack" else "Republican")
+              starter: |
+                party_totals = None  # TODO: groupby party, sum amounts
+                dem_share = None     # TODO
+                print(party_totals, dem_share)
+              checks:
+                - id: totals
+                  description: party_totals has Democrat and Republican totals summing to all dollars
+                  code: |
+                    assert set(party_totals.index) == {"Democrat", "Republican"}
+                    assert abs(party_totals.sum() - fec["contb_receipt_amt"].sum()) < 1e-6
+                - id: share
+                  description: dem_share is the Democratic fraction
+                  code: |
+                    assert isinstance(dem_share, float)
+                    assert abs(dem_share - party_totals["Democrat"] / party_totals.sum()) < 1e-12, dem_share
+              hints:
+                - "`fec.groupby(\"party\")[\"contb_receipt_amt\"].sum()`"
+                - "Divide the Democrat entry by the total and wrap it in `float(...)`."
+              solution: |
+                party_totals = fec.groupby("party")["contb_receipt_amt"].sum()
+                dem_share = float(party_totals["Democrat"] / party_totals.sum())
+                print(party_totals, dem_share)
+
+        - key: visualize
+          label: Visualize
+          blocks:
+            - type: code
+              caption: Share of each bucket's dollars by candidate (the two largest buckets are left out as they are tiny in count).
+              source: |
+                import matplotlib.pyplot as plt
+
+                normed_sums[:-2].plot(kind="barh", stacked=True, figsize=(7, 4),
+                                      title="Share of donated dollars by donation size")
+                plt.tight_layout()
+                plt.show()
+            - type: chart
+              title: Obama vs Romney — dollars by donation size
+              caption: Dollars per bucket up to $10,000 in the sample (rounded to the nearest dollar).
+              spec:
+                type: bar
+                x: bucket
+                y: dollars
+                series: candidate
+                data:
+                  - {bucket: "(0, 1]", candidate: Obama, dollars: 45}
+                  - {bucket: "(0, 1]", candidate: Romney, dollars: 8}
+                  - {bucket: "(1, 10]", candidate: Obama, dollars: 39967}
+                  - {bucket: "(1, 10]", candidate: Romney, dollars: 3709}
+                  - {bucket: "(10, 100]", candidate: Obama, dollars: 2437860}
+                  - {bucket: "(10, 100]", candidate: Romney, dollars: 241904}
+                  - {bucket: "(100, 1000]", candidate: Obama, dollars: 6513111}
+                  - {bucket: "(100, 1000]", candidate: Romney, dollars: 2652203}
+                  - {bucket: "(1000, 10000]", candidate: Obama, dollars: 6218637}
+                  - {bucket: "(1000, 10000]", candidate: Romney, dollars: 7553378}
+
+        - key: debug
+          label: Debug
+          blocks:
+            - type: debug
+              id: dbg-map-nan
+              title: Mapping wipes out labels
+              prompt: |
+                The author wanted to replace only "C.E.O." with "CEO", but every other
+                occupation turned into NaN. Fix the mapping so unlisted occupations are kept.
+              setup: |
+                import pandas as pd
+                occ = pd.Series(["TEACHER", "C.E.O.", "RETIRED", "CEO", "C.E.O."])
+                mapping = {"C.E.O.": "CEO"}
+              code: |
+                cleaned = occ.map(mapping)
+                print(cleaned.value_counts())
+              checks:
+                - id: values
+                  description: TEACHER and RETIRED are kept, C.E.O. becomes CEO
+                  code: |
+                    assert cleaned.tolist() == ["TEACHER", "CEO", "RETIRED", "CEO", "CEO"], cleaned.tolist()
+              hints:
+                - "`Series.map(dict)` gives NaN for any value that is not a key."
+                - "Use `occ.map(lambda x: mapping.get(x, x))` or `occ.replace(mapping)`."
+              fix: |
+                cleaned = occ.map(lambda x: mapping.get(x, x))
+                print(cleaned.value_counts())
+              explanation: map with a dict only knows the listed keys; dict.get(x, x) falls back to the original value.
+            - type: debug
+              id: dbg-cut-edges
+              title: A donation that falls outside the bins
+              prompt: |
+                Some donations end up with no bucket (NaN) after `pd.cut`. Extend the bins so
+                every positive amount — including the largest — gets a bucket.
+              setup: |
+                import numpy as np
+                import pandas as pd
+                amounts = pd.Series([5.0, 50.0, 250.0, 2500.0, 30000.0])
+              code: |
+                bins = [0, 10, 100, 1000, 10000]
+                buckets = pd.cut(amounts, bins)
+                print(buckets.value_counts(sort=False))
+              checks:
+                - id: none_missing
+                  description: every amount is in a bucket
+                  code: |
+                    assert buckets.notna().all(), buckets
+                - id: top
+                  description: 30000 falls in a bucket whose right edge is at least 30000
+                  code: |
+                    assert buckets.iloc[-1].right >= 30000
+              hints:
+                - "`pd.cut` gives NaN for values outside the outermost edges."
+                - Add a larger upper edge such as 100000 (or `np.inf`).
+              fix: |
+                bins = [0, 10, 100, 1000, 10000, 100000]
+                buckets = pd.cut(amounts, bins)
+                print(buckets.value_counts(sort=False))
+              explanation: Values beyond the last bin edge are not assigned to any interval; the bins must cover the full range of the data.
+
+        - key: practice
+          label: Practice
+          blocks:
+            - type: exercise
+              id: ex-retired-share
+              title: Who do retirees fund?
+              prompt: |
+                Using `fec_mrbo` (Obama and Romney only), compute `retired_by_cand`: the total
+                dollars from contributors whose occupation is `"RETIRED"`, per candidate, and
+                `romney_retired_share`: Romney's share of those retiree dollars (a float).
+              timeout_seconds: 90
+              setup: |
+                import pandas as pd
+                fec = pd.read_csv("/opt/opencs/datasets/fec-2012/v1/fec_2012_sample.csv",
+                                  usecols=["cand_nm", "contbr_occupation", "contb_receipt_amt"])
+                fec = fec[fec["contb_receipt_amt"] > 0]
+                fec_mrbo = fec[fec["cand_nm"].isin(["Obama, Barack", "Romney, Mitt"])]
+              starter: |
+                retired = None              # TODO: rows with occupation RETIRED
+                retired_by_cand = None      # TODO: sum per cand_nm
+                romney_retired_share = None # TODO
+                print(retired_by_cand, romney_retired_share)
+              checks:
+                - id: totals
+                  description: retired_by_cand has one total per candidate
+                  code: |
+                    r = fec_mrbo[fec_mrbo["contbr_occupation"] == "RETIRED"].groupby("cand_nm")["contb_receipt_amt"].sum()
+                    assert set(retired_by_cand.index) == {"Obama, Barack", "Romney, Mitt"}
+                    assert abs(retired_by_cand - r).max() < 1e-6
+                - id: share
+                  description: romney_retired_share is Romney's fraction
+                  code: |
+                    assert isinstance(romney_retired_share, float)
+                    assert abs(romney_retired_share - retired_by_cand["Romney, Mitt"] / retired_by_cand.sum()) < 1e-12
+              hints:
+                - Filter with `fec_mrbo["contbr_occupation"] == "RETIRED"`.
+                - "`groupby(\"cand_nm\")[\"contb_receipt_amt\"].sum()`, then divide."
+              solution: |
+                retired = fec_mrbo[fec_mrbo["contbr_occupation"] == "RETIRED"]
+                retired_by_cand = retired.groupby("cand_nm")["contb_receipt_amt"].sum()
+                romney_retired_share = float(retired_by_cand["Romney, Mitt"] / retired_by_cand.sum())
+                print(retired_by_cand, romney_retired_share)
+            - type: exercise
+              id: ex-monthly
+              title: Donations by month
+              prompt: |
+                Using `fec_mrbo`, parse `contb_receipt_dt` (format like `20-JUN-11`) into dates,
+                and build `monthly`: a DataFrame of total dollars with month-end dates as rows
+                and the two candidates as columns (missing months filled with 0).
+              timeout_seconds: 90
+              setup: |
+                import pandas as pd
+                fec = pd.read_csv("/opt/opencs/datasets/fec-2012/v1/fec_2012_sample.csv",
+                                  usecols=["cand_nm", "contb_receipt_amt", "contb_receipt_dt"])
+                fec = fec[fec["contb_receipt_amt"] > 0]
+                fec_mrbo = fec[fec["cand_nm"].isin(["Obama, Barack", "Romney, Mitt"])]
+              starter: |
+                dates = None    # TODO: pd.to_datetime(..., format="%d-%b-%y")
+                monthly = None  # TODO: group by candidate and month end, sum, unstack
+                print(monthly.tail())
+              checks:
+                - id: shape
+                  description: two candidate columns with a DatetimeIndex
+                  code: |
+                    import pandas as pd
+                    assert isinstance(monthly.index, pd.DatetimeIndex), type(monthly.index)
+                    assert sorted(monthly.columns) == ["Obama, Barack", "Romney, Mitt"], list(monthly.columns)
+                - id: totals
+                  description: all dollars are accounted for and there are no NaNs
+                  code: |
+                    assert not monthly.isna().any().any()
+                    assert abs(monthly.to_numpy().sum() - fec_mrbo["contb_receipt_amt"].sum()) < 1e-3
+              hints:
+                - "`pd.to_datetime(fec_mrbo[\"contb_receipt_dt\"], format=\"%d-%b-%y\")`"
+                - "`fec_mrbo.groupby([\"cand_nm\", pd.Grouper(key=\"date\", freq=\"ME\")])` then `.sum().unstack(0, fill_value=0)` — or use `resample(\"ME\")` per candidate."
+              solution: |
+                dates = pd.to_datetime(fec_mrbo["contb_receipt_dt"], format="%d-%b-%y")
+                frame = fec_mrbo.assign(date=dates)
+                monthly = (frame.groupby(["cand_nm", pd.Grouper(key="date", freq="ME")])["contb_receipt_amt"]
+                                .sum().unstack(0, fill_value=0))
+                print(monthly.tail())
+            - type: checklist
+              items:
+                - I can add a column from a dict mapping and restrict rows to the groups I care about.
+                - I can normalise messy labels with dict.get(x, x).
+                - I can rank totals within groups and bucket numbers with pd.cut.
+                - I can compare shares across states or buckets by normalising rows.
+      takeaways:
+        - Series.map with a dict enriches records (candidate → party).
+        - dict.get(x, x) normalises known variants and keeps everything else.
+        - pd.cut turns amounts into intervals for grouping; check that bins cover the data.
+        - Normalised shares compare groups fairly — and survive sampling better than raw totals.
+      glossary:
+        - term: Mapping
+          definition: A dict used to translate values, e.g. candidate name to party or a misspelling to its canonical form.
+        - term: Binning
+          definition: Assigning numbers to intervals (bins) so they can be counted or summed by range.
+        - term: Sample
+          definition: A random subset of a dataset; proportions estimated from it approximate those of the full data.

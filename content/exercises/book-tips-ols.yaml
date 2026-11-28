@@ -1,0 +1,80 @@
+slug: book-tips-ols
+title: Explaining Tips with OLS
+topic: "Book Ch 13 · Modeling libraries"
+difficulty: Medium
+position: 1132
+estimated_minutes: 15
+datasets: [pydata-book]
+related_lesson: book-statsmodels
+objective: Fit linear regressions with the statsmodels array and formula APIs on a real table and read off coefficients, t-statistics, R squared and predictions.
+instructions:
+  markdown: |
+    The starter loads the restaurant `tips` table used throughout *Python for Data Analysis*.
+    Produce:
+
+    * `res_arr` — `sm.OLS` results regressing `tip` on `total_bill` **with an intercept**
+      (array API, use `sm.add_constant`).
+    * `res` — `smf.ols` results for the formula `tip ~ total_bill + size + C(smoker)`.
+    * `params` — `res.params` rounded to 3 decimals.
+    * `r2` — `res.rsquared` as a float.
+    * `pred_30` — the predicted tip (a float) for a party of 2 non-smokers with a 30.00 bill.
+starter_notebook:
+  intro_markdown: |
+    # Explaining tips with OLS
+
+    Regress tip size on the bill and the party.
+  cells:
+    - source: |
+        import numpy as np
+        import pandas as pd
+        import statsmodels.api as sm
+        import statsmodels.formula.api as smf
+
+        tips = pd.read_csv("/opt/opencs/datasets/pydata-book/v1/tips.csv")
+    - source: |
+        res_arr = None  # TODO: sm.OLS with add_constant
+        res = None      # TODO: smf.ols formula fit
+        params = None   # TODO
+        r2 = None       # TODO
+        pred_30 = None  # TODO
+        print(params, r2, pred_30)
+hints:
+  - "`sm.OLS(tips[\"tip\"], sm.add_constant(tips[\"total_bill\"])).fit()`"
+  - "`smf.ols(\"tip ~ total_bill + size + C(smoker)\", data=tips).fit()`"
+  - "Predict with a one-row DataFrame holding `total_bill`, `size` and `smoker` columns, then take `.iloc[0]`."
+solution_code: |
+  res_arr = sm.OLS(tips["tip"], sm.add_constant(tips["total_bill"])).fit()
+  res = smf.ols("tip ~ total_bill + size + C(smoker)", data=tips).fit()
+  params = res.params.round(3)
+  r2 = float(res.rsquared)
+  pred_30 = float(res.predict(pd.DataFrame({"total_bill": [30.0], "size": [2], "smoker": ["No"]})).iloc[0])
+evaluation:
+  type: python_assertions
+  timeout_seconds: 30
+  tests:
+    - id: arr
+      description: res_arr has an intercept and a total_bill slope
+      sample: true
+      code: |
+        p = res_arr.params
+        assert len(p) == 2, p
+        assert abs(float(p.iloc[1]) - 0.105) < 0.001, p
+    - id: params
+      description: params has the four formula terms
+      code: |
+        assert sorted(params.index) == sorted(["Intercept", "C(smoker)[T.Yes]", "total_bill", "size"]), list(params.index)
+        assert abs(params["total_bill"] - round(params["total_bill"], 3)) < 1e-12
+    - id: r2
+      description: r2 matches the fitted model
+      code: |
+        import statsmodels.formula.api as smf
+        ref = smf.ols("tip ~ total_bill + size + C(smoker)", data=tips).fit()
+        assert isinstance(r2, float) and abs(r2 - ref.rsquared) < 1e-9, r2
+    - id: pred
+      description: pred_30 equals the formula prediction
+      code: |
+        import statsmodels.formula.api as smf
+        ref = smf.ols("tip ~ total_bill + size + C(smoker)", data=tips).fit()
+        p = ref.params
+        expected = p["Intercept"] + 30 * p["total_bill"] + 2 * p["size"]
+        assert isinstance(pred_30, float) and abs(pred_30 - expected) < 1e-6, (pred_30, expected)

@@ -1,0 +1,90 @@
+slug: book-usda-nutrients
+title: Flattening the USDA Food Database
+topic: "Book Ch 14 · Data analysis examples"
+difficulty: Hard
+position: 1144
+estimated_minutes: 30
+datasets: [usda-food]
+related_lesson: book-case-usda-food
+objective: Flatten nested JSON into food and nutrient tables, clean and merge them, and answer per-group questions with medians and idxmax.
+instructions:
+  markdown: |
+    The starter loads the USDA food database (*Python for Data Analysis* §14.4) into `db`, a list of
+    foods with a nested `nutrients` list. Produce:
+
+    * `info` — a DataFrame with columns `food, fgroup, id, manufacturer` (one row per food).
+    * `nutrients` — every nutrient measurement with its food `id`, duplicates removed, with columns
+      renamed to `nutrient` and `nutgroup` (also keeping `value` and `units`).
+    * `ndata` — `nutrients` merged with `info` on `id`.
+    * `median_caffeine` — the median value of `"Caffeine"` per food group (`fgroup`), sorted descending.
+    * `richest` — a dict mapping each of `"Protein"`, `"Total lipid (fat)"` and `"Fiber, total dietary"`
+      to the name of the food (`food`) with the highest value of that nutrient.
+starter_notebook:
+  intro_markdown: |
+    # Flattening the USDA food database
+
+    Nested JSON in, flat tables and answers out. Loading takes a while in the browser.
+  cells:
+    - source: |
+        import json
+        import pandas as pd
+
+        with open("/opt/opencs/datasets/usda-food/v1/database.json") as f:
+            db = json.load(f)
+    - source: |
+        info = None             # TODO
+        nutrients = None        # TODO
+        ndata = None            # TODO
+        median_caffeine = None  # TODO
+        richest = None          # TODO
+        print(info.head(), nutrients.head(), median_caffeine.head(), richest, sep="\n\n")
+hints:
+  - "`pd.DataFrame(db, columns=[\"description\", \"group\", \"id\", \"manufacturer\"])` then rename."
+  - "`pd.json_normalize(db, record_path=\"nutrients\", meta=[\"id\"])` flattens the nutrient lists with each food's id."
+  - "Locate a maximum row with `sub[\"value\"].idxmax()` on the rows of one nutrient."
+solution_code: |
+  info = (pd.DataFrame(db, columns=["description", "group", "id", "manufacturer"])
+            .rename(columns={"description": "food", "group": "fgroup"}))
+  nutrients = (pd.json_normalize(db, record_path="nutrients", meta=["id"])
+                 .drop_duplicates()
+                 .rename(columns={"description": "nutrient", "group": "nutgroup"}))
+  ndata = nutrients.merge(info, on="id")
+  median_caffeine = (ndata[ndata["nutrient"] == "Caffeine"].groupby("fgroup")["value"]
+                     .median().sort_values(ascending=False))
+  richest = {}
+  for name in ["Protein", "Total lipid (fat)", "Fiber, total dietary"]:
+      sub = ndata[ndata["nutrient"] == name]
+      richest[name] = sub.loc[sub["value"].idxmax(), "food"]
+evaluation:
+  type: python_assertions
+  timeout_seconds: 90
+  tests:
+    - id: info
+      description: info has one row per food and renamed columns
+      sample: true
+      code: |
+        assert list(info.columns) == ["food", "fgroup", "id", "manufacturer"], list(info.columns)
+        assert len(info) == len(db)
+    - id: nutrients
+      description: nutrients is flattened, de-duplicated and renamed
+      code: |
+        assert {"nutrient", "nutgroup", "value", "units", "id"} <= set(nutrients.columns), nutrients.columns.tolist()
+        assert not nutrients.duplicated().any()
+        assert len(nutrients) > 300_000, len(nutrients)
+    - id: merge
+      description: ndata attaches food names to measurements
+      code: |
+        assert len(ndata) == len(nutrients) and "food" in ndata.columns and "fgroup" in ndata.columns
+    - id: caffeine
+      description: median_caffeine is sorted and per food group
+      code: |
+        assert median_caffeine.is_monotonic_decreasing
+        expected = ndata[ndata["nutrient"] == "Caffeine"].groupby("fgroup")["value"].median()
+        assert abs(median_caffeine.sort_index() - expected.sort_index()).max() < 1e-9
+    - id: richest
+      description: richest names the top food for each nutrient
+      code: |
+        assert set(richest) == {"Protein", "Total lipid (fat)", "Fiber, total dietary"}
+        for name, food in richest.items():
+            sub = ndata[ndata["nutrient"] == name]
+            assert sub.loc[sub["food"] == food, "value"].max() == sub["value"].max(), name

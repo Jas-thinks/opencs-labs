@@ -1,0 +1,95 @@
+slug: book-baby-names-trends
+title: Baby Name Trends and Diversity
+topic: "Book Ch 14 · Data analysis examples"
+difficulty: Hard
+position: 1143
+estimated_minutes: 30
+datasets: [us-baby-names]
+related_lesson: book-case-baby-names
+objective: Compute within-group proportions, extract the top names per year and sex, and measure naming diversity and last-letter shifts over time.
+instructions:
+  markdown: |
+    The starter loads all US baby names 1880–2010 (*Python for Data Analysis* §14.3) into `names`
+    (columns `name, sex, births, year`). Produce:
+
+    * `names["prop"]` — each row's share of births within its year and sex.
+    * `top100` — the 100 most common names for every year and sex (26,200 rows × 5 columns),
+      ordered by year, sex, then births descending.
+    * `girls_top100_share` — a Series indexed by year: the total `prop` of the girls' top 100.
+    * `half_count_2010` — a dict `{"F": ..., "M": ...}` with the number of names needed to cover
+      50% of 2010 births of each sex (using all names, most popular first), as ints.
+    * `n_share_boys` — a Series indexed by year: the share of boys' births whose name ends in `"n"`.
+starter_notebook:
+  intro_markdown: |
+    # Baby name trends and diversity
+
+    Proportions, top-N per group and computed keys on 1.7 million rows.
+  cells:
+    - source: |
+        import numpy as np
+        import pandas as pd
+
+        names = pd.read_csv("/opt/opencs/datasets/us-baby-names/v1/babynames.csv")
+    - source: |
+        # TODO: add names["prop"]
+        top100 = None              # TODO
+        girls_top100_share = None  # TODO
+        half_count_2010 = None     # TODO: {"F": int, "M": int}
+        n_share_boys = None        # TODO
+        print(top100.head(), girls_top100_share.tail(), half_count_2010, n_share_boys.tail(), sep="\n\n")
+hints:
+  - "`names.groupby([\"year\", \"sex\"])[\"births\"].transform(\"sum\")` gives the denominator for `prop`."
+  - "Sort by `[\"year\", \"sex\", \"births\"]` with `ascending=[True, True, False]`, then `groupby([\"year\", \"sex\"]).head(100)`."
+  - "For the last letter, compare `names[\"name\"].str[-1] == \"n\"` and sum births per year for boys."
+solution_code: |
+  names["prop"] = names["births"] / names.groupby(["year", "sex"])["births"].transform("sum")
+  top100 = (names.sort_values(["year", "sex", "births"], ascending=[True, True, False])
+                 .groupby(["year", "sex"]).head(100).reset_index(drop=True))
+  girls_top100_share = top100[top100["sex"] == "F"].groupby("year")["prop"].sum()
+
+  def half_count(props):
+      return int(props.sort_values(ascending=False).cumsum().searchsorted(0.5)) + 1
+
+  y2010 = names[names["year"] == 2010]
+  half_count_2010 = {sex: half_count(y2010.loc[y2010["sex"] == sex, "prop"]) for sex in ["F", "M"]}
+  boys = names[names["sex"] == "M"]
+  n_share_boys = (boys["births"].where(boys["name"].str[-1] == "n", 0).groupby(boys["year"]).sum()
+                  / boys.groupby("year")["births"].sum())
+evaluation:
+  type: python_assertions
+  timeout_seconds: 90
+  tests:
+    - id: prop
+      description: prop sums to 1 within every year and sex
+      sample: true
+      code: |
+        import numpy as np
+        assert "prop" in names.columns
+        assert np.allclose(names.groupby(["year", "sex"])["prop"].sum(), 1)
+    - id: top100
+      description: top100 has 100 names per year and sex, sorted
+      code: |
+        assert top100.shape == (26200, 5), top100.shape
+        assert (top100.groupby(["year", "sex"]).size() == 100).all()
+        first = top100[(top100["year"] == 1880) & (top100["sex"] == "F")].iloc[0]
+        assert first["name"] == "Mary", first["name"]
+    - id: share
+      description: girls_top100_share falls over time
+      code: |
+        assert len(girls_top100_share) == 131
+        assert girls_top100_share.loc[1880] > girls_top100_share.loc[2010]
+        assert 0 < girls_top100_share.loc[2010] < 1
+    - id: half
+      description: half_count_2010 values are correct ints
+      code: |
+        y = names[names["year"] == 2010]
+        for sex in ["F", "M"]:
+            p = y.loc[y["sex"] == sex, "prop"].sort_values(ascending=False).cumsum()
+            k = half_count_2010[sex]
+            assert isinstance(k, int) and p.iloc[k - 1] >= 0.5 > p.iloc[k - 2], (sex, k)
+        assert half_count_2010["F"] > half_count_2010["M"]
+    - id: n_share
+      description: n_share_boys rises strongly between 1910 and 2010
+      code: |
+        assert len(n_share_boys) == 131
+        assert n_share_boys.loc[2010] > 2 * n_share_boys.loc[1910], (n_share_boys.loc[1910], n_share_boys.loc[2010])

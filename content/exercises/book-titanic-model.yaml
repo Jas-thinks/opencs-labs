@@ -1,0 +1,86 @@
+slug: book-titanic-model
+title: Predicting Titanic Survival
+topic: "Book Ch 13 · Modeling libraries"
+difficulty: Medium
+position: 1133
+estimated_minutes: 20
+datasets: [titanic]
+related_lesson: book-scikit-learn
+objective: Prepare features without leakage, fit a logistic regression with scikit-learn, evaluate it on a held-out set and cross-validate it.
+instructions:
+  markdown: |
+    The starter loads the Titanic passenger table and splits it with
+    `train_test_split(titanic, test_size=0.25, random_state=0)`. Produce:
+
+    * `age_median` — the median `age` of the **training** rows (a float).
+    * `train_X`, `test_X` — DataFrames with the columns `pclass, is_female, age, sibsp` in that order,
+      where missing ages are filled with `age_median` and `is_female` is 1 for women, 0 for men.
+    * `model` — a `LogisticRegression(max_iter=1000)` fitted on `train_X` and `train["survived"]`.
+    * `test_acc` — accuracy on the test rows (a float).
+    * `cv_scores` — `cross_val_score` of a fresh `LogisticRegression(max_iter=1000)` on the training rows with `cv=4`.
+starter_notebook:
+  intro_markdown: |
+    # Predicting Titanic survival
+
+    Impute, encode, fit, evaluate — the full scikit-learn loop.
+  cells:
+    - source: |
+        import numpy as np
+        import pandas as pd
+        from sklearn.linear_model import LogisticRegression
+        from sklearn.model_selection import train_test_split, cross_val_score
+
+        titanic = pd.read_csv("/opt/opencs/datasets/titanic/v1/titanic.csv")
+        train, test = train_test_split(titanic, test_size=0.25, random_state=0)
+    - source: |
+        age_median = None  # TODO: from train only
+        train_X = None     # TODO
+        test_X = None      # TODO
+        model = None       # TODO
+        test_acc = None    # TODO
+        cv_scores = None   # TODO
+        print(age_median, test_acc, cv_scores)
+hints:
+  - "Write a small function that does `frame.assign(age=..., is_female=...)` and select the four columns; apply it to both sets."
+  - "Use `train[\"age\"].median()` for both sets — never the test median."
+  - "`model.score(test_X, test[\"survived\"])` is the accuracy."
+solution_code: |
+  age_median = float(train["age"].median())
+
+  def features(frame):
+      out = frame.assign(age=frame["age"].fillna(age_median),
+                         is_female=(frame["sex"] == "female").astype(int))
+      return out[["pclass", "is_female", "age", "sibsp"]]
+
+  train_X, test_X = features(train), features(test)
+  model = LogisticRegression(max_iter=1000).fit(train_X, train["survived"])
+  test_acc = float(model.score(test_X, test["survived"]))
+  cv_scores = cross_val_score(LogisticRegression(max_iter=1000), train_X, train["survived"], cv=4)
+evaluation:
+  type: python_assertions
+  timeout_seconds: 60
+  tests:
+    - id: median
+      description: age_median is the training median
+      sample: true
+      code: |
+        assert abs(age_median - train["age"].median()) < 1e-9, age_median
+    - id: features
+      description: train_X/test_X have the right columns and no missing values
+      code: |
+        assert list(train_X.columns) == ["pclass", "is_female", "age", "sibsp"], list(train_X.columns)
+        assert len(train_X) == len(train) and len(test_X) == len(test)
+        assert not train_X.isna().any().any() and not test_X.isna().any().any()
+        assert set(test_X["is_female"].unique()) <= {0, 1}
+        filled = test["age"].isna()
+        assert (test_X.loc[filled, "age"] == train["age"].median()).all()
+    - id: model
+      description: model is fitted on the four features
+      code: |
+        assert model.coef_.shape == (1, 4), model.coef_.shape
+        assert model.coef_[0, 1] > 1, model.coef_
+    - id: scores
+      description: test_acc and cv_scores are sensible
+      code: |
+        assert isinstance(test_acc, float) and 0.75 < test_acc < 0.9, test_acc
+        assert len(cv_scores) == 4 and 0.7 < float(np.mean(cv_scores)) < 0.9, cv_scores

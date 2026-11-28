@@ -1,0 +1,82 @@
+slug: book-patsy-design
+title: Design Matrices with patsy
+topic: "Book Ch 13 · Modeling libraries"
+difficulty: Medium
+position: 1131
+estimated_minutes: 15
+datasets: []
+related_lesson: book-pandas-to-models-patsy
+objective: Encode a categorical column with get_dummies, build patsy design matrices with transformations and categorical terms, and solve least squares.
+instructions:
+  markdown: |
+    The starter loads a small table `df` with a text column `group`, numeric columns `x` and `z`,
+    and a target `y` (adapted from *Python for Data Analysis* §13.1–13.2). Produce:
+
+    * `dummies` — `pd.get_dummies(df["group"], prefix="group", dtype=float)` style: one **float**
+      column per group, named `group_a`, `group_b`, `group_c`.
+    * `X_np` — a float NumPy array of the columns `x`, `z` and the dummies `group_b`, `group_c`
+      (in that order), shape `(9, 4)`.
+    * `names` — the design-matrix column names of the patsy formula
+      `y ~ standardize(x) + np.log(z) + C(group)` (a list of strings).
+    * `coef` — a pandas Series of least-squares coefficients for that formula, indexed by `names`.
+starter_notebook:
+  intro_markdown: |
+    # Design matrices with patsy
+
+    Turn a DataFrame into numeric model input, by hand and with a formula.
+  cells:
+    - source: |
+        import numpy as np
+        import pandas as pd
+        import patsy
+
+        df = pd.DataFrame({
+            "group": ["a", "b", "c", "a", "b", "c", "a", "b", "c"],
+            "x": [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0],
+            "z": [1.0, 2.5, 0.5, 3.0, 1.5, 2.0, 4.0, 0.8, 1.2],
+            "y": [2.1, 3.9, 1.0, 5.2, 4.8, 3.1, 7.9, 5.5, 4.0],
+        })
+    - source: |
+        dummies = None  # TODO: one float column per group
+        X_np = None     # TODO: x, z, group_b, group_c as a float array
+        names = None    # TODO: patsy column names
+        coef = None     # TODO: lstsq coefficients as a Series indexed by names
+        print(dummies, X_np, names, coef, sep="\n\n")
+hints:
+  - "`pd.get_dummies(df[\"group\"], prefix=\"group\", dtype=float)`; join it to `df` and select columns by name."
+  - "`y, X = patsy.dmatrices(formula, df)` then `X.design_info.column_names`."
+  - "`np.linalg.lstsq(np.asarray(X), np.asarray(y), rcond=None)[0].ravel()` gives the coefficients."
+solution_code: |
+  dummies = pd.get_dummies(df["group"], prefix="group", dtype=float)
+  X_np = df.join(dummies)[["x", "z", "group_b", "group_c"]].to_numpy(dtype=float)
+  y, X = patsy.dmatrices("y ~ standardize(x) + np.log(z) + C(group)", df)
+  names = X.design_info.column_names
+  coef = pd.Series(np.linalg.lstsq(np.asarray(X), np.asarray(y), rcond=None)[0].ravel(), index=names)
+evaluation:
+  type: python_assertions
+  timeout_seconds: 30
+  tests:
+    - id: dummies
+      description: dummies has float columns group_a, group_b, group_c
+      sample: true
+      code: |
+        assert list(dummies.columns) == ["group_a", "group_b", "group_c"], list(dummies.columns)
+        assert all(str(t) == "float64" for t in dummies.dtypes), dummies.dtypes
+    - id: x_np
+      description: X_np is a (9, 4) float array of x, z, group_b, group_c
+      code: |
+        import numpy as np
+        assert isinstance(X_np, np.ndarray) and X_np.shape == (9, 4) and X_np.dtype == float
+        assert X_np[1].tolist() == [2.0, 2.5, 1.0, 0.0], X_np[1]
+    - id: names
+      description: names lists the five patsy columns
+      code: |
+        assert list(names) == ["Intercept", "C(group)[T.b]", "C(group)[T.c]", "standardize(x)", "np.log(z)"], names
+    - id: coef
+      description: coef matches the least-squares solution
+      code: |
+        import numpy as np, patsy
+        y_, X_ = patsy.dmatrices("y ~ standardize(x) + np.log(z) + C(group)", df)
+        expected = np.linalg.lstsq(np.asarray(X_), np.asarray(y_), rcond=None)[0].ravel()
+        assert list(coef.index) == list(names)
+        assert np.allclose(coef.to_numpy(), expected), coef

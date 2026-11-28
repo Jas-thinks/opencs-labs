@@ -1,0 +1,1168 @@
+slug: book-ch13-modeling
+title: "Ch 13 · Introduction to Modeling Libraries"
+description: Hand pandas data to model code, describe models with patsy formulas, fit linear and time-series models with statsmodels and classifiers with scikit-learn — following chapter 13 of Python for Data Analysis.
+
+lessons:
+  - slug: book-pandas-to-models-patsy
+    title: From DataFrames to design matrices
+    objective: Turn a DataFrame into the numeric arrays model code expects, encode categoricals as dummy columns, and build design matrices from patsy formulas with transformations and categorical terms.
+    summary: Book §13.1–13.2. Convert columns to NumPy, one-hot encode categoricals with get_dummies, and let patsy formulas build intercepts, transformed terms and categorical contrasts for you.
+    estimated_minutes: 25
+    datasets: []
+    exercises: [book-patsy-design]
+    notebook_activity:
+      title: pandas to model code with patsy
+      intro_markdown: |
+        # From DataFrames to design matrices
+
+        Companion notebook for *Python for Data Analysis* §13.1–13.2. Change the
+        formulas and predict the column names before you re-run each cell.
+      cells:
+        - source: |
+            import numpy as np
+            import pandas as pd
+            import patsy
+
+            data = pd.DataFrame({
+                "x0": [1, 2, 3, 4, 5],
+                "x1": [0.01, -0.01, 0.25, -4.1, 0.0],
+                "y": [-1.5, 0.0, 3.6, 1.3, -2.0],
+            })
+            data.to_numpy()
+        - source: |
+            y, X = patsy.dmatrices("y ~ x0 + x1", data)
+            X.design_info.column_names
+        - source: |
+            coef, resid, rank, sv = np.linalg.lstsq(np.asarray(X), np.asarray(y), rcond=None)
+            pd.Series(coef.ravel(), index=X.design_info.column_names)
+        - source: |
+            y, X = patsy.dmatrices("y ~ standardize(x0) + center(x1)", data)
+            np.asarray(X).round(3)
+        - source: |
+            cats = pd.DataFrame({"key1": list("aabbabab"), "key2": [0, 1, 0, 1, 0, 1, 0, 0],
+                                 "v2": [-1, 0, 2.5, -0.5, 4.0, -1.2, 0.2, -1.7]})
+            y, X = patsy.dmatrices("v2 ~ key1 + C(key2)", cats)
+            X.design_info.column_names
+    content:
+      stages:
+        - key: explore
+          label: Explore
+          blocks:
+            - type: book_ref
+              chapter: 13
+              section: "13.1"
+              title: Interfacing Between pandas and Model Code
+              page: 383
+              url: https://wesmckinney.com/book/modeling.html
+            - type: markdown
+              text: |
+                Most of an analysis happens in pandas: loading, cleaning, joining,
+                reshaping. Fitting a model is often the last step, and model libraries
+                speak a different language — they want a **purely numeric matrix** of
+                predictors (often called *X*) and a target vector (*y*).
+
+                This lesson is about the hand-off. You will see how to pull a NumPy
+                array out of a DataFrame, how to turn text categories into 0/1
+                columns, and how **patsy** lets you write `"y ~ x0 + x1"` and get a
+                ready-made design matrix, intercept included.
+            - type: code
+              source: |
+                import numpy as np
+                import pandas as pd
+
+                data = pd.DataFrame({
+                    "x0": [1, 2, 3, 4, 5],
+                    "x1": [0.01, -0.01, 0.25, -4.1, 0.0],
+                    "y": [-1.5, 0.0, 3.6, 1.3, -2.0],
+                })
+                arr = data.to_numpy()
+                print(arr.dtype, arr.shape)
+                print(arr[:2])
+            - type: output
+              kind: text
+              text: |
+                float64 (5, 3)
+                [[ 1.    0.01 -1.5 ]
+                 [ 2.   -0.01  0.  ]]
+
+        - key: understand
+          label: Understand
+          blocks:
+            - type: steps
+              items:
+                - title: Models want numbers
+                  text: "`frame.to_numpy()` gives one homogeneous array. Mixed numeric and text columns produce an `object` array, which numeric code rejects."
+                - title: Choose columns first
+                  text: Select the predictor columns by name (`data[cols]`) before converting, so the column order of X is explicit.
+                - title: Categoricals become dummies
+                  text: "`pd.get_dummies` turns each category into its own 0/1 column; pass `dtype=float` to get numbers instead of booleans."
+                - title: Formulas describe the model
+                  text: "`patsy.dmatrices(\"y ~ x0 + x1\", data)` returns the target and a design matrix, adding an `Intercept` column automatically."
+                - title: Terms can transform data
+                  text: Inside a formula you can call NumPy functions, `center`, `standardize`, wrap arithmetic in `I(...)`, and mark a column categorical with `C(...)`.
+            - type: callout
+              variant: info
+              title: Book vs today
+              text: |
+                The book reads `data.values`; use `data.to_numpy()` today. In pandas 3
+                `get_dummies` returns **boolean** columns, so pass `dtype=float` (or `int`)
+                when the result feeds a linear-algebra routine. `np.linalg.lstsq` also
+                wants `rcond=None` to silence its old default warning.
+            - type: callout
+              variant: tip
+              title: patsy, formulaic and statsmodels
+              text: |
+                patsy is in maintenance mode; newer statsmodels releases can also use its
+                successor *formulaic*. The formula language is the same, so everything
+                you learn here carries over.
+            - type: quiz
+              id: q-plus-zero
+              question: |
+                `patsy.dmatrices("y ~ x0 + x1 + 0", data)` builds a design matrix with how many columns?
+              options:
+                - text: "2"
+                  correct: true
+                  explain: "`+ 0` removes the intercept, leaving just `x0` and `x1`."
+                - text: "3"
+                  explain: Three would include the Intercept column, which `+ 0` drops.
+                - text: "1"
+                  explain: Both predictors stay; only the constant column is removed.
+
+        - key: inspect
+          label: Inspect
+          blocks:
+            - type: markdown
+              text: |
+                Add a categorical column and look at what `get_dummies` produces. Try
+                removing `dtype=float` to see the boolean columns pandas 3 makes by default.
+            - type: code
+              source: |
+                data["category"] = pd.Categorical(["a", "b", "a", "a", "b"], categories=["a", "b"])
+                dummies = pd.get_dummies(data["category"], prefix="category", dtype=float)
+                data_with_dummies = data.drop(columns="category").join(dummies)
+                print(data_with_dummies)
+            - type: output
+              kind: text
+              text: |2
+                   x0    x1    y  category_a  category_b
+                0   1  0.01 -1.5         1.0         0.0
+                1   2 -0.01  0.0         0.0         1.0
+                2   3  0.25  3.6         1.0         0.0
+                3   4 -4.10  1.3         1.0         0.0
+                4   5  0.00 -2.0         0.0         1.0
+            - type: code
+              caption: Pick the predictor columns explicitly, then convert.
+              source: |
+                model_cols = ["x0", "x1", "category_b"]
+                X = data_with_dummies[model_cols].to_numpy()
+                print(X.dtype, X.shape)
+                print(X[-2:])
+            - type: output
+              kind: text
+              text: |
+                float64 (5, 3)
+                [[ 4.  -4.1  0. ]
+                 [ 5.   0.   1. ]]
+
+        - key: execute
+          label: Execute
+          blocks:
+            - type: code
+              caption: A patsy formula builds y and X (with an Intercept) in one call.
+              source: |
+                import patsy
+
+                y, X = patsy.dmatrices("y ~ x0 + x1", data)
+                print(X.design_info.column_names)
+                print(np.asarray(X)[:3])
+                coef, resid, rank, sv = np.linalg.lstsq(np.asarray(X), np.asarray(y), rcond=None)
+                print(pd.Series(coef.ravel(), index=X.design_info.column_names).round(4))
+            - type: output
+              kind: text
+              text: |
+                ['Intercept', 'x0', 'x1']
+                [[ 1.    1.    0.01]
+                 [ 1.    2.   -0.01]
+                 [ 1.    3.    0.25]]
+                Intercept    0.3129
+                x0          -0.0791
+                x1          -0.2655
+                dtype: float64
+            - type: code
+              caption: "`+ 0` drops the intercept; NumPy functions and `I(...)` transform data inside the formula."
+              source: |
+                y, X0 = patsy.dmatrices("y ~ x0 + x1 + 0", data)
+                print(X0.design_info.column_names)
+                y, Xlog = patsy.dmatrices("y ~ x0 + np.log(np.abs(x1) + 1)", data)
+                print(Xlog.design_info.column_names)
+                y, Xsum = patsy.dmatrices("y ~ I(x0 + x1)", data)
+                print(np.asarray(Xsum)[:, 1])
+            - type: output
+              kind: text
+              text: |
+                ['x0', 'x1']
+                ['Intercept', 'x0', 'np.log(np.abs(x1) + 1)']
+                [ 1.01  1.99  3.25 -0.1   5.  ]
+            - type: code
+              caption: "`standardize` and `center` remember the training statistics, so new data is transformed the same way."
+              source: |
+                y, Xs = patsy.dmatrices("y ~ standardize(x0) + center(x1)", data)
+                print(np.asarray(Xs).round(3))
+                new_data = pd.DataFrame({"x0": [6, 7, 8, 9], "x1": [3.1, -0.5, 0.0, 2.3], "y": [1, 2, 3, 4]})
+                (new_X,) = patsy.build_design_matrices([Xs.design_info], new_data)
+                print(np.asarray(new_X).round(3))
+            - type: output
+              kind: text
+              text: |
+                [[ 1.    -1.414  0.78 ]
+                 [ 1.    -0.707  0.76 ]
+                 [ 1.     0.     1.02 ]
+                 [ 1.     0.707 -3.33 ]
+                 [ 1.     1.414  0.77 ]]
+                [[1.    2.121 3.87 ]
+                 [1.    2.828 0.27 ]
+                 [1.    3.536 0.77 ]
+                 [1.    4.243 3.07 ]]
+            - type: code
+              caption: Text columns become treatment contrasts; C(...) makes a numeric column categorical.
+              source: |
+                cats = pd.DataFrame({
+                    "key1": ["a", "a", "b", "b", "a", "b", "a", "b"],
+                    "key2": [0, 1, 0, 1, 0, 1, 0, 0],
+                    "v2": [-1, 0, 2.5, -0.5, 4.0, -1.2, 0.2, -1.7],
+                })
+                for formula in ["v2 ~ key1", "v2 ~ key1 + 0", "v2 ~ C(key2)", "v2 ~ key1 + C(key2) + key1:C(key2)"]:
+                    _, Xc = patsy.dmatrices(formula, cats)
+                    print(f"{formula:36} -> {Xc.design_info.column_names}")
+            - type: output
+              kind: text
+              text: |
+                v2 ~ key1                            -> ['Intercept', 'key1[T.b]']
+                v2 ~ key1 + 0                        -> ['key1[a]', 'key1[b]']
+                v2 ~ C(key2)                         -> ['Intercept', 'C(key2)[T.1]']
+                v2 ~ key1 + C(key2) + key1:C(key2)   -> ['Intercept', 'key1[T.b]', 'C(key2)[T.1]', 'key1[T.b]:C(key2)[T.1]']
+
+        - key: visualize
+          label: Visualize
+          blocks:
+            - type: code
+              caption: The fitted line from the least-squares coefficients against the data.
+              source: |
+                import matplotlib.pyplot as plt
+
+                y1, X1 = patsy.dmatrices("y ~ x0", data)
+                b, *_ = np.linalg.lstsq(np.asarray(X1), np.asarray(y1), rcond=None)
+                fig, ax = plt.subplots(figsize=(5, 3))
+                ax.scatter(data["x0"], data["y"], label="data")
+                grid = np.linspace(1, 5, 20)
+                ax.plot(grid, b[0, 0] + b[1, 0] * grid, color="C1", label="least squares")
+                ax.set_xlabel("x0")
+                ax.set_ylabel("y")
+                ax.legend()
+                plt.show()
+            - type: chart
+              title: The five observations
+              caption: The raw points the model is fitted to.
+              spec:
+                type: scatter
+                x: x0
+                y: y
+                data:
+                  - {x0: 1, y: -1.5}
+                  - {x0: 2, y: 0.0}
+                  - {x0: 3, y: 3.6}
+                  - {x0: 4, y: 1.3}
+                  - {x0: 5, y: -2.0}
+
+        - key: debug
+          label: Debug
+          blocks:
+            - type: debug
+              id: dbg-text-to-float
+              title: Text in the predictor matrix
+              prompt: |
+                The author wants a float matrix `X` of every column except `y`, ready for
+                `np.linalg.lstsq`. The conversion crashes. Encode the category properly.
+              setup: |
+                import numpy as np
+                import pandas as pd
+                data = pd.DataFrame({
+                    "x0": [1, 2, 3, 4, 5],
+                    "x1": [0.01, -0.01, 0.25, -4.1, 0.0],
+                    "category": ["a", "b", "a", "a", "b"],
+                    "y": [-1.5, 0.0, 3.6, 1.3, -2.0],
+                })
+              code: |
+                X = data.drop(columns="y").to_numpy(dtype=float)
+                print(X)
+              error: ValueError
+              checks:
+                - id: shape
+                  description: X is a 5 x 3 float array (x0, x1 and one dummy column)
+                  code: |
+                    assert X.dtype == float and X.shape == (5, 3), (X.dtype, X.shape)
+                - id: dummy
+                  description: the last column is 1.0 where category is "b"
+                  code: |
+                    assert X[:, -1].tolist() == [0.0, 1.0, 0.0, 0.0, 1.0], X[:, -1]
+              hints:
+                - "`to_numpy(dtype=float)` cannot turn the strings 'a' and 'b' into numbers."
+                - "`pd.get_dummies(..., columns=[\"category\"], drop_first=True, dtype=float)` encodes it."
+              fix: |
+                encoded = pd.get_dummies(data.drop(columns="y"), columns=["category"], drop_first=True, dtype=float)
+                X = encoded.to_numpy(dtype=float)
+                print(X)
+              explanation: A text column cannot be cast to float; one-hot encode it first (drop_first avoids a column that duplicates the intercept).
+            - type: debug
+              id: dbg-patsy-drops-rows
+              title: Rows that silently disappear
+              prompt: |
+                The design matrix should keep all 5 observations, but it comes back with
+                fewer rows and no error. Find out why and change the formula so every row
+                survives while still using a log transform.
+              setup: |
+                import numpy as np
+                import pandas as pd
+                import patsy
+                data = pd.DataFrame({
+                    "x0": [1, 2, 3, 4, 5],
+                    "x1": [0.01, -0.01, 0.25, -4.1, 0.0],
+                    "y": [-1.5, 0.0, 3.6, 1.3, -2.0],
+                })
+              code: |
+                import warnings
+                warnings.simplefilter("ignore", RuntimeWarning)
+                y, X = patsy.dmatrices("y ~ x0 + np.log(x1)", data)
+                print(X.shape)
+              checks:
+                - id: rows
+                  description: X keeps all 5 rows
+                  code: |
+                    assert X.shape == (5, 3), X.shape
+                - id: log
+                  description: the transformed column uses log(|x1| + 1)
+                  code: |
+                    import numpy as np
+                    assert abs(np.asarray(X)[3, 2] - np.log(5.1)) < 1e-9
+              hints:
+                - The log of a negative number is NaN and log(0) is -inf. What does patsy do with rows containing NaN?
+                - patsy drops incomplete rows by default. Make the argument positive, e.g. `np.abs(x1) + 1`.
+              fix: |
+                y, X = patsy.dmatrices("y ~ x0 + np.log(np.abs(x1) + 1)", data)
+                print(X.shape)
+              explanation: patsy's default NA_action drops rows with missing values, so log of non-positive x1 removed observations without an error.
+
+        - key: practice
+          label: Practice
+          blocks:
+            - type: exercise
+              id: ex-categorical-design
+              title: A design matrix with a categorical term
+              prompt: |
+                Using `cats`, build the design matrix `X` for the formula `v2 ~ key1 + v1`
+                with **no intercept**, and store its column names in the list `names`.
+              setup: |
+                import numpy as np
+                import pandas as pd
+                import patsy
+                cats = pd.DataFrame({
+                    "key1": ["a", "a", "b", "b", "a", "b", "a", "b"],
+                    "v1": [1, 2, 3, 4, 5, 6, 7, 8],
+                    "v2": [-1, 0, 2.5, -0.5, 4.0, -1.2, 0.2, -1.7],
+                })
+              starter: |
+                y, X = None, None  # TODO: patsy.dmatrices with "+ 0"
+                names = None       # TODO: X.design_info.column_names
+                print(names)
+              checks:
+                - id: names
+                  description: names are key1[a], key1[b], v1
+                  code: |
+                    assert names == ["key1[a]", "key1[b]", "v1"], names
+                - id: shape
+                  description: X has 8 rows and 3 columns
+                  code: |
+                    import numpy as np
+                    assert np.asarray(X).shape == (8, 3)
+              hints:
+                - Append `+ 0` to the formula to drop the intercept.
+                - Without an intercept patsy keeps a column for every level of key1.
+              solution: |
+                y, X = patsy.dmatrices("v2 ~ key1 + v1 + 0", cats)
+                names = X.design_info.column_names
+                print(names)
+            - type: checklist
+              items:
+                - I can convert selected DataFrame columns to a numeric NumPy array.
+                - I can one-hot encode a categorical column with get_dummies.
+                - I can write patsy formulas with transformations, no intercept and categorical terms.
+      takeaways:
+        - Model libraries want numeric arrays; select columns by name and call to_numpy().
+        - get_dummies turns categories into indicator columns (use dtype=float in pandas 3).
+        - patsy formulas build an intercept automatically; "+ 0" removes it.
+        - Stateful transforms like standardize and center reuse training statistics on new data.
+      glossary:
+        - term: Design matrix
+          definition: The numeric matrix of predictors (one row per observation, one column per model term) that a model is fitted to.
+        - term: Dummy variable
+          definition: A 0/1 indicator column standing for one level of a categorical variable.
+        - term: Treatment contrast
+          definition: patsy's default categorical encoding, which drops the first level and measures the others relative to it.
+
+  - slug: book-statsmodels
+    title: Linear and time-series models with statsmodels
+    objective: Fit ordinary least squares models with the array and formula APIs of statsmodels, read coefficients, t-statistics and predictions, and estimate an autoregressive model.
+    summary: Book §13.3. Simulate data with known coefficients, recover them with sm.OLS and smf.ols, predict new values, and fit an AR(2) process with AutoReg.
+    estimated_minutes: 25
+    datasets: [pydata-book]
+    exercises: [book-tips-ols]
+    notebook_activity:
+      title: statsmodels basics
+      intro_markdown: |
+        # Linear and time-series models with statsmodels
+
+        Companion notebook for *Python for Data Analysis* §13.3. Change the true
+        coefficients or the noise level and watch the estimates move.
+      cells:
+        - source: |
+            import numpy as np
+            import pandas as pd
+            import statsmodels.api as sm
+            import statsmodels.formula.api as smf
+
+            rng = np.random.default_rng(12345)
+            X = rng.normal(size=(100, 3))
+            y = X @ np.array([0.1, 0.3, 0.5]) + rng.normal(scale=0.1, size=100)
+        - source: |
+            model = sm.OLS(y, sm.add_constant(X))
+            results = model.fit()
+            results.params.round(3)
+        - source: |
+            data = pd.DataFrame(X, columns=["col0", "col1", "col2"])
+            data["y"] = y
+            results = smf.ols("y ~ col0 + col1 + col2", data=data).fit()
+            results.params.round(3)
+        - source: |
+            from statsmodels.tsa.ar_model import AutoReg
+            noise = rng.normal(size=1000)
+            values = np.zeros(1000)
+            for t in range(2, 1000):
+                values[t] = 0.8 * values[t - 1] - 0.4 * values[t - 2] + noise[t]
+            AutoReg(values, lags=2).fit().params.round(2)
+    content:
+      stages:
+        - key: explore
+          label: Explore
+          blocks:
+            - type: book_ref
+              chapter: 13
+              section: "13.3"
+              title: Introduction to statsmodels
+              page: 393
+              url: https://wesmckinney.com/book/modeling.html
+            - type: markdown
+              text: |
+                **statsmodels** is the library for classical statistics in Python:
+                regression, generalised linear models, hypothesis tests and
+                time-series models. Its focus is *inference* — not just predictions,
+                but standard errors, t-statistics and p-values for every coefficient.
+
+                A good way to learn any estimator is to **simulate data where you know
+                the answer**, fit the model, and check that it recovers the truth.
+                Below, `y` is built from three predictors with true coefficients 0.1,
+                0.3 and 0.5 plus a little noise.
+            - type: code
+              source: |
+                import numpy as np
+                import pandas as pd
+                import statsmodels.api as sm
+
+                rng = np.random.default_rng(12345)
+                X = rng.normal(size=(100, 3))
+                beta = np.array([0.1, 0.3, 0.5])
+                y = X @ beta + rng.normal(scale=0.1, size=100)
+                print(X.shape, y.shape)
+                print(np.round(X[:2], 3))
+            - type: output
+              kind: text
+              text: |
+                (100, 3) (100,)
+                [[-1.424  1.264 -0.871]
+                 [-0.259 -0.075 -0.741]]
+
+        - key: understand
+          label: Understand
+          blocks:
+            - type: steps
+              items:
+                - title: Array API
+                  text: "`sm.OLS(y, X)` takes arrays. It does **not** add an intercept; wrap X in `sm.add_constant(X)` if you want one."
+                - title: Fit returns results
+                  text: "`model.fit()` returns a results object with `params`, `bse`, `tvalues`, `pvalues`, `rsquared` and `predict`."
+                - title: Formula API
+                  text: "`smf.ols(\"y ~ col0 + col1\", data=frame)` uses patsy-style formulas, adds the intercept and keeps column names in the output."
+                - title: Time series
+                  text: "`AutoReg(values, lags=2)` regresses a series on its own past values to estimate an autoregressive process."
+            - type: callout
+              variant: info
+              title: Book vs today
+              text: |
+                The book fits the time series with `sm.tsa.AR(values).fit(maxlags)`. That
+                class was removed from statsmodels; use
+                `statsmodels.tsa.ar_model.AutoReg(values, lags=2).fit()` (or `ARIMA` for
+                richer models). The book also uses `np.random.randn`; a seeded
+                `np.random.default_rng` makes the results reproducible.
+            - type: callout
+              variant: tip
+              title: Printing results
+              text: |
+                `results.summary()` prints a large table including the date and time of the
+                fit. Here we print rounded `params` and `tvalues` instead, so the expected
+                output stays stable — run `print(results.summary())` yourself to see it all.
+            - type: quiz
+              id: q-add-constant
+              question: You fit `sm.OLS(y, X).fit()` on a 100 x 3 array X. How many coefficients does `params` contain?
+              options:
+                - text: "3"
+                  correct: true
+                  explain: The array API only uses the columns you pass; there is no intercept unless you add one.
+                - text: "4"
+                  explain: That is what you get after `sm.add_constant(X)` or with the formula API.
+                - text: "100"
+                  explain: There is one coefficient per column, not per row.
+
+        - key: inspect
+          label: Inspect
+          blocks:
+            - type: markdown
+              text: |
+                Fit with the array API, first without and then with a constant column.
+            - type: code
+              source: |
+                model = sm.OLS(y, X)
+                results = model.fit()
+                print(results.params.round(3))
+                X_const = sm.add_constant(X)
+                print(X_const[:2].round(3))
+            - type: output
+              kind: text
+              text: |
+                [0.095 0.295 0.502]
+                [[ 1.    -1.424  1.264 -0.871]
+                 [ 1.    -0.259 -0.075 -0.741]]
+            - type: code
+              caption: With an intercept the constant should be close to zero, because the simulation had none.
+              source: |
+                results_c = sm.OLS(y, X_const).fit()
+                print("params ", results_c.params.round(3))
+                print("tvalues", results_c.tvalues.round(1))
+                print("R^2    ", round(results_c.rsquared, 3))
+            - type: output
+              kind: text
+              text: |
+                params  [-0.006  0.094  0.296  0.501]
+                tvalues [-0.6  9.3 27.9 49.2]
+                R^2     0.972
+
+        - key: execute
+          label: Execute
+          blocks:
+            - type: code
+              caption: The formula API works on a DataFrame and labels the coefficients.
+              source: |
+                import statsmodels.formula.api as smf
+
+                data = pd.DataFrame(X, columns=["col0", "col1", "col2"])
+                data["y"] = y
+                results = smf.ols("y ~ col0 + col1 + col2", data=data).fit()
+                print(results.params.round(3))
+                print(results.tvalues.round(2))
+            - type: output
+              kind: text
+              text: |
+                Intercept   -0.006
+                col0         0.094
+                col1         0.296
+                col2         0.501
+                dtype: float64
+                Intercept    -0.61
+                col0          9.32
+                col1         27.89
+                col2         49.15
+                dtype: float64
+            - type: code
+              caption: predict uses the same formula on new rows (here the first five).
+              source: |
+                print(results.predict(data[:5]).round(3))
+            - type: output
+              kind: text
+              text: |
+                0   -0.203
+                1   -0.424
+                2    0.238
+                3    0.990
+                4   -0.045
+                dtype: float64
+            - type: code
+              caption: Simulate an AR(2) process with known coefficients 0.8 and -0.4.
+              source: |
+                ar_rng = np.random.default_rng(0)
+                noise = ar_rng.normal(size=1000)
+                values = np.zeros(1000)
+                for t in range(2, 1000):
+                    values[t] = 0.8 * values[t - 1] - 0.4 * values[t - 2] + noise[t]
+                print(values[:5].round(3))
+            - type: output
+              kind: text
+              text: |
+                [ 0.     0.     0.64   0.617 -0.298]
+            - type: code
+              caption: AutoReg recovers the lag coefficients.
+              source: |
+                from statsmodels.tsa.ar_model import AutoReg
+
+                ar_results = AutoReg(values, lags=2).fit()
+                print(ar_results.params.round(2))
+            - type: output
+              kind: text
+              text: |
+                [-0.05  0.81 -0.4 ]
+
+        - key: visualize
+          label: Visualize
+          blocks:
+            - type: code
+              caption: Estimated coefficients with 95% confidence intervals against the true values.
+              source: |
+                import matplotlib.pyplot as plt
+
+                ci = results.conf_int()
+                est = results.params
+                fig, ax = plt.subplots(figsize=(5, 3))
+                ax.errorbar(est.index, est, yerr=[est - ci[0], ci[1] - est], fmt="o", capsize=4, label="estimate")
+                ax.scatter(est.index, [0, 0.1, 0.3, 0.5], marker="x", color="C3", label="true value", zorder=3)
+                ax.axhline(0, color="grey", lw=0.5)
+                ax.legend()
+                plt.show()
+            - type: chart
+              title: True coefficients used in the simulation
+              caption: The values the fitted model should recover.
+              spec:
+                type: bar
+                x: term
+                y: value
+                data:
+                  - {term: Intercept, value: 0.0}
+                  - {term: col0, value: 0.1}
+                  - {term: col1, value: 0.3}
+                  - {term: col2, value: 0.5}
+
+        - key: debug
+          label: Debug
+          blocks:
+            - type: debug
+              id: dbg-missing-constant
+              title: Where did the intercept go?
+              prompt: |
+                The data was generated with an intercept of 2, but the fitted model has no
+                intercept term at all and the slope is badly off. Fix the model so
+                `results.params` holds the intercept first and the slope second.
+              setup: |
+                import numpy as np
+                import statsmodels.api as sm
+                rng = np.random.default_rng(1)
+                x = rng.uniform(0, 10, size=200)
+                y = 2 + 0.5 * x + rng.normal(scale=0.2, size=200)
+              code: |
+                results = sm.OLS(y, x).fit()
+                print(results.params)
+              checks:
+                - id: count
+                  description: two parameters (intercept and slope)
+                  code: |
+                    assert len(results.params) == 2, results.params
+                - id: values
+                  description: intercept near 2 and slope near 0.5
+                  code: |
+                    assert abs(results.params[0] - 2) < 0.1 and abs(results.params[1] - 0.5) < 0.02, results.params
+              hints:
+                - The array API fits exactly the columns you give it.
+                - "`sm.add_constant(x)` prepends a column of ones."
+              fix: |
+                results = sm.OLS(y, sm.add_constant(x)).fit()
+                print(results.params)
+              explanation: sm.OLS does not add an intercept automatically; add_constant supplies the column of ones (the formula API adds it for you).
+            - type: debug
+              id: dbg-removed-ar
+              title: Code from an older tutorial
+              prompt: |
+                This AR model fit was copied from an old tutorial and now fails with NotImplementedError. Port it
+                to the current statsmodels API, keeping two lags, and store the fitted
+                results in `ar_results`.
+              setup: |
+                import numpy as np
+                import statsmodels.api as sm
+                rng = np.random.default_rng(0)
+                noise = rng.normal(size=500)
+                values = np.zeros(500)
+                for t in range(2, 500):
+                    values[t] = 0.6 * values[t - 1] - 0.3 * values[t - 2] + noise[t]
+              code: |
+                ar_results = sm.tsa.AR(values).fit(2)
+                print(ar_results.params)
+              error: NotImplementedError
+              checks:
+                - id: params
+                  description: three parameters (constant + 2 lags) close to the truth
+                  code: |
+                    p = ar_results.params
+                    assert len(p) == 3, p
+                    assert abs(p[1] - 0.6) < 0.1 and abs(p[2] + 0.3) < 0.1, p
+              hints:
+                - "`sm.tsa.AR` was removed; the replacement lives in `statsmodels.tsa.ar_model`."
+                - "`AutoReg(values, lags=2).fit()`"
+              fix: |
+                from statsmodels.tsa.ar_model import AutoReg
+                ar_results = AutoReg(values, lags=2).fit()
+                print(ar_results.params)
+              explanation: statsmodels removed the AR class (only a stub that raises NotImplementedError remains); AutoReg takes the number of lags in the constructor and fit() takes no lag argument.
+
+        - key: practice
+          label: Practice
+          blocks:
+            - type: exercise
+              id: ex-formula-fit
+              title: Recover the coefficients with a formula
+              prompt: |
+                `df` holds columns `a`, `b` and `y`, simulated as `y = 1 + 2a - 3b + noise`.
+                Fit `y ~ a + b` with the formula API and store the results in `res`. Then
+                store `res.params` rounded to 1 decimal in `coef` and the prediction for
+                the row `a=1, b=1` in `pred` (a float).
+              setup: |
+                import numpy as np
+                import pandas as pd
+                import statsmodels.formula.api as smf
+                rng = np.random.default_rng(7)
+                df = pd.DataFrame({"a": rng.normal(size=300), "b": rng.normal(size=300)})
+                df["y"] = 1 + 2 * df["a"] - 3 * df["b"] + rng.normal(scale=0.1, size=300)
+              starter: |
+                res = None   # TODO: smf.ols(...).fit()
+                coef = None  # TODO
+                pred = None  # TODO: res.predict on a one-row DataFrame
+                print(coef, pred)
+              checks:
+                - id: coef
+                  description: coef is Intercept 1.0, a 2.0, b -3.0
+                  code: |
+                    assert coef.to_dict() == {"Intercept": 1.0, "a": 2.0, "b": -3.0}, coef.to_dict()
+                - id: pred
+                  description: pred is close to 1 + 2 - 3 = 0
+                  code: |
+                    assert isinstance(pred, float) and abs(pred) < 0.05, pred
+              hints:
+                - "`smf.ols(\"y ~ a + b\", data=df).fit()`"
+                - "`res.predict(pd.DataFrame({\"a\": [1], \"b\": [1]}))` returns a Series; take `.iloc[0]` and wrap in `float`."
+              solution: |
+                res = smf.ols("y ~ a + b", data=df).fit()
+                coef = res.params.round(1)
+                pred = float(res.predict(pd.DataFrame({"a": [1], "b": [1]})).iloc[0])
+                print(coef, pred)
+            - type: checklist
+              items:
+                - I can fit OLS with the array API and remember to add a constant.
+                - I can fit OLS with a formula on a DataFrame and read params and tvalues.
+                - I can predict on new data and fit an autoregressive model with AutoReg.
+      takeaways:
+        - sm.OLS fits exactly the columns you pass; use add_constant for an intercept.
+        - smf.ols takes a formula and a DataFrame, adds an intercept and labels coefficients.
+        - Results objects expose params, tvalues, conf_int(), rsquared and predict().
+        - AutoReg replaces the removed sm.tsa.AR for autoregressive models.
+      glossary:
+        - term: OLS
+          definition: Ordinary least squares, the linear regression that minimises the sum of squared residuals.
+        - term: t-statistic
+          definition: A coefficient divided by its standard error; large absolute values indicate the coefficient is unlikely to be zero.
+        - term: Autoregressive model
+          definition: A time-series model in which each value is a linear combination of previous values plus noise.
+
+  - slug: book-scikit-learn
+    title: Classification with scikit-learn
+    objective: Prepare the Titanic passenger table for a classifier, fit and evaluate a logistic regression on a held-out test set, and use cross-validation to tune and assess it.
+    summary: Book §13.4. Split the Titanic data, impute missing ages with the training median, encode sex, fit LogisticRegression, then use LogisticRegressionCV and cross_val_score.
+    estimated_minutes: 25
+    datasets: [titanic]
+    exercises: [book-titanic-model]
+    notebook_activity:
+      title: Titanic with scikit-learn
+      intro_markdown: |
+        # Classification with scikit-learn
+
+        Companion notebook for *Python for Data Analysis* §13.4. Try adding `fare`
+        or `sibsp` to the features and see how accuracy changes.
+      cells:
+        - source: |
+            import numpy as np
+            import pandas as pd
+            from sklearn.model_selection import train_test_split, cross_val_score
+            from sklearn.linear_model import LogisticRegression, LogisticRegressionCV
+
+            titanic = pd.read_csv("/opt/opencs/datasets/titanic/v1/titanic.csv")
+            train, test = train_test_split(titanic, test_size=0.25, random_state=42)
+        - source: |
+            impute_value = train["age"].median()
+            train = train.assign(age=train["age"].fillna(impute_value), is_female=(train["sex"] == "female").astype(int))
+            test = test.assign(age=test["age"].fillna(impute_value), is_female=(test["sex"] == "female").astype(int))
+            predictors = ["pclass", "is_female", "age"]
+        - source: |
+            model = LogisticRegression()
+            model.fit(train[predictors], train["survived"])
+            (model.predict(test[predictors]) == test["survived"]).mean()
+        - source: |
+            scores = cross_val_score(LogisticRegression(), train[predictors], train["survived"], cv=4)
+            scores.round(3)
+    content:
+      stages:
+        - key: explore
+          label: Explore
+          blocks:
+            - type: book_ref
+              chapter: 13
+              section: "13.4"
+              title: Introduction to scikit-learn
+              page: 397
+              url: https://wesmckinney.com/book/modeling.html
+            - type: markdown
+              text: |
+                Where statsmodels is about explaining relationships, **scikit-learn** is
+                about prediction. Every model follows the same small interface:
+                create an estimator, call `fit(X, y)`, then `predict(X_new)`.
+
+                The book uses the classic Kaggle Titanic problem: predict whether a
+                passenger survived from their class, sex and age. The honest way to
+                measure a predictor is on data it has **not** seen, so we hold out a
+                test set before doing anything else.
+            - type: code
+              source: |
+                import numpy as np
+                import pandas as pd
+
+                titanic = pd.read_csv("/opt/opencs/datasets/titanic/v1/titanic.csv")
+                print(titanic.shape)
+                print(titanic[["survived", "pclass", "sex", "age", "fare"]].head(4))
+                print(titanic["survived"].mean().round(3))
+              datasets: [titanic]
+            - type: output
+              kind: text
+              text: |
+                (891, 15)
+                   survived  pclass     sex   age     fare
+                0         0       3    male  22.0   7.2500
+                1         1       1  female  38.0  71.2833
+                2         1       3  female  26.0   7.9250
+                3         1       1  female  35.0  53.1000
+                0.384
+
+        - key: understand
+          label: Understand
+          blocks:
+            - type: steps
+              items:
+                - title: Split first
+                  text: "`train_test_split(frame, test_size=0.25, random_state=42)` holds out a quarter of the rows, reproducibly."
+                - title: Learn preprocessing from training data
+                  text: Statistics used to fill gaps (like the median age) come from the training set only, then are applied to both sets.
+                - title: Encode text as numbers
+                  text: scikit-learn needs numeric features, so `sex` becomes an `is_female` 0/1 column.
+                - title: Fit, predict, score
+                  text: "`model.fit(X_train, y_train)`, `model.predict(X_test)`, and compare with the true labels (or call `model.score`)."
+                - title: Cross-validate
+                  text: "`cross_val_score(model, X, y, cv=4)` fits on three folds and scores on the fourth, four times over."
+            - type: callout
+              variant: info
+              title: Book vs today
+              text: |
+                The book uses Kaggle's `train.csv`/`test.csv`, whose test file has no
+                labels, and columns such as `Survived` and `Pclass`. Here we use the
+                seaborn-style Titanic table (lower-case `survived`, `pclass`, `sex`, `age`)
+                and make our own labelled test set with `train_test_split`. The book also
+                mutates the frames in place with `train["Age"].fillna(..., inplace=True)`,
+                which no longer modifies the frame under copy-on-write; assign the result
+                back instead.
+            - type: quiz
+              id: q-impute-leak
+              question: Why compute the median age from the training rows only?
+              options:
+                - text: So no information from the test rows leaks into the model or its preprocessing.
+                  correct: true
+                  explain: The test set should mimic truly new data; peeking at it makes the score optimistic.
+                - text: Because the test set has no missing ages.
+                  explain: Both sets have missing ages; we fill the test gaps with the training median.
+                - text: Because median() fails on small DataFrames.
+                  explain: median works on any size; the reason is avoiding leakage.
+
+        - key: inspect
+          label: Inspect
+          blocks:
+            - type: markdown
+              text: |
+                Look for missing values, then split the data and check that both parts
+                have a similar survival rate.
+            - type: code
+              source: |
+                print(titanic[["survived", "pclass", "sex", "age", "fare"]].isna().sum())
+            - type: output
+              kind: text
+              text: |
+                survived      0
+                pclass        0
+                sex           0
+                age         177
+                fare          0
+                dtype: int64
+            - type: code
+              source: |
+                from sklearn.model_selection import train_test_split
+
+                train, test = train_test_split(titanic, test_size=0.25, random_state=42)
+                print(len(train), len(test))
+                print(round(train["survived"].mean(), 3), round(test["survived"].mean(), 3))
+            - type: output
+              kind: text
+              text: |
+                668 223
+                0.379 0.399
+
+        - key: execute
+          label: Execute
+          blocks:
+            - type: code
+              caption: Impute age with the training median and encode sex, without mutating in place.
+              source: |
+                impute_value = train["age"].median()
+                print("training median age:", impute_value)
+
+                def prepare(frame):
+                    return frame.assign(
+                        age=frame["age"].fillna(impute_value),
+                        is_female=(frame["sex"] == "female").astype(int),
+                    )
+
+                train, test = prepare(train), prepare(test)
+                predictors = ["pclass", "is_female", "age"]
+                X_train, y_train = train[predictors].to_numpy(), train["survived"].to_numpy()
+                X_test, y_test = test[predictors].to_numpy(), test["survived"].to_numpy()
+                print(X_train[:3])
+            - type: output
+              kind: text
+              text: |
+                training median age: 28.0
+                [[ 1.  0. 28.]
+                 [ 3.  0. 25.]
+                 [ 2.  1. 24.]]
+            - type: code
+              caption: Fit a logistic regression and measure accuracy on the held-out rows.
+              source: |
+                from sklearn.linear_model import LogisticRegression
+
+                model = LogisticRegression()
+                model.fit(X_train, y_train)
+                y_predict = model.predict(X_test)
+                print(y_predict[:10])
+                print("test accuracy:", round((y_predict == y_test).mean(), 3))
+            - type: output
+              kind: text
+              text: |
+                [0 0 0 1 1 1 1 0 1 1]
+                test accuracy: 0.798
+            - type: code
+              caption: LogisticRegressionCV picks the regularisation strength C by internal cross-validation.
+              source: |
+                import warnings
+                from sklearn.linear_model import LogisticRegressionCV
+
+                model_cv = LogisticRegressionCV(Cs=10, cv=4, scoring="accuracy")
+                with warnings.catch_warnings():
+                    # scikit-learn 1.8+ announces upcoming default changes here
+                    warnings.simplefilter("ignore", FutureWarning)
+                    model_cv.fit(X_train, y_train)
+                print("chosen C:", round(float(model_cv.C_[0]), 4))
+                print("test accuracy:", round(model_cv.score(X_test, y_test), 3))
+            - type: output
+              kind: text
+              text: |
+                chosen C: 0.3594
+                test accuracy: 0.794
+            - type: code
+              caption: cross_val_score gives one score per fold — a sense of how much accuracy varies.
+              source: |
+                from sklearn.model_selection import cross_val_score
+
+                scores = cross_val_score(LogisticRegression(C=10), X_train, y_train, cv=4)
+                print(scores.round(3), round(scores.mean(), 3))
+            - type: output
+              kind: text
+              text: |
+                [0.772 0.868 0.731 0.784] 0.789
+
+        - key: visualize
+          label: Visualize
+          blocks:
+            - type: code
+              caption: Predicted survival probability by age for each class and sex.
+              source: |
+                import matplotlib.pyplot as plt
+
+                ages = np.arange(1, 71)
+                fig, ax = plt.subplots(figsize=(6, 3.5))
+                for pclass in [1, 3]:
+                    for female, style in [(1, "-"), (0, "--")]:
+                        grid = np.column_stack([np.full_like(ages, pclass), np.full_like(ages, female), ages])
+                        ax.plot(ages, model.predict_proba(grid)[:, 1], style,
+                                label=f"class {pclass}, {'female' if female else 'male'}")
+                ax.set_xlabel("age")
+                ax.set_ylabel("P(survived)")
+                ax.legend(fontsize=8)
+                plt.show()
+            - type: chart
+              title: Survival rate by class (whole dataset)
+              caption: The pattern the model picks up — first-class passengers survived far more often.
+              spec:
+                type: bar
+                x: pclass
+                y: survival_rate
+                data:
+                  - {pclass: "1", survival_rate: 0.63}
+                  - {pclass: "2", survival_rate: 0.473}
+                  - {pclass: "3", survival_rate: 0.242}
+
+        - key: debug
+          label: Debug
+          blocks:
+            - type: debug
+              id: dbg-nan-features
+              title: Missing ages reach the model
+              prompt: |
+                Fitting crashes with a complaint about NaN. Fill the missing ages with the
+                **training** median before fitting (and use the same value for the test set).
+              setup: |
+                import pandas as pd
+                from sklearn.linear_model import LogisticRegression
+                from sklearn.model_selection import train_test_split
+                titanic = pd.read_csv("/opt/opencs/datasets/titanic/v1/titanic.csv")
+                titanic["is_female"] = (titanic["sex"] == "female").astype(int)
+                train, test = train_test_split(titanic, test_size=0.25, random_state=0)
+                cols = ["pclass", "is_female", "age"]
+              code: |
+                model = LogisticRegression().fit(train[cols], train["survived"])
+                accuracy = model.score(test[cols], test["survived"])
+                print(accuracy)
+              error: ValueError
+              checks:
+                - id: accuracy
+                  description: accuracy is a sensible test score
+                  code: |
+                    assert 0.7 < accuracy < 0.9, accuracy
+              hints:
+                - "Most scikit-learn estimators reject NaN; `train[cols].isna().sum()` shows where they are."
+                - Compute `med = train["age"].median()` and use `.fillna(med)` on both sets.
+              fix: |
+                med = train["age"].median()
+                train = train.assign(age=train["age"].fillna(med))
+                test = test.assign(age=test["age"].fillna(med))
+                model = LogisticRegression().fit(train[cols], train["survived"])
+                accuracy = model.score(test[cols], test["survived"])
+                print(accuracy)
+              explanation: LogisticRegression cannot handle NaN; impute with a statistic learned from the training set and apply it to both sets.
+            - type: debug
+              id: dbg-string-feature
+              title: A text feature
+              prompt: |
+                The model should use `pclass`, `sex` and `fare`, but fitting fails while
+                converting the data. Encode `sex` as a numeric `is_female` column and use it
+                instead.
+              setup: |
+                import pandas as pd
+                from sklearn.linear_model import LogisticRegression
+                titanic = pd.read_csv("/opt/opencs/datasets/titanic/v1/titanic.csv")
+              code: |
+                cols = ["pclass", "sex", "fare"]
+                model = LogisticRegression(max_iter=1000).fit(titanic[cols], titanic["survived"])
+                print(model.coef_)
+              error: ValueError
+              checks:
+                - id: coef
+                  description: three coefficients, female coefficient strongly positive
+                  code: |
+                    assert model.coef_.shape == (1, 3), model.coef_.shape
+                    assert model.coef_[0, 1] > 1, model.coef_
+              hints:
+                - scikit-learn cannot turn the strings "male"/"female" into floats.
+                - "`titanic[\"is_female\"] = (titanic[\"sex\"] == \"female\").astype(int)`"
+              fix: |
+                titanic["is_female"] = (titanic["sex"] == "female").astype(int)
+                cols = ["pclass", "is_female", "fare"]
+                model = LogisticRegression(max_iter=1000).fit(titanic[cols], titanic["survived"])
+                print(model.coef_)
+              explanation: Estimators need numeric input; encode categorical text (here with a boolean comparison, or get_dummies / OneHotEncoder) first.
+
+        - key: practice
+          label: Practice
+          blocks:
+            - type: exercise
+              id: ex-add-fare
+              title: Does fare help?
+              prompt: |
+                Using the prepared `train` and `test` frames, fit a `LogisticRegression(max_iter=1000)`
+                on the features `pclass, is_female, age, fare` and store the test accuracy
+                (a float) in `acc_fare`. Also store the 4-fold cross-validation scores of the
+                same model on the **training** rows in `cv_scores`.
+              setup: |
+                import pandas as pd
+                from sklearn.linear_model import LogisticRegression
+                from sklearn.model_selection import train_test_split, cross_val_score
+                titanic = pd.read_csv("/opt/opencs/datasets/titanic/v1/titanic.csv")
+                train, test = train_test_split(titanic, test_size=0.25, random_state=42)
+                med = train["age"].median()
+                train = train.assign(age=train["age"].fillna(med), is_female=(train["sex"] == "female").astype(int))
+                test = test.assign(age=test["age"].fillna(med), is_female=(test["sex"] == "female").astype(int))
+              starter: |
+                features = ["pclass", "is_female", "age", "fare"]
+                model = None      # TODO: fit on train
+                acc_fare = None   # TODO: accuracy on test
+                cv_scores = None  # TODO: cross_val_score(..., cv=4)
+                print(acc_fare, cv_scores)
+              checks:
+                - id: acc
+                  description: acc_fare is a float test accuracy above 0.75
+                  code: |
+                    assert isinstance(acc_fare, float) and 0.75 < acc_fare < 0.9, acc_fare
+                - id: cv
+                  description: cv_scores has 4 fold scores
+                  code: |
+                    assert len(cv_scores) == 4 and all(0.6 < s < 0.95 for s in cv_scores), cv_scores
+              hints:
+                - "`model.score(test[features], test[\"survived\"])` returns accuracy."
+                - "`cross_val_score(LogisticRegression(max_iter=1000), train[features], train[\"survived\"], cv=4)`"
+              solution: |
+                features = ["pclass", "is_female", "age", "fare"]
+                model = LogisticRegression(max_iter=1000).fit(train[features], train["survived"])
+                acc_fare = float(model.score(test[features], test["survived"]))
+                cv_scores = cross_val_score(LogisticRegression(max_iter=1000), train[features], train["survived"], cv=4)
+                print(acc_fare, cv_scores)
+            - type: checklist
+              items:
+                - I can split data with train_test_split and a fixed random_state.
+                - I can impute and encode features using statistics from the training set only.
+                - I can fit, predict and score a classifier and cross-validate it.
+      takeaways:
+        - scikit-learn estimators share one interface — fit, predict, score.
+        - Hold out a test set first; learn imputation values from the training rows only.
+        - Text categories must be encoded as numbers before fitting.
+        - Cross-validation (cross_val_score, LogisticRegressionCV) shows how stable a score is and tunes hyperparameters.
+      glossary:
+        - term: Train/test split
+          definition: Dividing the data so the model is fitted on one part and evaluated on rows it has never seen.
+        - term: Imputation
+          definition: Filling missing values with a substitute such as the training median.
+        - term: Cross-validation
+          definition: Repeatedly fitting on k-1 folds of the data and scoring on the remaining fold to estimate out-of-sample performance.

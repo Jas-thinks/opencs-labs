@@ -1,0 +1,85 @@
+slug: book-bitly-timezones
+title: Bitly Clicks by Time Zone and OS
+topic: "Book Ch 14 · Data analysis examples"
+difficulty: Medium
+position: 1141
+estimated_minutes: 25
+datasets: [bitly-usagov]
+related_lesson: book-case-bitly
+objective: Turn JSON-lines click logs into a clean table, count time zones, derive an operating-system flag and compare groups with a normalised two-key aggregation.
+instructions:
+  markdown: |
+    The starter reads the 1.USA.gov click log (*Python for Data Analysis* §14.1) into `records`
+    (a list of dicts). Produce:
+
+    * `n_with_tz` — how many records have a `tz` key (an int, computed in pure Python).
+    * `frame` — `pd.DataFrame(records)`.
+    * `tz_counts` — counts of time zones where absent values are labelled `"Missing"` and empty
+      strings `"Unknown"`, sorted descending (a Series).
+    * `os_counts` — a DataFrame indexed by `tz` with columns `Mac`, `Other`, `Windows`: the number of
+      clicks (rows with an agent string only) whose agent contains `"Windows"`, else contains
+      `"Macintosh"`, else neither. Missing time zones are dropped as `groupby` does by default.
+    * `mac_share_top5` — for the five time zones with the most clicks in `os_counts`, the share of
+      clicks that came from Macs, sorted descending.
+starter_notebook:
+  intro_markdown: |
+    # Bitly clicks by time zone and OS
+
+    Raw JSON lines in, a normalised comparison out.
+  cells:
+    - source: |
+        import json
+        import numpy as np
+        import pandas as pd
+
+        with open("/opt/opencs/datasets/bitly-usagov/v1/example.txt") as f:
+            records = [json.loads(line) for line in f]
+    - source: |
+        n_with_tz = None       # TODO
+        frame = None           # TODO
+        tz_counts = None       # TODO
+        os_counts = None       # TODO
+        mac_share_top5 = None  # TODO
+        print(n_with_tz, tz_counts.head(), os_counts.head(), mac_share_top5, sep="\n\n")
+hints:
+  - "`sum(1 for rec in records if \"tz\" in rec)` counts records with a key."
+  - "`np.select([is_win, is_mac], [\"Windows\", \"Mac\"], default=\"Other\")` builds a three-way label."
+  - "`groupby([\"tz\", \"os\"]).size().unstack(fill_value=0)`, then pick rows with `sum(axis=1).nlargest(5).index`."
+solution_code: |
+  n_with_tz = sum(1 for rec in records if "tz" in rec)
+  frame = pd.DataFrame(records)
+  tz_counts = frame["tz"].fillna("Missing").replace("", "Unknown").value_counts()
+  cframe = frame[frame["a"].notna()].copy()
+  is_win = cframe["a"].str.contains("Windows")
+  is_mac = cframe["a"].str.contains("Macintosh")
+  cframe["os"] = np.select([is_win, is_mac], ["Windows", "Mac"], default="Other")
+  os_counts = cframe.groupby(["tz", "os"]).size().unstack(fill_value=0)
+  top5 = os_counts.loc[os_counts.sum(axis=1).nlargest(5).index]
+  mac_share_top5 = (top5["Mac"] / top5.sum(axis=1)).sort_values(ascending=False)
+evaluation:
+  type: python_assertions
+  timeout_seconds: 30
+  tests:
+    - id: n_with_tz
+      description: 3440 records have a tz key
+      sample: true
+      code: |
+        assert n_with_tz == 3440, n_with_tz
+    - id: tz_counts
+      description: tz_counts labels Missing and Unknown
+      code: |
+        assert tz_counts.index[0] == "America/New_York" and tz_counts.iloc[0] == 1251
+        assert tz_counts["Unknown"] == 521 and tz_counts["Missing"] == 120
+        assert tz_counts.sum() == 3560
+    - id: os_counts
+      description: os_counts has Mac, Other and Windows columns summing to the agent rows
+      code: |
+        assert list(os_counts.columns) == ["Mac", "Other", "Windows"], list(os_counts.columns)
+        assert os_counts["Windows"].sum() == 2246, os_counts["Windows"].sum()
+        assert os_counts.loc["America/New_York"].sum() == 1251
+    - id: mac_share
+      description: mac_share_top5 has five sorted shares
+      code: |
+        assert len(mac_share_top5) == 5 and mac_share_top5.is_monotonic_decreasing
+        assert "America/New_York" in mac_share_top5.index
+        assert ((mac_share_top5 >= 0) & (mac_share_top5 <= 1)).all()

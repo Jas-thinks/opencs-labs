@@ -17,6 +17,8 @@
         "book-ch10-groupby",
         "book-ch11-time-series",
         "book-ch12-advanced-pandas",
+        "book-ch13-modeling",
+        "book-ch14-case-studies",
         "book-appA-advanced-numpy"
       ]
     },

@@ -1,0 +1,95 @@
+slug: book-fec-donations
+title: Campaign Donations by Group
+topic: "Book Ch 14 · Data analysis examples"
+difficulty: Hard
+position: 1145
+estimated_minutes: 30
+datasets: [fec-2012]
+related_lesson: book-case-fec-2012
+objective: Enrich and clean contribution records, then compare candidates by occupation, donation size and state with pivot tables, pd.cut and row normalisation.
+instructions:
+  markdown: |
+    The starter loads the 120,000-row sample of 2012 presidential contributions
+    (*Python for Data Analysis* §14.5) and keeps positive amounts in `fec`. Produce:
+
+    * `fec["party"]` — `"Democrat"` for `"Obama, Barack"` and `"Republican"` for every other candidate.
+    * `fec_mrbo` — the rows for `"Obama, Barack"` and `"Romney, Mitt"` only.
+    * `occ_clean` — `fec_mrbo["contbr_occupation"]` with `"C.E.O."` replaced by `"CEO"` and the three
+      `"INFORMATION REQUESTED…"` variants replaced by `"NOT PROVIDED"`; other values unchanged.
+    * `bucket_share` — a DataFrame indexed by donation bucket (bins `[0, 10, 100, 1000, 10000, 1e7]`)
+      with one column per candidate: each candidate's share of that bucket's dollars (rows sum to 1).
+    * `romney_states` — the 5 states (`contbr_st`) where Romney's share of the two candidates' dollars
+      is highest, among states where they received more than $50,000 combined, as a Series sorted descending.
+starter_notebook:
+  intro_markdown: |
+    # Campaign donations by group
+
+    Map, clean, bucket and compare.
+  cells:
+    - source: |
+        import numpy as np
+        import pandas as pd
+
+        fec = pd.read_csv("/opt/opencs/datasets/fec-2012/v1/fec_2012_sample.csv",
+                          dtype={"contbr_zip": str}, low_memory=False)
+        fec = fec[fec["contb_receipt_amt"] > 0].copy()
+    - source: |
+        # TODO: fec["party"]
+        fec_mrbo = None       # TODO
+        occ_clean = None      # TODO
+        bucket_share = None   # TODO
+        romney_states = None  # TODO
+        print(occ_clean.value_counts().head(), bucket_share, romney_states, sep="\n\n")
+hints:
+  - "`np.where(fec[\"cand_nm\"] == \"Obama, Barack\", \"Democrat\", \"Republican\")`"
+  - "`fec_mrbo.groupby([pd.cut(amounts, bins), \"cand_nm\"], observed=True)[...].sum().unstack()` then divide by the row sums."
+  - "For states: `groupby([\"contbr_st\", \"cand_nm\"])`, `unstack(fill_value=0)`, filter on the row sum, divide, `nlargest(5)`."
+solution_code: |
+  fec["party"] = np.where(fec["cand_nm"] == "Obama, Barack", "Democrat", "Republican")
+  fec_mrbo = fec[fec["cand_nm"].isin(["Obama, Barack", "Romney, Mitt"])]
+  occ_mapping = {
+      "INFORMATION REQUESTED PER BEST EFFORTS": "NOT PROVIDED",
+      "INFORMATION REQUESTED": "NOT PROVIDED",
+      "INFORMATION REQUESTED (BEST EFFORTS)": "NOT PROVIDED",
+      "C.E.O.": "CEO",
+  }
+  occ_clean = fec_mrbo["contbr_occupation"].map(lambda x: occ_mapping.get(x, x))
+  buckets = pd.cut(fec_mrbo["contb_receipt_amt"], [0, 10, 100, 1000, 10000, 1e7])
+  sums = fec_mrbo.groupby([buckets, "cand_nm"], observed=True)["contb_receipt_amt"].sum().unstack(fill_value=0)
+  bucket_share = sums.div(sums.sum(axis=1), axis=0)
+  by_state = fec_mrbo.groupby(["contbr_st", "cand_nm"])["contb_receipt_amt"].sum().unstack(fill_value=0)
+  by_state = by_state[by_state.sum(axis=1) > 50_000]
+  romney_states = (by_state["Romney, Mitt"] / by_state.sum(axis=1)).nlargest(5)
+evaluation:
+  type: python_assertions
+  timeout_seconds: 60
+  tests:
+    - id: party
+      description: party marks Obama as Democrat and everyone else Republican
+      sample: true
+      code: |
+        assert (fec.loc[fec["cand_nm"] == "Obama, Barack", "party"] == "Democrat").all()
+        assert (fec.loc[fec["cand_nm"] != "Obama, Barack", "party"] == "Republican").all()
+    - id: mrbo
+      description: fec_mrbo holds only Obama and Romney
+      code: |
+        assert set(fec_mrbo["cand_nm"].unique()) == {"Obama, Barack", "Romney, Mitt"}
+        assert len(fec_mrbo) == fec["cand_nm"].isin(["Obama, Barack", "Romney, Mitt"]).sum()
+    - id: occ
+      description: occ_clean normalises CEO and NOT PROVIDED and keeps the rest
+      code: |
+        assert len(occ_clean) == len(fec_mrbo)
+        assert "C.E.O." not in set(occ_clean) and "INFORMATION REQUESTED PER BEST EFFORTS" not in set(occ_clean)
+        assert (occ_clean == "RETIRED").sum() == (fec_mrbo["contbr_occupation"] == "RETIRED").sum()
+    - id: buckets
+      description: bucket_share rows sum to 1 with one column per candidate
+      code: |
+        import numpy as np
+        assert sorted(bucket_share.columns) == ["Obama, Barack", "Romney, Mitt"], list(bucket_share.columns)
+        assert np.allclose(bucket_share.sum(axis=1), 1)
+        assert len(bucket_share) >= 4
+    - id: states
+      description: romney_states lists 5 states sorted by Romney's share
+      code: |
+        assert len(romney_states) == 5 and romney_states.is_monotonic_decreasing
+        assert ((romney_states > 0) & (romney_states <= 1)).all()
