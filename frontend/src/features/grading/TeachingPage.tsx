@@ -1,8 +1,10 @@
-import { useEffect, useState } from "react";
+import { Suspense, lazy, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../../api/client";
 import { useAsync } from "../../app/useAsync";
-import { Badge, Empty, ErrorBox, Loading, Progress, formatDate } from "../../components/ui";
+import { Badge, Empty, ErrorBox, Loading, formatDate } from "../../components/ui";
+
+const InsightsCharts = lazy(() => import("./InsightsCharts"));
 
 const STAFF_ROLES = new Set(["ta", "instructor", "admin", "staff"]);
 
@@ -92,6 +94,10 @@ export function TeachingPage({ courseId: fixedCourseId }: { courseId?: string } 
             </div>
           </div>
 
+          <Suspense fallback={<Loading label="Loading charts…" />}>
+            <InsightsCharts courseId={courseId} />
+          </Suspense>
+
           <section className="card">
             <h2 style={{ fontSize: 16, marginBottom: 10 }}>Assignments</h2>
             <div className="table-wrap">
@@ -141,23 +147,7 @@ export function TeachingPage({ courseId: fixedCourseId }: { courseId?: string } 
             </div>
           </section>
 
-          <div className="grid grid-2">
-            <section className="card stack">
-              <h2 style={{ fontSize: 16 }}>Criterion averages</h2>
-              {data.criteria.length === 0 && <span className="small dim">No graded rubric work yet.</span>}
-              {data.criteria.map((criterion) => (
-                <div key={criterion.key} className="stack-sm">
-                  <div className="spread">
-                    <span className="small" style={{ fontWeight: 600 }}>
-                      {criterion.label}
-                    </span>
-                    <span className="small dim">{criterion.average_percent ?? 0}%</span>
-                  </div>
-                  <Progress percent={criterion.average_percent ?? 0} />
-                </div>
-              ))}
-            </section>
-
+          <div>
             <section className="card stack">
               <div className="spread">
                 <h2 style={{ fontSize: 16 }}>Roster</h2>

@@ -14,6 +14,7 @@ from app.analytics.schemas import (
     StudentDrilldown,
     TeacherDashboard,
 )
+from app.analytics.learning import LearningAnalytics
 from app.analytics.service import AnalyticsService
 from app.auth.service import get_current_user
 from app.db.session import get_db
@@ -24,6 +25,27 @@ router = APIRouter(prefix="/analytics", tags=["analytics"])
 
 def _service(db: Session = Depends(get_db)) -> AnalyticsService:
     return AnalyticsService(db)
+
+
+@router.get("/me/learning")
+def my_learning(
+    days: int = Query(default=365, ge=7, le=730),
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict:
+    """The learner's own activity, streaks, curriculum and practice progress."""
+    return LearningAnalytics(db).learner(user, days=days)
+
+
+@router.get("/courses/{course_id}/insights")
+def course_insights(
+    course_id: str,
+    assignment_id: str | None = Query(default=None),
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict:
+    """Staff: funnel, submissions timeline, score points, criterion mastery, class progress."""
+    return LearningAnalytics(db).course_insights(user, course_id, assignment_id)
 
 
 @router.get("/me", response_model=StudentDashboard)

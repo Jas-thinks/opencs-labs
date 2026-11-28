@@ -2,6 +2,8 @@ import type {
   AddMembersResponse,
   AssignmentInput,
   RubricInput,
+  LearnerDashboard,
+  CourseInsights,
   SandboxResult,
   LearningEventInput,
   AssignmentListResponse,
@@ -342,6 +344,11 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ events }),
     }),
+  myLearning: () => request<LearnerDashboard>(`/analytics/me/learning`),
+  courseInsights: (courseId: string, assignmentId?: string) =>
+    request<CourseInsights>(
+      `/analytics/courses/${encodeURIComponent(courseId)}/insights${query({ assignment_id: assignmentId })}`,
+    ),
   openSubmissionCopy: (id: string) =>
     request<StartAssignmentOut>(`/submissions/${encodeURIComponent(id)}/open-copy`, { method: "POST" }),
   submissionDownloadUrl: (id: string) =>

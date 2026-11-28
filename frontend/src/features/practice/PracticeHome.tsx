@@ -7,7 +7,7 @@ import { Badge, ErrorBox, Loading, Progress, difficultyTone } from "../../compon
 const difficulties = ["", "Easy", "Medium", "Hard"];
 
 export function PracticeHome() {
-  const [topic, setTopic] = useState("");
+  const [topic, setTopic] = useState(() => new URLSearchParams(window.location.search).get("topic") ?? "");
   const [difficulty, setDifficulty] = useState("");
   const [search, setSearch] = useState("");
   const [query, setQuery] = useState("");

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { Suspense, lazy, useEffect, useState } from "react";
 import { api } from "../../api/client";
 import type { StudentDashboard } from "../../api/types";
 import { useAsync } from "../../app/useAsync";
@@ -11,6 +11,8 @@ import {
   formatDate,
   formatNumber,
 } from "../../components/ui";
+
+const LearnerCharts = lazy(() => import("./LearnerCharts"));
 
 function formatDuration(seconds: number): string {
   if (!seconds) return "0m";
@@ -44,6 +46,7 @@ export function DashboardPage() {
     [courseId],
   );
   const grades = useAsync(() => api.myGrades(courseId || undefined), [courseId]);
+  const learning = useAsync(() => api.myLearning(), []);
 
   if (courses.loading) return <Loading label="Loading your courses…" />;
   if (courses.error) return <ErrorBox error={courses.error} retry={courses.reload} />;
@@ -57,7 +60,7 @@ export function DashboardPage() {
         <div style={{ maxWidth: 680 }}>
           <h1>My progress</h1>
           <p className="lead" style={{ marginBottom: 0 }}>
-            Your completion, scores, rubric mastery and time on task for a course.
+            Your learning activity, streaks, book progress and practice — plus scores for each class.
           </p>
         </div>
         <select
@@ -74,11 +77,22 @@ export function DashboardPage() {
         </select>
       </header>
 
+      {learning.loading && <Loading label="Loading your learning activity…" />}
+      {learning.error && <ErrorBox error={learning.error} retry={learning.reload} />}
+      {learning.data && (
+        <Suspense fallback={<Loading label="Loading charts…" />}>
+          <LearnerCharts data={learning.data} criteria={dashboard.data?.criteria ?? []} />
+        </Suspense>
+      )}
+
+      {studentCourses.length > 0 && (
+        <h2 style={{ fontSize: 18, margin: "8px 0 0" }}>Class: {course ? course.name : ""}</h2>
+      )}
       {dashboard.loading && <Loading label="Loading dashboard…" />}
       {dashboard.error && <ErrorBox error={dashboard.error} retry={dashboard.reload} />}
 
       {data && !data.course_id && (
-        <Empty title="No course yet">You are not enrolled in a course.</Empty>
+        <Empty title="No class yet">Join a class to see assignment scores here. Your lessons and practice are tracked above.</Empty>
       )}
 
       {data && data.course_id && (
@@ -152,40 +166,6 @@ export function DashboardPage() {
               </table>
             </div>
           </section>
-
-          <div className="grid grid-2">
-            <section className="card stack">
-              <h2 style={{ fontSize: 16 }}>Rubric mastery</h2>
-              {data.criteria.length === 0 && <span className="small dim">No graded rubric work yet.</span>}
-              {data.criteria.map((criterion) => (
-                <div key={criterion.key} className="stack-sm">
-                  <div className="spread">
-                    <span className="small" style={{ fontWeight: 600 }}>
-                      {criterion.label}
-                    </span>
-                    <span className="small dim">
-                      {criterion.earned}/{criterion.max} ({criterion.percent ?? 0}%)
-                    </span>
-                  </div>
-                  <Progress percent={criterion.percent ?? 0} />
-                </div>
-              ))}
-            </section>
-
-            <section className="card stack">
-              <h2 style={{ fontSize: 16 }}>Score trend</h2>
-              {data.scores.trend.length === 0 && <span className="small dim">No scores yet.</span>}
-              {data.scores.trend.map((item) => (
-                <div key={item.assignment_id} className="spread">
-                  <span className="small">{item.title}</span>
-                  <span className="row" style={{ gap: 8 }}>
-                    <span className="small dim">{formatDate(item.date)}</span>
-                    <Badge tone="accent">{item.score ?? "—"}</Badge>
-                  </span>
-                </div>
-              ))}
-            </section>
-          </div>
 
           <section className="card">
             <h2 style={{ fontSize: 16, marginBottom: 10 }}>Published grades</h2>

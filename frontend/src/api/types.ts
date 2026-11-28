@@ -974,3 +974,71 @@ export interface NotebookOutput {
   traceback?: string[];
   execution_count?: number | null;
 }
+
+export interface LearnerDashboard {
+  kpis: {
+    lessons_completed: number;
+    lessons_total: number;
+    problems_solved: number;
+    problems_attempted: number;
+    acceptance_rate: number | null;
+    current_streak: number;
+    longest_streak: number;
+    average_score: number | null;
+    active_days_30: number;
+    minutes_this_week: number;
+  };
+  activity: {
+    date: string;
+    count: number;
+    runs: number;
+    checks_passed: number;
+    practice: number;
+    completed: number;
+    items: string[];
+  }[];
+  time_per_week: { week: string; minutes: number }[];
+  modules: {
+    path_slug: string;
+    path_title: string;
+    module_slug: string;
+    title: string;
+    total: number;
+    completed: number;
+    started: number;
+    next_lesson: string | null;
+  }[];
+  practice: { topic: string; total: number; solved: number; attempted: number }[];
+  score_trend: { assignment_id: string; title: string; percent: number | null; date: string; due_at: string | null }[];
+  next_lesson: { slug: string; title: string; module: string } | null;
+  weakest_topics: string[];
+}
+
+export interface CourseInsights {
+  course_id: string;
+  assignment_id: string | null;
+  assignments: { id: string; title: string; max_points: number; due_at: string | null }[];
+  funnel: { assigned: number; submitted: number; graded: number; returned: number };
+  timeline: { date: string; on_time: number; late: number }[];
+  due_dates: { assignment_id: string; title: string; due_at: string }[];
+  scores: { assignment_id: string; user_id: string; name: string; percent: number }[];
+  students: {
+    user_id: string;
+    name: string;
+    average_percent: number | null;
+    submitted: number;
+    lessons_completed: number;
+    lesson_completion: number;
+    practice_solved: number;
+  }[];
+  criteria: {
+    key: string;
+    label: string;
+    average_percent: number | null;
+    weakest: { user_id: string; name: string; percent: number | null }[];
+  }[];
+  book_progress: {
+    modules: { slug: string; title: string; lessons: number }[];
+    students: { user_id: string; name: string; percent: Record<string, number> }[];
+  };
+}

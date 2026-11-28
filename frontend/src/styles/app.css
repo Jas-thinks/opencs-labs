@@ -2160,3 +2160,48 @@ a.work-row:hover,
   padding: 0 5px;
   background: var(--bg-panel);
 }
+
+/* --- dashboards ------------------------------------------------------------ */
+.kpi-grid { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
+.next-up {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  border-left: 4px solid var(--accent);
+}
+.heatmap {
+  display: flex;
+  gap: 3px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+}
+.heatmap-col { display: flex; flex-direction: column; gap: 3px; }
+.heatmap-cell {
+  width: 13px;
+  height: 13px;
+  border-radius: 3px;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  display: inline-block;
+}
+.heatmap-cell:disabled { cursor: default; }
+.heatmap-cell:focus-visible,
+.heatmap-cell.is-selected { outline: 2px solid var(--text); outline-offset: 1px; }
+.heatmap-legend { cursor: default; }
+.heatmap-detail {
+  background: var(--bg-raised);
+  border-radius: var(--radius-sm);
+  padding: 8px 12px;
+}
+.insight-heat td.heat { text-align: center; font-size: 11px; min-width: 38px; }
+.chart-tip {
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 6px 10px;
+  font-size: 12px;
+  box-shadow: 0 8px 24px rgba(8, 15, 52, 0.08);
+}
