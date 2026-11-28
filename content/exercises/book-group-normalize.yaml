@@ -1,0 +1,81 @@
+slug: book-group-normalize
+title: Normalise Within Groups and Resample per Key
+topic: "Book Ch 12 · Advanced pandas"
+difficulty: Medium
+position: 1122
+estimated_minutes: 20
+datasets: [pydata-book]
+related_lesson: book-advanced-groupby
+objective: Use groupby transform to compare each row with its group, and pd.Grouper to resample a time series per key.
+instructions:
+  markdown: |
+    The starter loads `tips` and builds `visits`, a per-minute log of three counters
+    (ideas from *Python for Data Analysis* §12.2). Produce:
+
+    * `tips["day_mean_bill"]` — the mean `total_bill` of the row's `day` (use `transform`).
+    * `tips["bill_z"]` — `total_bill` standardised within `day`: (bill − day mean) / day std.
+    * `busiest` — the number of rows whose `bill_z` is greater than 2 (an int).
+    * `per_10min` — `visits` summed per `counter` and **10-minute** bin, as a Series with a
+      (counter, time) MultiIndex. Use `pd.Grouper`, not `TimeGrouper`.
+starter_notebook:
+  intro_markdown: |
+    # Normalise within groups and resample per key
+
+    `transform` keeps every row; `pd.Grouper` bins time inside each group.
+  cells:
+    - source: |
+        import numpy as np
+        import pandas as pd
+
+        tips = pd.read_csv("/opt/opencs/datasets/pydata-book/v1/tips.csv")
+        N = 30
+        visits = pd.DataFrame({
+            "time": pd.date_range("2024-01-01 09:00", freq="1min", periods=N).repeat(3),
+            "counter": np.tile(["north", "south", "east"], N),
+            "visits": np.arange(N * 3) % 7,
+        })
+    - source: |
+        tips["day_mean_bill"] = None  # TODO: transform
+        tips["bill_z"] = None         # TODO
+        busiest = None                # TODO
+        per_10min = None              # TODO: pd.Grouper(freq="10min")
+        print(tips.head(), busiest, per_10min, sep="\n\n")
+hints:
+  - "`g = tips.groupby(\"day\")[\"total_bill\"]`, then `g.transform(\"mean\")` and `g.transform(\"std\")`."
+  - "`(tips[\"bill_z\"] > 2).sum()` counts the outliers."
+  - "`visits.set_index(\"time\").groupby([\"counter\", pd.Grouper(freq=\"10min\")])[\"visits\"].sum()`."
+solution_code: |
+  g = tips.groupby("day")["total_bill"]
+  tips["day_mean_bill"] = g.transform("mean")
+  tips["bill_z"] = (tips["total_bill"] - tips["day_mean_bill"]) / g.transform("std")
+  busiest = int((tips["bill_z"] > 2).sum())
+  per_10min = visits.set_index("time").groupby(["counter", pd.Grouper(freq="10min")])["visits"].sum()
+evaluation:
+  type: python_assertions
+  timeout_seconds: 30
+  tests:
+    - id: day-mean
+      description: day_mean_bill is the per-day mean on every row
+      sample: true
+      code: |
+        assert abs(tips.loc[0, "day_mean_bill"] - tips.loc[tips["day"] == "Sun", "total_bill"].mean()) < 1e-9
+        assert tips["day_mean_bill"].notna().all()
+    - id: z
+      description: bill_z has mean 0 and std 1 within each day
+      code: |
+        stats = tips.groupby("day")["bill_z"].agg(["mean", "std"])
+        assert stats["mean"].abs().max() < 1e-9 and (stats["std"] - 1).abs().max() < 1e-9, stats
+    - id: busiest
+      description: busiest counts rows with bill_z above 2
+      code: |
+        g = tips.groupby("day")["total_bill"]
+        z = (tips["total_bill"] - g.transform("mean")) / g.transform("std")
+        assert busiest == int((z > 2).sum()), busiest
+    - id: resample
+      description: per_10min has 3 bins for each of 3 counters and the right totals
+      code: |
+        assert len(per_10min) == 9, len(per_10min)
+        assert list(per_10min.index.names) == ["counter", "time"], per_10min.index.names
+        assert int(per_10min.sum()) == int(visits["visits"].sum())
+        first = visits[(visits["counter"] == "east") & (visits["time"] < "2024-01-01 09:10")]["visits"].sum()
+        assert per_10min.loc[("east", pd.Timestamp("2024-01-01 09:00"))] == first

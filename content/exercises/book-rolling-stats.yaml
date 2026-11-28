@@ -1,0 +1,78 @@
+slug: book-rolling-stats
+title: Rolling Risk and Correlation
+topic: "Book Ch 11 · Time series"
+difficulty: Medium
+position: 1114
+estimated_minutes: 20
+datasets: [pydata-book]
+related_lesson: book-moving-window-functions
+objective: Compute moving averages, rolling volatility, exponentially weighted means and rolling correlations on daily stock prices.
+instructions:
+  markdown: |
+    The starter loads `close_px_all` and builds `close_px` (AAPL, MSFT, XOM on business days, forward-filled),
+    as in *Python for Data Analysis* §11.7. Create:
+
+    * `returns` — daily percentage changes of `close_px`.
+    * `msft_ma60` — the 60-day rolling mean of the MSFT price.
+    * `xom_vol` — the 250-day rolling standard deviation of XOM returns with `min_periods=20`.
+    * `aapl_ewm` — the exponentially weighted mean of the AAPL price with `span=60`.
+    * `msft_corr` — the 125-day rolling correlation of MSFT returns with S&P 500 returns
+      (`close_px_all["SPX"].pct_change()`), `min_periods=100`.
+    * `peak_corr_date` — the date (a Timestamp) where `msft_corr` is highest.
+starter_notebook:
+  intro_markdown: |
+    # Rolling risk and correlation
+
+    Moving windows over 20 years of daily prices.
+  cells:
+    - source: |
+        import numpy as np
+        import pandas as pd
+
+        close_px_all = pd.read_csv("/opt/opencs/datasets/pydata-book/v1/stock_px.csv", parse_dates=True, index_col=0)
+        close_px = close_px_all[["AAPL", "MSFT", "XOM"]].resample("B").ffill()
+    - source: |
+        returns = None         # TODO
+        msft_ma60 = None       # TODO
+        xom_vol = None         # TODO
+        aapl_ewm = None        # TODO
+        msft_corr = None       # TODO
+        peak_corr_date = None  # TODO
+hints:
+  - "`close_px.pct_change()` gives returns; `close_px[\"MSFT\"].rolling(60).mean()` a moving average."
+  - "`returns[\"XOM\"].rolling(250, min_periods=20).std()` and `close_px[\"AAPL\"].ewm(span=60).mean()`."
+  - "`returns[\"MSFT\"].rolling(125, min_periods=100).corr(spx_rets)`, then `.idxmax()`."
+solution_code: |
+  returns = close_px.pct_change()
+  msft_ma60 = close_px["MSFT"].rolling(60).mean()
+  xom_vol = returns["XOM"].rolling(250, min_periods=20).std()
+  aapl_ewm = close_px["AAPL"].ewm(span=60).mean()
+  spx_rets = close_px_all["SPX"].pct_change()
+  msft_corr = returns["MSFT"].rolling(125, min_periods=100).corr(spx_rets)
+  peak_corr_date = msft_corr.idxmax()
+evaluation:
+  type: python_assertions
+  timeout_seconds: 60
+  tests:
+    - id: ma60
+      description: msft_ma60 is a 60-day rolling mean
+      sample: true
+      code: |
+        assert int(msft_ma60.isna().sum()) == 59, int(msft_ma60.isna().sum())
+        assert abs(msft_ma60.iloc[-1] - close_px["MSFT"].iloc[-60:].mean()) < 1e-9
+    - id: vol
+      description: xom_vol starts after 20 returns
+      code: |
+        assert xom_vol.first_valid_index() == close_px.index[20], xom_vol.first_valid_index()
+        assert abs(xom_vol.iloc[-1] - returns["XOM"].iloc[-250:].std()) < 1e-9
+    - id: ewm
+      description: aapl_ewm matches ewm(span=60)
+      code: |
+        assert abs(aapl_ewm.iloc[-1] - close_px["AAPL"].ewm(span=60).mean().iloc[-1]) < 1e-9
+    - id: corr
+      description: msft_corr and its peak date
+      code: |
+        spx = close_px_all["SPX"].pct_change()
+        expected = close_px["MSFT"].pct_change().rolling(125, min_periods=100).corr(spx)
+        assert abs(msft_corr.iloc[-1] - expected.iloc[-1]) < 1e-9
+        assert peak_corr_date == expected.idxmax(), peak_corr_date

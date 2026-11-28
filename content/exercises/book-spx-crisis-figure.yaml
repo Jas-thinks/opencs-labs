@@ -1,0 +1,86 @@
+slug: book-spx-crisis-figure
+title: Annotated Crisis Figure
+topic: "Book Ch 9 · Plotting"
+difficulty: Medium
+position: 1091
+estimated_minutes: 20
+datasets: [pydata-book]
+related_lesson: book-matplotlib-primer
+objective: Build a two-panel matplotlib figure from the S&P 500 series, annotate a key date, set limits and save it to a file.
+instructions:
+  markdown: |
+    Using the `spx` Series loaded in the starter (S&P 500 closes, *Python for Data Analysis* §9.1):
+
+    * `fig, axes` — a figure with **2 rows, 1 column** and a **shared x-axis**.
+    * `axes[0]` — the closing price from 2007 through 2010 (`spx.loc["2007":"2010"]`) as a black line, with an
+      annotation whose text is exactly `"Lehman bankruptcy"` pointing at 2008-09-15, and y-limits `(600, 1800)`.
+    * `axes[1]` — the daily percentage change (`pct_change()`) of the same 2007–2010 slice.
+    * Save the figure to `/tmp/spx_crisis.png` with `dpi=80`.
+    * `n_points` — the number of observations in the 2007–2010 slice (an int).
+starter_notebook:
+  intro_markdown: |
+    # Annotated crisis figure
+
+    Two linked panels: price on top, daily returns below.
+  cells:
+    - source: |
+        import numpy as np
+        import pandas as pd
+        import matplotlib.pyplot as plt
+
+        spx = pd.read_csv("/opt/opencs/datasets/pydata-book/v1/spx.csv", index_col=0, parse_dates=True)["SPX"]
+    - source: |
+        window = None     # TODO: spx from 2007 through 2010
+        n_points = None   # TODO
+        fig, axes = None, None  # TODO: 2 rows, shared x-axis
+        # TODO: top panel line + annotation + ylim, bottom panel pct_change, savefig
+hints:
+  - "`plt.subplots(2, 1, sharex=True)` returns a figure and an array of two Axes."
+  - "`axes[0].annotate(\"Lehman bankruptcy\", xy=(date, price), xytext=(date, price + 200), arrowprops={\"arrowstyle\": \"->\"})` with `date = pd.Timestamp(\"2008-09-15\")`."
+  - "`fig.savefig(\"/tmp/spx_crisis.png\", dpi=80)` writes the file."
+solution_code: |
+  window = spx.loc["2007":"2010"]
+  n_points = int(len(window))
+  fig, axes = plt.subplots(2, 1, sharex=True)
+  axes[0].plot(window.index, window.to_numpy(), "k-")
+  date = pd.Timestamp("2008-09-15")
+  price = window.asof(date)
+  axes[0].annotate("Lehman bankruptcy", xy=(date, price), xytext=(date, price + 200),
+                   arrowprops={"arrowstyle": "->"})
+  axes[0].set_ylim(600, 1800)
+  rets = window.pct_change()
+  axes[1].plot(rets.index, rets.to_numpy())
+  fig.savefig("/tmp/spx_crisis.png", dpi=80)
+evaluation:
+  type: python_assertions
+  timeout_seconds: 60
+  tests:
+    - id: grid
+      description: fig has two Axes stacked vertically
+      sample: true
+      code: |
+        assert len(fig.axes) == 2, len(fig.axes)
+        assert axes.shape == (2,), axes.shape
+    - id: shared
+      description: the two panels share the x-axis
+      code: |
+        assert axes[0].get_shared_x_axes().joined(axes[0], axes[1])
+    - id: annotation
+      description: the top panel has the Lehman annotation and y-limits 600-1800
+      code: |
+        texts = [t.get_text() for t in axes[0].texts]
+        assert "Lehman bankruptcy" in texts, texts
+        assert tuple(float(v) for v in axes[0].get_ylim()) == (600.0, 1800.0), axes[0].get_ylim()
+    - id: lines
+      description: each panel has a line with n_points points
+      code: |
+        assert n_points == 1008, n_points
+        assert len(axes[0].lines) >= 1 and len(axes[1].lines) >= 1
+        assert len(axes[0].lines[0].get_xdata()) == n_points
+    - id: saved
+      description: the figure was saved to /tmp/spx_crisis.png
+      code: |
+        import os
+        assert os.path.exists("/tmp/spx_crisis.png")
+        img = plt.imread("/tmp/spx_crisis.png")
+        assert img.shape[:2] == (fig.get_size_inches()[1] * 80, fig.get_size_inches()[0] * 80), img.shape

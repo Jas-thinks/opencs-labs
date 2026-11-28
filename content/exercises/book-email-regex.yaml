@@ -1,0 +1,83 @@
+slug: book-email-regex
+title: Pull Emails out of Free Text
+topic: "Book Ch 7 · Data cleaning"
+difficulty: Medium
+position: 1073
+estimated_minutes: 20
+datasets: []
+related_lesson: book-string-manipulation
+objective: Use a regular expression with capture groups and the vectorised .str methods to extract, count and mask email addresses.
+instructions:
+  markdown: |
+    `notes` is a Series of free-text contact notes, some missing (ideas from *Python for Data Analysis* §7.3).
+    The pattern `pattern` has two capture groups: user and domain. Produce:
+
+    * `parts` — a DataFrame from `notes.str.extract(pattern, flags=re.IGNORECASE)` with columns renamed to `user` and `domain`; domains must be **lower case**.
+    * `domain_counts` — counts of each domain (missing addresses excluded).
+    * `has_email` — a boolean Series, True where the note contains an address.
+    * `masked` — `notes` with every address replaced by `"<email>"` (missing stays missing).
+starter_notebook:
+  intro_markdown: |
+    # Pull emails out of free text
+
+    Regular expressions plus `.str` methods, on a column with missing values.
+  cells:
+    - source: |
+        import re
+        import numpy as np
+        import pandas as pd
+
+        notes = pd.Series([
+            "call Dave or mail dave@google.com",
+            "Steve: steve@Gmail.com (prefers mornings)",
+            np.nan,
+            "no email on file",
+            "rob@gmail.com, cc ops",
+            "ryan@yahoo.com",
+        ])
+        pattern = r"([A-Z0-9._%+-]+)@([A-Z0-9.-]+\.[A-Z]{2,4})"
+    - source: |
+        parts = None          # TODO: extract, rename columns, lower-case domain
+        domain_counts = None  # TODO
+        has_email = None      # TODO
+        masked = None         # TODO
+        print(parts, domain_counts, has_email, masked, sep="\n\n")
+hints:
+  - "`notes.str.extract(pattern, flags=re.IGNORECASE)` returns one column per group; set `parts.columns = [\"user\", \"domain\"]`."
+  - "`notes.str.contains(pattern, flags=re.IGNORECASE)` gives the mask; missing notes count as False in pandas 3 (use `na=False` to be explicit)."
+  - "`notes.str.replace(pattern, \"<email>\", regex=True, flags=re.IGNORECASE)` masks addresses."
+solution_code: |
+  parts = notes.str.extract(pattern, flags=re.IGNORECASE)
+  parts.columns = ["user", "domain"]
+  parts["domain"] = parts["domain"].str.lower()
+  domain_counts = parts["domain"].value_counts()
+  has_email = notes.str.contains(pattern, flags=re.IGNORECASE, na=False)
+  masked = notes.str.replace(pattern, "<email>", regex=True, flags=re.IGNORECASE)
+evaluation:
+  type: python_assertions
+  timeout_seconds: 30
+  tests:
+    - id: columns
+      description: parts has columns user and domain
+      sample: true
+      code: |
+        assert list(parts.columns) == ["user", "domain"], list(parts.columns)
+    - id: parts
+      description: users and lower-case domains are extracted
+      code: |
+        assert parts["user"].fillna("-").tolist() == ["dave", "steve", "-", "-", "rob", "ryan"], parts["user"].tolist()
+        assert parts.loc[1, "domain"] == "gmail.com", parts.loc[1, "domain"]
+    - id: counts
+      description: gmail.com appears twice
+      code: |
+        assert domain_counts.to_dict() == {"gmail.com": 2, "google.com": 1, "yahoo.com": 1}, domain_counts.to_dict()
+    - id: mask
+      description: has_email is a bool mask with 4 True values
+      code: |
+        assert has_email.tolist() == [True, True, False, False, True, True], has_email.tolist()
+    - id: masked
+      description: addresses are replaced and NaN is kept
+      code: |
+        assert masked.iloc[0] == "call Dave or mail <email>", masked.iloc[0]
+        assert masked.iloc[4] == "<email>, cc ops", masked.iloc[4]
+        assert masked.isna().sum() == 1

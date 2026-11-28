@@ -1,0 +1,1057 @@
+slug: book-ch12-advanced-pandas
+title: "Ch 12 · Advanced pandas"
+description: The categorical type, group transforms and grouped time resampling, and the method-chaining style that keeps cleaning pipelines readable — following chapter 12 of Python for Data Analysis.
+
+lessons:
+  - slug: book-categorical-data
+    title: Categorical Data
+    objective: Represent repeated labels as a Categorical (categories + integer codes), control category order, compute with categoricals and measure the memory they save.
+    summary: Book §12.1. Dimension tables, the pandas Categorical type, its .cat accessor and why it makes repetitive string columns smaller and faster.
+    estimated_minutes: 25
+    datasets: []
+    exercises: [book-categorical-fruits]
+    notebook_activity:
+      title: Categorical data
+      intro_markdown: |
+        # Categorical data
+
+        Companion notebook for *Python for Data Analysis* §12.1. Inspect the
+        categories and codes after every step and change the order to see what moves.
+      cells:
+        - source: |
+            import numpy as np
+            import pandas as pd
+
+            values = pd.Series([0, 1, 0, 0] * 2)
+            dim = pd.Series(["apple", "orange"])
+            dim.take(values)
+        - source: |
+            fruits = pd.Series(["apple", "orange", "apple", "apple"] * 2)
+            fruit_cat = fruits.astype("category")
+            fruit_cat.cat.categories, fruit_cat.cat.codes.tolist()
+        - source: |
+            sizes = pd.Categorical(["M", "S", "L", "M"], categories=["S", "M", "L"], ordered=True)
+            sizes.min(), sizes.max()
+        - source: |
+            rng = np.random.default_rng(12345)
+            draws = rng.standard_normal(1000)
+            bins = pd.qcut(draws, 4, labels=["Q1", "Q2", "Q3", "Q4"])
+            pd.Series(draws).groupby(bins, observed=False).agg(["count", "min", "max"])
+    content:
+      stages:
+        - key: explore
+          label: Explore
+          blocks:
+            - type: book_ref
+              chapter: 12
+              section: "12.1"
+              title: Categorical Data
+              page: 363
+            - type: markdown
+              text: |
+                Columns such as country, product or day of week repeat a handful of
+                labels thousands of times. Storing each copy as a full string wastes
+                memory and makes every comparison a string comparison.
+
+                Data warehouses solve this with a **dimension table**: store the few
+                distinct labels once and keep only small integer keys in the big
+                table. pandas's `Categorical` type does exactly that for you.
+            - type: code
+              source: |
+                import numpy as np
+                import pandas as pd
+
+                values = pd.Series([0, 1, 0, 0] * 2)
+                dim = pd.Series(["apple", "orange"])
+                print(dim.take(values).tolist())
+            - type: output
+              kind: text
+              text: |
+                ['apple', 'orange', 'apple', 'apple', 'apple', 'orange', 'apple', 'apple']
+
+        - key: understand
+          label: Understand
+          blocks:
+            - type: steps
+              items:
+                - title: Categories + codes
+                  text: "A Categorical stores the distinct labels in `.cat.categories` and an integer per row in `.cat.codes` (-1 means missing)."
+                - title: Create one
+                  text: "`s.astype(\"category\")`, `pd.Categorical(values, categories=[...], ordered=True)` or `pd.Categorical.from_codes(codes, categories)`."
+                - title: Order matters only if you ask
+                  text: With `ordered=True`, comparisons, `min`/`max` and sorting follow the category order instead of the alphabet.
+                - title: The .cat accessor
+                  text: "`rename_categories`, `add_categories`, `set_categories`, `remove_unused_categories`, `as_ordered` reshape the category list."
+                - title: Results of binning are categorical
+                  text: "`pd.cut` and `pd.qcut` return Categoricals, so you can group by the bins directly."
+            - type: callout
+              variant: info
+              title: Book vs today
+              text: |
+                The book's `groupby` on a categorical silently included empty categories.
+                In pandas 3 `observed=True` is the default, so unused categories are
+                dropped from group results — pass `observed=False` to keep them. Methods
+                such as `set_categories` no longer accept `inplace=True`; assign the result.
+            - type: quiz
+              id: q-codes
+              question: |
+                `pd.Categorical(["b", "a", "b", "c"]).codes` returns which array?
+              options:
+                - text: "[1, 0, 1, 2]"
+                  correct: true
+                  explain: Categories are inferred in sorted order (a, b, c), and each code is the position of the value in that list.
+                - text: "[0, 1, 0, 2]"
+                  explain: That would number categories in order of first appearance; pandas sorts inferred categories.
+                - text: '["b", "a", "b", "c"]'
+                  explain: Codes are integers, not the labels themselves.
+
+        - key: inspect
+          label: Inspect
+          blocks:
+            - type: markdown
+              text: |
+                Build the book's small fruit table, convert the `fruit` column and look
+                inside the resulting Categorical.
+            - type: code
+              source: |
+                rng = np.random.default_rng(12345)
+                fruits = ["apple", "orange", "apple", "apple"] * 2
+                df = pd.DataFrame({
+                    "fruit": fruits,
+                    "basket_id": np.arange(len(fruits)),
+                    "count": rng.integers(3, 15, size=len(fruits)),
+                    "weight": rng.uniform(0, 4, size=len(fruits)).round(2),
+                })
+                df["fruit"] = df["fruit"].astype("category")
+                print(df.dtypes)
+                print(df["fruit"].cat.categories.tolist(), df["fruit"].cat.codes.tolist())
+            - type: output
+              kind: text
+              text: |
+                fruit        category
+                basket_id       int64
+                count           int64
+                weight        float64
+                dtype: object
+                ['apple', 'orange'] [0, 1, 0, 0, 0, 1, 0, 0]
+            - type: code
+              caption: Ordered categories compare and sort by business meaning, not the alphabet.
+              source: |
+                sizes = pd.Categorical(["M", "S", "L", "M", "XL"], categories=["S", "M", "L", "XL"], ordered=True)
+                print(sizes.min(), sizes.max())
+                print(pd.Series(sizes).sort_values().tolist())
+                print((pd.Series(sizes) > "M").tolist())
+            - type: output
+              kind: text
+              text: |
+                S XL
+                ['S', 'M', 'M', 'L', 'XL']
+                [False, False, True, False, True]
+
+        - key: execute
+          label: Execute
+          blocks:
+            - type: code
+              caption: Bin random draws into quartiles and summarise each bin.
+              source: |
+                draws = rng.standard_normal(1000)
+                bins = pd.qcut(draws, 4, labels=["Q1", "Q2", "Q3", "Q4"])
+                print(bins.codes[:10])
+                summary = pd.Series(draws).groupby(bins, observed=False).agg(["count", "min", "max"]).round(2)
+                print(summary)
+            - type: output
+              kind: text
+              text: |
+                [0 3 1 1 3 0 2 3 3 1]
+                    count   min   max
+                Q1    250 -3.12 -0.67
+                Q2    250 -0.67  0.02
+                Q3    250  0.02  0.69
+                Q4    250  0.70  3.21
+            - type: code
+              caption: The memory payoff — the same labels as str and as category.
+              source: |
+                labels = pd.Series(["foo", "bar", "baz", "qux"] * 50_000)
+                as_str = labels.memory_usage(deep=True)
+                as_cat = labels.astype("category").memory_usage(deep=True)
+                print("category is smaller:", as_cat < as_str)
+                print("categories stored:", labels.astype("category").cat.categories.size)
+            - type: output
+              kind: text
+              text: |
+                category is smaller: True
+                categories stored: 4
+            - type: code
+              caption: Reshape the category list with the .cat accessor.
+              source: |
+                cat_s = pd.Series(["a", "b", "c", "d"] * 2).astype("category")
+                more = cat_s.cat.set_categories(["a", "b", "c", "d", "e"])
+                print(more.value_counts(sort=False).to_dict())
+                subset = cat_s[cat_s.isin(["a", "b"])]
+                print(subset.cat.categories.tolist(), "->", subset.cat.remove_unused_categories().cat.categories.tolist())
+            - type: output
+              kind: text
+              text: |
+                {'a': 2, 'b': 2, 'c': 2, 'd': 2, 'e': 0}
+                ['a', 'b', 'c', 'd'] -> ['a', 'b']
+            - type: code
+              caption: Categoricals feed straight into get_dummies.
+              source: |
+                print(pd.get_dummies(cat_s.head(4), dtype=int))
+            - type: output
+              kind: text
+              text: |2
+                   a  b  c  d
+                0  1  0  0  0
+                1  0  1  0  0
+                2  0  0  1  0
+                3  0  0  0  1
+
+        - key: visualize
+          label: Visualize
+          blocks:
+            - type: code
+              caption: Counts per ordered size — the bars follow the category order, empty sizes included.
+              source: |
+                import matplotlib.pyplot as plt
+
+                shirts = pd.Series(pd.Categorical(["M", "L", "M", "S", "M", "L"],
+                                                  categories=["XS", "S", "M", "L", "XL"], ordered=True))
+                ax = shirts.value_counts(sort=False).plot.bar(rot=0, title="Shirts sold by size")
+                ax.set_ylabel("shirts")
+                plt.show()
+            - type: chart
+              title: Shirts sold by size
+              caption: value_counts on a categorical keeps every category, including XS and XL with zero sales.
+              spec:
+                type: bar
+                x: size
+                y: shirts
+                data:
+                  - {size: XS, shirts: 0}
+                  - {size: S, shirts: 1}
+                  - {size: M, shirts: 3}
+                  - {size: L, shirts: 2}
+                  - {size: XL, shirts: 0}
+
+        - key: debug
+          label: Debug
+          blocks:
+            - type: debug
+              id: dbg-new-category
+              title: Assigning a label that isn't a category
+              prompt: |
+                A typo is being corrected by writing a new label into a categorical
+                column, but the assignment fails. Make the assignment work so the first
+                fruit becomes `"kiwi"`.
+              setup: |
+                import pandas as pd
+                fruit = pd.Series(["apple", "orange", "apple"]).astype("category")
+              code: |
+                fruit.iloc[0] = "kiwi"
+                print(fruit)
+              error: TypeError
+              checks:
+                - id: kiwi
+                  description: the first value is kiwi and the column is still categorical
+                  code: |
+                    assert fruit.iloc[0] == "kiwi", fruit.iloc[0]
+                    assert isinstance(fruit.dtype, pd.CategoricalDtype)
+              hints:
+                - A Categorical can only hold values that are in its category list.
+                - "Use `fruit.cat.add_categories([\"kiwi\"])` first (and assign the result)."
+              fix: |
+                fruit = fruit.cat.add_categories(["kiwi"])
+                fruit.iloc[0] = "kiwi"
+                print(fruit)
+              explanation: Categorical values must belong to the categories. Adding "kiwi" to the category list first makes the assignment valid.
+            - type: debug
+              id: dbg-unordered-compare
+              title: Comparing sizes that have no order
+              prompt: |
+                The author wants the orders larger than `"M"`, but the comparison raises.
+                Fix how `size` is built so the comparison works and gives L and XL.
+              setup: |
+                import pandas as pd
+              code: |
+                size = pd.Series(["S", "L", "M", "XL"], dtype="category")
+                big = size[size > "M"].tolist()
+                print(big)
+              error: TypeError
+              checks:
+                - id: big
+                  description: big is L and XL
+                  code: assert big == ["L", "XL"], big
+              hints:
+                - Unordered categoricals only support == and !=.
+                - Build it with `pd.Categorical(..., categories=["S", "M", "L", "XL"], ordered=True)`.
+              fix: |
+                size = pd.Series(pd.Categorical(["S", "L", "M", "XL"], categories=["S", "M", "L", "XL"], ordered=True))
+                big = size[size > "M"].tolist()
+                print(big)
+              explanation: Inequality comparisons need an order. Declaring the categories with ordered=True tells pandas that S < M < L < XL.
+
+        - key: practice
+          label: Practice
+          blocks:
+            - type: exercise
+              id: ex-ticket-priority
+              title: Ordered ticket priorities
+              prompt: |
+                Support tickets carry a text priority. Create:
+
+                * `prio` — `tickets["priority"]` as an **ordered** categorical with categories `low < medium < high < urgent`.
+                * `n_serious` — the number of tickets with priority above `medium` (an int).
+                * `counts` — `prio.value_counts(sort=False)`, which must include `urgent` even though no ticket has it.
+              setup: |
+                import pandas as pd
+                tickets = pd.DataFrame({"id": range(7),
+                                        "priority": ["low", "high", "medium", "high", "low", "low", "medium"]})
+              starter: |
+                prio = None       # TODO
+                n_serious = None  # TODO
+                counts = None     # TODO
+                print(prio, n_serious, counts, sep="\n\n")
+              checks:
+                - id: ordered
+                  description: prio is an ordered categorical with four categories
+                  code: |
+                    import pandas as pd
+                    assert isinstance(prio.dtype, pd.CategoricalDtype) and prio.cat.ordered
+                    assert list(prio.cat.categories) == ["low", "medium", "high", "urgent"]
+                - id: serious
+                  description: two tickets are above medium
+                  code: assert n_serious == 2, n_serious
+                - id: counts
+                  description: counts include urgent with 0
+                  code: |
+                    assert counts.to_dict() == {"low": 3, "medium": 2, "high": 2, "urgent": 0}, counts.to_dict()
+              hints:
+                - "`pd.Categorical(tickets[\"priority\"], categories=[...], ordered=True)` wrapped in `pd.Series`."
+                - "`(prio > \"medium\").sum()` counts the serious ones."
+              solution: |
+                prio = pd.Series(pd.Categorical(tickets["priority"],
+                                                categories=["low", "medium", "high", "urgent"], ordered=True))
+                n_serious = int((prio > "medium").sum())
+                counts = prio.value_counts(sort=False)
+                print(prio, n_serious, counts, sep="\n\n")
+            - type: checklist
+              items:
+                - I can explain a Categorical as categories plus integer codes.
+                - I can create ordered categories and compare or sort by them.
+                - I can use the .cat accessor to add, set or remove categories.
+                - I know categoricals save memory on repetitive labels and can measure it.
+      takeaways:
+        - A Categorical stores distinct labels once and an integer code per row, like a dimension table.
+        - ordered=True gives categories a meaningful order for comparisons, min/max and sorting.
+        - cut/qcut produce categoricals, and groupby on them respects observed= (True by default in pandas 3).
+        - The .cat accessor reshapes the category list; values outside it cannot be assigned.
+      glossary:
+        - term: Categorical
+          definition: A pandas type that encodes values as integer codes pointing into a fixed list of categories.
+        - term: Dimension table
+          definition: A small table of distinct values referenced by integer keys from a larger fact table.
+        - term: Codes
+          definition: The integer positions that a Categorical stores for each value (-1 for missing).
+
+  - slug: book-advanced-groupby
+    title: Advanced GroupBy Use
+    objective: Use groupby transform to broadcast group statistics back to every row, normalise within groups in a vectorised way, and resample time series per group with pd.Grouper.
+    summary: Book §12.2. transform versus agg, unwrapped group operations for speed, and grouped time resampling that replaces the old TimeGrouper.
+    estimated_minutes: 25
+    datasets: []
+    exercises: [book-group-normalize]
+    notebook_activity:
+      title: Advanced groupby
+      intro_markdown: |
+        # Advanced GroupBy use
+
+        Companion notebook for *Python for Data Analysis* §12.2. Compare the shape
+        of every result with the shape of the input before moving on.
+      cells:
+        - source: |
+            import numpy as np
+            import pandas as pd
+
+            df = pd.DataFrame({"key": ["a", "b", "c"] * 4, "value": np.arange(12.0)})
+            g = df.groupby("key")["value"]
+            g.mean()
+        - source: |
+            g.transform("mean")
+        - source: |
+            (df["value"] - g.transform("mean")) / g.transform("std")
+        - source: |
+            N = 15
+            times = pd.date_range("2017-05-20 00:00", freq="1min", periods=N)
+            df2 = pd.DataFrame({"time": times.repeat(3), "key": np.tile(["a", "b", "c"], N),
+                                "value": np.arange(N * 3.0)})
+            df2.set_index("time").groupby(["key", pd.Grouper(freq="5min")])["value"].sum()
+    content:
+      stages:
+        - key: explore
+          label: Explore
+          blocks:
+            - type: book_ref
+              chapter: 12
+              section: "12.2"
+              title: Advanced GroupBy Use
+              page: 373
+            - type: markdown
+              text: |
+                `groupby(...).mean()` collapses each group to one row. Often you want
+                the opposite: keep every original row, but attach a statistic of its
+                group — "how far is this sale from its store's average?".
+
+                That is what `transform` does. It runs a function per group and
+                returns a result **the same length as the input**, lined up with the
+                original index so you can assign it as a new column.
+            - type: code
+              source: |
+                import numpy as np
+                import pandas as pd
+
+                df = pd.DataFrame({"key": ["a", "b", "c"] * 4, "value": np.arange(12.0)})
+                g = df.groupby("key")["value"]
+                print(g.mean().to_dict())
+                print(g.transform("mean").tolist())
+            - type: output
+              kind: text
+              text: |
+                {'a': 4.5, 'b': 5.5, 'c': 6.5}
+                [4.5, 5.5, 6.5, 4.5, 5.5, 6.5, 4.5, 5.5, 6.5, 4.5, 5.5, 6.5]
+
+        - key: understand
+          label: Understand
+          blocks:
+            - type: steps
+              items:
+                - title: agg reduces, transform broadcasts
+                  text: "`g.agg(f)` gives one row per group; `g.transform(f)` gives one value per original row, aligned on the original index."
+                - title: Names or functions
+                  text: "`transform(\"mean\")` uses the fast built-in; `transform(lambda x: ...)` accepts any function that returns a scalar or a same-length result."
+                - title: Unwrapped operations
+                  text: "Combine several built-in transforms with normal arithmetic — `(x - g.transform(\"mean\")) / g.transform(\"std\")` — instead of one slow Python lambda."
+                - title: Group by time
+                  text: "`pd.Grouper(freq=\"5min\")` is a grouping key that bins a DatetimeIndex (or `key=\"time\"` column) into intervals, so you can resample each group."
+            - type: callout
+              variant: info
+              title: Book vs today
+              text: |
+                The book resamples per group with `pd.TimeGrouper("5min")`. `TimeGrouper`
+                was removed; use `pd.Grouper(freq="5min")` (add `key="time"` to group on a
+                column instead of the index). Frequency aliases are lower case now:
+                `"min"`, `"h"`, and month end is `"ME"`.
+            - type: quiz
+              id: q-transform-shape
+              question: |
+                `df` has 12 rows and 3 distinct keys. What is the length of
+                `df.groupby("key")["value"].transform("sum")`?
+              options:
+                - text: "12"
+                  correct: true
+                  explain: transform returns one value per input row, each holding its group's sum.
+                - text: "3"
+                  explain: That is the length of `agg("sum")` / `.sum()`, which reduces each group.
+                - text: "36"
+                  explain: transform does not create rows; it keeps the original index.
+
+        - key: inspect
+          label: Inspect
+          blocks:
+            - type: markdown
+              text: |
+                Lambdas work too — here ranking inside each group, and a group
+                normalisation written once as a function.
+            - type: code
+              source: |
+                print(g.transform(lambda x: x.rank(ascending=False)).tolist())
+
+                def normalize(x):
+                    return (x - x.mean()) / x.std()
+
+                print(g.transform(normalize).round(3).tolist())
+            - type: output
+              kind: text
+              text: |
+                [4.0, 4.0, 4.0, 3.0, 3.0, 3.0, 2.0, 2.0, 2.0, 1.0, 1.0, 1.0]
+                [-1.162, -1.162, -1.162, -0.387, -0.387, -0.387, 0.387, 0.387, 0.387, 1.162, 1.162, 1.162]
+            - type: code
+              caption: The same normalisation, unwrapped into vectorised built-ins.
+              source: |
+                normed = (df["value"] - g.transform("mean")) / g.transform("std")
+                print(normed.round(3).tolist())
+                print(np.allclose(normed, g.transform(normalize)))
+            - type: output
+              kind: text
+              text: |
+                [-1.162, -1.162, -1.162, -0.387, -0.387, -0.387, 0.387, 0.387, 0.387, 1.162, 1.162, 1.162]
+                True
+
+        - key: execute
+          label: Execute
+          blocks:
+            - type: code
+              caption: Attach a group statistic as a column, then compare each row with it.
+              source: |
+                df["key_mean"] = g.transform("mean")
+                df["above_mean"] = df["value"] > df["key_mean"]
+                print(df.head(6))
+            - type: output
+              kind: text
+              text: |2
+                  key  value  key_mean  above_mean
+                0   a    0.0       4.5       False
+                1   b    1.0       5.5       False
+                2   c    2.0       6.5       False
+                3   a    3.0       4.5       False
+                4   b    4.0       5.5       False
+                5   c    5.0       6.5       False
+            - type: code
+              caption: A time series with three keys per minute.
+              source: |
+                N = 15
+                times = pd.date_range("2017-05-20 00:00", freq="1min", periods=N)
+                df2 = pd.DataFrame({"time": times.repeat(3),
+                                    "key": np.tile(["a", "b", "c"], N),
+                                    "value": np.arange(N * 3.0)})
+                print(df2.head(4))
+                print(df2.shape)
+            - type: output
+              kind: text
+              text: |2
+                                 time key  value
+                0 2017-05-20 00:00:00   a    0.0
+                1 2017-05-20 00:00:00   b    1.0
+                2 2017-05-20 00:00:00   c    2.0
+                3 2017-05-20 00:01:00   a    3.0
+                (45, 3)
+            - type: code
+              caption: Group by key and 5-minute bins of the time index.
+              source: |
+                resampled = df2.set_index("time").groupby(["key", pd.Grouper(freq="5min")])["value"].sum()
+                print(resampled)
+            - type: output
+              kind: text
+              text: |
+                key  time               
+                a    2017-05-20 00:00:00     30.0
+                     2017-05-20 00:05:00    105.0
+                     2017-05-20 00:10:00    180.0
+                b    2017-05-20 00:00:00     35.0
+                     2017-05-20 00:05:00    110.0
+                     2017-05-20 00:10:00    185.0
+                c    2017-05-20 00:00:00     40.0
+                     2017-05-20 00:05:00    115.0
+                     2017-05-20 00:10:00    190.0
+                Name: value, dtype: float64
+            - type: code
+              caption: Grouper on a column (no set_index) and unstacked for a wide view.
+              source: |
+                wide = df2.groupby([pd.Grouper(key="time", freq="5min"), "key"])["value"].sum().unstack()
+                print(wide)
+            - type: output
+              kind: text
+              text: |
+                key                      a      b      c
+                time                                    
+                2017-05-20 00:00:00   30.0   35.0   40.0
+                2017-05-20 00:05:00  105.0  110.0  115.0
+                2017-05-20 00:10:00  180.0  185.0  190.0
+
+        - key: visualize
+          label: Visualize
+          blocks:
+            - type: code
+              caption: Five-minute totals per key.
+              source: |
+                import matplotlib.pyplot as plt
+
+                ax = wide.plot(marker="o", title="Value per 5-minute bin")
+                ax.set_ylabel("sum of value")
+                plt.show()
+            - type: chart
+              title: Value per 5-minute bin
+              caption: The unstacked Grouper result from the Execute stage.
+              spec:
+                type: line
+                x: bin
+                y: total
+                series: key
+                data:
+                  - {key: a, bin: "00:00", total: 30}
+                  - {key: a, bin: "00:05", total: 105}
+                  - {key: a, bin: "00:10", total: 180}
+                  - {key: b, bin: "00:00", total: 35}
+                  - {key: b, bin: "00:05", total: 110}
+                  - {key: b, bin: "00:10", total: 185}
+                  - {key: c, bin: "00:00", total: 40}
+                  - {key: c, bin: "00:05", total: 115}
+                  - {key: c, bin: "00:10", total: 190}
+
+        - key: debug
+          label: Debug
+          blocks:
+            - type: debug
+              id: dbg-agg-not-transform
+              title: A group-mean column full of NaN
+              prompt: |
+                The author adds each store's average sale as a new column, but the
+                column is entirely NaN. Fix the line that builds it.
+              setup: |
+                import pandas as pd
+                sales = pd.DataFrame({"store": ["x", "y", "x", "y", "x"], "amount": [10.0, 20.0, 30.0, 40.0, 50.0]})
+              code: |
+                sales["store_mean"] = sales.groupby("store")["amount"].mean()
+                print(sales)
+              checks:
+                - id: means
+                  description: store_mean holds 30 for x rows and 30 for y rows
+                  code: assert sales["store_mean"].tolist() == [30.0, 30.0, 30.0, 30.0, 30.0], sales["store_mean"].tolist()
+              hints:
+                - "`.mean()` returns a Series indexed by store (`x`, `y`), but `sales` is indexed 0–4."
+                - You need a result the same length as `sales`, aligned on its index.
+              fix: |
+                sales["store_mean"] = sales.groupby("store")["amount"].transform("mean")
+                print(sales)
+              explanation: The aggregated Series is indexed by store labels, which do not match the row labels 0-4, so assignment aligned to nothing. transform returns one value per original row.
+            - type: debug
+              id: dbg-timegrouper
+              title: Code copied from an old tutorial
+              prompt: |
+                This 2017-era snippet resamples each key into 5-minute bins, but it no
+                longer runs. Update it to the modern API.
+              setup: |
+                import numpy as np
+                import pandas as pd
+                times = pd.date_range("2017-05-20 00:00", freq="1min", periods=10)
+                df2 = pd.DataFrame({"time": times.repeat(2), "key": np.tile(["a", "b"], 10),
+                                    "value": np.arange(20.0)})
+              code: |
+                result = df2.set_index("time").groupby(["key", pd.TimeGrouper("5min")])["value"].sum()
+                print(result)
+              error: AttributeError
+              checks:
+                - id: result
+                  description: four sums, two bins per key
+                  code: |
+                    assert len(result) == 4, len(result)
+                    assert result.loc[("a", pd.Timestamp("2017-05-20 00:00"))] == 20.0
+              hints:
+                - "`pd.TimeGrouper` was removed from pandas."
+                - "`pd.Grouper(freq=\"5min\")` is the replacement."
+              fix: |
+                result = df2.set_index("time").groupby(["key", pd.Grouper(freq="5min")])["value"].sum()
+                print(result)
+              explanation: TimeGrouper no longer exists; pd.Grouper(freq=...) groups a DatetimeIndex into time bins.
+
+        - key: practice
+          label: Practice
+          blocks:
+            - type: exercise
+              id: ex-share-of-group
+              title: Each sale's share of its store
+              prompt: |
+                Using `sales`, add two columns **in place on `sales`**:
+
+                * `share` — each row's `amount` divided by its store's total.
+                * `demeaned` — each row's `amount` minus its store's mean.
+
+                Use `transform`, not a loop or merge.
+              setup: |
+                import pandas as pd
+                sales = pd.DataFrame({"store": ["x", "y", "x", "y", "x", "z"],
+                                      "amount": [10.0, 30.0, 30.0, 10.0, 60.0, 5.0]})
+              starter: |
+                g = sales.groupby("store")["amount"]
+                sales["share"] = None     # TODO
+                sales["demeaned"] = None  # TODO
+                print(sales)
+              checks:
+                - id: share
+                  description: shares sum to 1 within each store
+                  code: |
+                    assert abs(sales.loc[0, "share"] - 0.1) < 1e-9, sales.loc[0, "share"]
+                    assert (sales.groupby("store")["share"].sum() - 1).abs().max() < 1e-9
+                - id: demeaned
+                  description: demeaned values are amount minus store mean
+                  code: |
+                    assert sales["demeaned"].round(6).tolist() == [-23.333333, 10.0, -3.333333, -10.0, 26.666667, 0.0], sales["demeaned"].tolist()
+              hints:
+                - "`g.transform(\"sum\")` gives each row its store total."
+                - "`sales[\"amount\"] - g.transform(\"mean\")` is the unwrapped demeaning."
+              solution: |
+                g = sales.groupby("store")["amount"]
+                sales["share"] = sales["amount"] / g.transform("sum")
+                sales["demeaned"] = sales["amount"] - g.transform("mean")
+                print(sales)
+            - type: checklist
+              items:
+                - I know when to use transform (row-aligned) versus agg (one row per group).
+                - I can write group normalisations as unwrapped built-in transforms.
+                - I can resample per group with pd.Grouper(freq=...) on an index or a column.
+      takeaways:
+        - transform returns a result aligned to the original rows, ready to assign as a column.
+        - Built-in transforms ("mean", "std", "sum") combined with arithmetic are faster than a Python lambda per group.
+        - pd.Grouper(freq=...) replaces TimeGrouper for grouped time resampling; use key= for a column.
+        - Assigning an aggregated (per-group) Series to a row-indexed frame aligns on labels and usually gives NaN.
+      glossary:
+        - term: transform
+          definition: A groupby method that returns one value per input row, computed from that row's group.
+        - term: Grouper
+          definition: A pandas object describing a grouping key, such as fixed-frequency time bins.
+
+  - slug: book-method-chaining
+    title: Techniques for Method Chaining
+    objective: Write cleaning and analysis steps as one readable chain using assign, callables inside [] and loc, and pipe for your own functions.
+    summary: Book §12.3. Build a tips.csv pipeline that never creates throwaway variables, and know when a chain helps readability and when it hurts.
+    estimated_minutes: 20
+    datasets: [pydata-book]
+    exercises: [book-tips-pipeline]
+    notebook_activity:
+      title: Method chaining
+      intro_markdown: |
+        # Techniques for method chaining
+
+        Companion notebook for *Python for Data Analysis* §12.3. Comment out one
+        line of a chain at a time to see what each step contributes.
+      cells:
+        - source: |
+            import pandas as pd
+
+            tips = pd.read_csv("/opt/opencs/datasets/pydata-book/v1/tips.csv")
+            tips.assign(tip_pct=lambda d: d["tip"] / d["total_bill"]).head()
+        - source: |
+            (tips
+             .assign(tip_pct=lambda d: d["tip"] / d["total_bill"])
+             [lambda d: d["tip_pct"] > 0.2]
+             .loc[:, ["day", "time", "tip_pct"]]
+             .head())
+        - source: |
+            def group_demean(df, by, cols):
+                return df.assign(**{c: df[c] - df.groupby(by)[c].transform("mean") for c in cols})
+
+            tips.pipe(group_demean, "day", ["total_bill", "tip"]).head()
+    content:
+      stages:
+        - key: explore
+          label: Explore
+          blocks:
+            - type: book_ref
+              chapter: 12
+              section: "12.3"
+              title: Techniques for Method Chaining
+              page: 378
+            - type: markdown
+              text: |
+                Cleaning code often grows into a pile of temporary variables —
+                `df2`, `df3`, `df_final` — and it is easy to use the wrong one.
+                **Method chaining** writes the same steps as a single expression
+                that reads top to bottom like a recipe.
+
+                Three tools make it possible: `assign` adds columns and returns a new
+                frame, a **callable** inside `[]` or `.loc` filters on the frame *as it
+                is at that point of the chain*, and `pipe` slots in your own functions.
+            - type: code
+              source: |
+                import pandas as pd
+
+                tips = pd.read_csv("/opt/opencs/datasets/pydata-book/v1/tips.csv")
+                print(tips.shape)
+                print(tips.assign(tip_pct=lambda d: d["tip"] / d["total_bill"]).head(3).round(3))
+            - type: output
+              kind: text
+              text: |
+                (244, 6)
+                   total_bill   tip smoker  day    time  size  tip_pct
+                0       16.99  1.01     No  Sun  Dinner     2    0.059
+                1       10.34  1.66     No  Sun  Dinner     3    0.161
+                2       21.01  3.50     No  Sun  Dinner     3    0.167
+
+        - key: understand
+          label: Understand
+          blocks:
+            - type: steps
+              items:
+                - title: assign returns a copy
+                  text: "`df.assign(new=expr)` leaves `df` untouched. Values can be arrays or functions of the intermediate frame: `lambda d: ...`."
+                - title: Callables select on the current frame
+                  text: "`[lambda d: d[\"x\"] > 0]` and `.loc[lambda d: ..., cols]` see the frame produced by the previous step, including new columns."
+                - title: pipe for your functions
+                  text: "`df.pipe(f, a, b)` is `f(df, a, b)` written left to right, so custom steps fit inside a chain."
+                - title: Wrap chains in parentheses
+                  text: Parentheses let a chain span lines, one method per line, which keeps diffs and comments clean.
+                - title: Don't overdo it
+                  text: Break a chain when an intermediate result is worth inspecting or reusing — readability is the goal.
+            - type: callout
+              variant: info
+              title: Book vs today
+              text: |
+                With copy-on-write (on by default in pandas 3), chained assignment such as
+                `df[df["x"] > 0]["y"] = 1` never modifies `df`. Chains built from `assign`,
+                `loc` and `pipe` are now the recommended way to derive new data — each step
+                returns a new object, and pandas avoids copying until it has to.
+            - type: quiz
+              id: q-callable
+              question: |
+                In `tips.assign(pct=lambda d: d["tip"] / d["total_bill"])[lambda d: d["pct"] > 0.2]`,
+                what is `d` inside the second lambda?
+              options:
+                - text: The frame returned by assign, which already has the pct column
+                  correct: true
+                  explain: A callable passed to [] receives the object it is called on — here the result of assign.
+                - text: The original tips frame
+                  explain: That frame has no pct column; using it here would raise a KeyError.
+                - text: One row of the frame at a time
+                  explain: The callable gets the whole frame once and must return a boolean mask or labels.
+
+        - key: inspect
+          label: Inspect
+          blocks:
+            - type: markdown
+              text: |
+                Filter and select with callables. Each lambda sees the frame produced
+                by the step right above it.
+            - type: code
+              source: |
+                generous = (tips
+                            .assign(tip_pct=lambda d: d["tip"] / d["total_bill"])
+                            [lambda d: d["tip_pct"] > 0.25]
+                            .loc[:, ["day", "size", "tip_pct"]]
+                            .round(3))
+                print(generous)
+            - type: output
+              kind: text
+              text: |2
+                      day  size  tip_pct
+                51    Sun     2    0.253
+                67    Sat     1    0.326
+                93    Fri     2    0.263
+                109   Sat     2    0.280
+                149  Thur     2    0.266
+                172   Sun     2    0.710
+                178   Sun     2    0.417
+                183   Sun     4    0.281
+                221   Fri     2    0.259
+                232   Sat     2    0.292
+            - type: code
+              caption: loc with a callable row selector and a column list.
+              source: |
+                print(tips.loc[lambda d: (d["size"] >= 5) & (d["time"] == "Dinner"), ["total_bill", "day", "size"]])
+            - type: output
+              kind: text
+              text: |2
+                     total_bill  day  size
+                155       29.85  Sun     5
+                156       48.17  Sun     6
+                185       20.69  Sun     5
+                187       30.46  Sun     5
+                216       28.15  Sat     5
+
+        - key: execute
+          label: Execute
+          blocks:
+            - type: code
+              caption: A custom step for pipe — demean columns within groups.
+              source: |
+                def group_demean(df, by, cols):
+                    return df.assign(**{c: df[c] - df.groupby(by)[c].transform("mean") for c in cols})
+
+                demeaned = tips.pipe(group_demean, "day", ["total_bill", "tip"])
+                print(demeaned.groupby("day")[["total_bill", "tip"]].mean().abs().max().max() < 1e-9)
+            - type: output
+              kind: text
+              text: |
+                True
+            - type: code
+              caption: A full cleaning-and-summary pipeline as one chain.
+              source: |
+                summary = (
+                    tips
+                    .rename(columns=str.lower)
+                    .assign(tip_pct=lambda d: d["tip"] / d["total_bill"],
+                            party=lambda d: pd.cut(d["size"], [0, 2, 4, 6], labels=["small", "medium", "large"]))
+                    .loc[lambda d: d["total_bill"] > 5]
+                    .groupby(["day", "party"], observed=True)["tip_pct"]
+                    .mean()
+                    .unstack()
+                    .round(3)
+                )
+                print(summary)
+            - type: output
+              kind: text
+              text: |
+                party  small  medium  large
+                day                        
+                Fri    0.172   0.153    NaN
+                Sat    0.155   0.146  0.107
+                Sun    0.181   0.153  0.146
+                Thur   0.164   0.145  0.161
+            - type: code
+              caption: pipe also works at the end of a chain, for a final formatting step.
+              source: |
+                def top_n(df, col, n=3):
+                    return df.nlargest(n, col)
+
+                print(tips.assign(tip_pct=lambda d: (d["tip"] / d["total_bill"]).round(3))
+                          .pipe(top_n, "tip_pct")[["total_bill", "tip", "tip_pct"]])
+            - type: output
+              kind: text
+              text: |2
+                     total_bill   tip  tip_pct
+                172        7.25  5.15    0.710
+                178        9.60  4.00    0.417
+                67         3.07  1.00    0.326
+
+        - key: visualize
+          label: Visualize
+          blocks:
+            - type: code
+              caption: Plotting is just one more step at the end of a chain.
+              source: |
+                import matplotlib.pyplot as plt
+
+                ax = (tips
+                      .assign(tip_pct=lambda d: d["tip"] / d["total_bill"])
+                      .groupby("day")["tip_pct"].mean()
+                      .reindex(["Thur", "Fri", "Sat", "Sun"])
+                      .plot.bar(rot=0, title="Mean tip % by day"))
+                ax.set_ylabel("tip / total bill")
+                plt.show()
+            - type: chart
+              title: Mean tip percentage by day
+              caption: Mean of tip / total_bill per day in tips.csv.
+              spec:
+                type: bar
+                x: day
+                y: tip_pct
+                data:
+                  - {day: Thur, tip_pct: 0.161}
+                  - {day: Fri, tip_pct: 0.170}
+                  - {day: Sat, tip_pct: 0.153}
+                  - {day: Sun, tip_pct: 0.167}
+
+        - key: debug
+          label: Debug
+          blocks:
+            - type: debug
+              id: dbg-chain-stale-ref
+              title: Referring to the original frame inside a chain
+              prompt: |
+                The chain adds `tip_pct` and then filters on it, but it raises a KeyError.
+                Fix the filter so it sees the new column.
+              setup: |
+                import pandas as pd
+                tips = pd.read_csv("/opt/opencs/datasets/pydata-book/v1/tips.csv")
+              code: |
+                high = (tips
+                        .assign(tip_pct=tips["tip"] / tips["total_bill"])
+                        .loc[tips["tip_pct"] > 0.3])
+                print(len(high))
+              error: KeyError
+              checks:
+                - id: rows
+                  description: high holds the tips above 30%
+                  code: |
+                    assert len(high) == int((tips["tip"] / tips["total_bill"] > 0.3).sum()), len(high)
+                    assert "tip_pct" in high.columns
+              hints:
+                - "`tips` is the original frame — it never gets a `tip_pct` column."
+                - Pass a function to `.loc` so it receives the frame produced by `assign`.
+              fix: |
+                high = (tips
+                        .assign(tip_pct=tips["tip"] / tips["total_bill"])
+                        .loc[lambda d: d["tip_pct"] > 0.3])
+                print(len(high))
+              explanation: assign returns a new frame; the name tips still refers to the original without tip_pct. A callable in .loc is evaluated on the intermediate result.
+            - type: debug
+              id: dbg-pipe-no-return
+              title: A pipe step that returns nothing
+              prompt: |
+                The helper adds a column, but the chain crashes right after `pipe`.
+                Fix the helper so it works in a chain (and does not mutate its input).
+              setup: |
+                import pandas as pd
+                tips = pd.read_csv("/opt/opencs/datasets/pydata-book/v1/tips.csv")
+              code: |
+                def add_tip_pct(df):
+                    df["tip_pct"] = df["tip"] / df["total_bill"]
+
+                top = tips.pipe(add_tip_pct).nlargest(1, "tip_pct")
+                print(top)
+              error: AttributeError
+              checks:
+                - id: top
+                  description: top is the single most generous tip
+                  code: |
+                    assert len(top) == 1 and abs(top["tip_pct"].iloc[0] - 0.710345) < 1e-6
+                - id: no-mutation
+                  description: the original tips frame is not modified
+                  code: assert "tip_pct" not in tips.columns
+              hints:
+                - A function without `return` returns `None`, so `.nlargest` is called on `None`.
+                - "Return `df.assign(tip_pct=...)` instead of assigning into `df`."
+              fix: |
+                def add_tip_pct(df):
+                    return df.assign(tip_pct=df["tip"] / df["total_bill"])
+
+                top = tips.pipe(add_tip_pct).nlargest(1, "tip_pct")
+                print(top)
+              explanation: pipe passes along whatever the function returns. Returning a new frame from assign keeps the chain going and leaves the input untouched.
+
+        - key: practice
+          label: Practice
+          blocks:
+            - type: exercise
+              id: ex-smoker-chain
+              title: One-chain smoker summary
+              prompt: |
+                Write **one chain** starting from `tips` that produces `by_smoker`: a DataFrame
+                indexed by `smoker` (`No`, `Yes`) with columns `mean_tip_pct` (mean of tip / total_bill)
+                and `n` (number of rows), using only parties of **2 or more** people.
+                Round `mean_tip_pct` to 3 decimals.
+              setup: |
+                import pandas as pd
+                tips = pd.read_csv("/opt/opencs/datasets/pydata-book/v1/tips.csv")
+              starter: |
+                by_smoker = None  # TODO: assign -> filter with a callable -> groupby -> agg
+                print(by_smoker)
+              checks:
+                - id: shape
+                  description: by_smoker is indexed by No/Yes with columns mean_tip_pct and n
+                  code: |
+                    assert list(by_smoker.index) == ["No", "Yes"], list(by_smoker.index)
+                    assert list(by_smoker.columns) == ["mean_tip_pct", "n"], list(by_smoker.columns)
+                - id: values
+                  description: counts exclude solo diners and the means are correct
+                  code: |
+                    sub = tips[tips["size"] >= 2]
+                    exp = (sub["tip"] / sub["total_bill"]).groupby(sub["smoker"]).mean().round(3)
+                    assert by_smoker["n"].tolist() == sub["smoker"].value_counts().sort_index().tolist()
+                    assert (by_smoker["mean_tip_pct"] - exp).abs().max() < 1e-9
+              hints:
+                - "Start with `tips.assign(tip_pct=lambda d: d[\"tip\"] / d[\"total_bill\"])`."
+                - "Filter with `[lambda d: d[\"size\"] >= 2]`, then `.groupby(\"smoker\").agg(mean_tip_pct=(\"tip_pct\", \"mean\"), n=(\"tip_pct\", \"size\"))`."
+                - Finish with `.round({"mean_tip_pct": 3})`.
+              solution: |
+                by_smoker = (tips
+                             .assign(tip_pct=lambda d: d["tip"] / d["total_bill"])
+                             [lambda d: d["size"] >= 2]
+                             .groupby("smoker")
+                             .agg(mean_tip_pct=("tip_pct", "mean"), n=("tip_pct", "size"))
+                             .round({"mean_tip_pct": 3}))
+                print(by_smoker)
+            - type: checklist
+              items:
+                - I can add derived columns with assign, using lambdas that see the intermediate frame.
+                - I can filter inside a chain with callables in [] and loc.
+                - I can insert my own functions into a chain with pipe, returning new frames.
+      takeaways:
+        - assign adds columns and returns a new DataFrame, so it fits naturally in a chain.
+        - Callables in [] and loc are evaluated on the intermediate result, not on the original variable.
+        - pipe(f, *args) lets custom functions sit inside a chain; they must return a frame.
+        - Parenthesised, one-step-per-line chains read like a recipe — break them when an intermediate is worth keeping.
+      glossary:
+        - term: Method chaining
+          definition: Writing a sequence of operations as one expression, each method called on the previous result.
+        - term: pipe
+          definition: A DataFrame method that calls a function with the frame as its first argument, so it can be used mid-chain.

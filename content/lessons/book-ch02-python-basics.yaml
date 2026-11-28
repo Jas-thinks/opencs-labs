@@ -1,0 +1,804 @@
+slug: book-ch02-python-basics
+title: "Ch 2 · Python Language Basics, IPython and Jupyter"
+description: How code is run interactively, how to ask Python about the objects in front of you, and the core language rules — objects, references, scalar types and control flow — following chapter 2 of Python for Data Analysis.
+
+lessons:
+  - slug: book-ipython-jupyter-basics
+    title: The interpreter, IPython and Jupyter
+    objective: Run Python interactively, explore objects with introspection, time code and run scripts — using plain-Python tools that work everywhere, and knowing their IPython shortcuts.
+    summary: Book §2.1–2.2. Cells and kernels, introspection with help(), dir() and type(), running a script file, and timing code with time.perf_counter and timeit.
+    estimated_minutes: 20
+    datasets: []
+    exercises: [book-ipython-introspection]
+    notebook_activity:
+      title: Working interactively
+      intro_markdown: |
+        # The interpreter, IPython and Jupyter
+
+        Companion notebook for *Python for Data Analysis* §2.1–2.2. This notebook runs
+        a real Jupyter kernel, so you can also try the IPython shortcuts (`obj?`,
+        `%timeit`, `%run`) next to their plain-Python equivalents.
+      cells:
+        - source: |
+            a = 5
+            b = [1, 2, 3]
+            print(a * 2, b, type(b).__name__)
+        - source: |
+            print(len.__doc__)
+            print([name for name in dir(b) if not name.startswith("_")])
+        - source: |
+            import timeit
+
+            strings = ["foo", "foobar", "baz", "qux", "python", "Guido Van Rossum"] * 1000
+            t = timeit.timeit(lambda: [x for x in strings if x.startswith("foo")], number=20)
+            print(f"{t / 20 * 1e3:.3f} ms per loop")
+        - source: |
+            # IPython-only: works in this notebook, not in plain Python
+            %timeit [x for x in strings if x[:3] == "foo"]
+    content:
+      stages:
+        - key: explore
+          label: Explore
+          blocks:
+            - type: book_ref
+              chapter: 2
+              section: "2.1–2.2"
+              title: The Python Interpreter and IPython Basics
+              page: 16
+              url: https://wesmckinney.com/book/python-basics.html
+            - type: markdown
+              text: |
+                Data analysis is a conversation. You load something, look at it, ask a
+                question, look again. Python suits this because its interpreter can run
+                one statement at a time and keep everything you created in memory.
+
+                The book uses **IPython** (an enhanced interactive shell) and **Jupyter
+                notebooks** (cells of code sent to a running Python "kernel"). The cells on
+                this page work the same way: each cell runs in one shared session, top to
+                bottom, so a variable from an earlier cell is still there in the next one.
+            - type: code
+              caption: Run it, then change `a` and run it again.
+              source: |
+                import sys
+
+                a = 5
+                b = [1, 2, 3]
+                print(a * 2, b)
+                print(type(a).__name__, type(b).__name__)
+                print("Python", sys.version_info.major)
+            - type: output
+              kind: text
+              text: |
+                10 [1, 2, 3]
+                int list
+                Python 3
+
+        - key: understand
+          label: Understand
+          blocks:
+            - type: steps
+              items:
+                - title: The interpreter is a loop
+                  text: It reads a statement, runs it, shows the result and waits. Running `python script.py` does the same for a whole file, then exits.
+                - title: A kernel keeps state
+                  text: A notebook sends each cell to one long-lived Python process. Variables survive between cells until the kernel restarts.
+                - title: Ask objects about themselves
+                  text: "`type(x)` names the class, `dir(x)` lists its attributes and methods, `help(x)` or `x.__doc__` shows its documentation."
+                - title: IPython adds shortcuts
+                  text: "Tab completion, `x?` for quick help, `%run` for scripts and `%timeit` for timing. They are conveniences on top of the same Python tools."
+                - title: Measure, don't guess
+                  text: "`time.perf_counter()` gives a high-resolution clock; `timeit.timeit` repeats a snippet many times for a stable estimate."
+            - type: callout
+              variant: info
+              title: Book vs today
+              text: |
+                The book shows the classic Jupyter Notebook and IPython 5. Today most people
+                use JupyterLab or VS Code notebooks, but the ideas are identical. The cells on
+                this page run in your browser with Pyodide, which understands plain Python
+                only — so `obj?` and `%magic` lines are shown for reference, and you practise
+                the portable equivalents: `help()`, `dir()`, `type()`, `runpy` and `timeit`.
+            - type: callout
+              variant: tip
+              title: Restart and run all
+              text: |
+                Because state lingers, a notebook can "work" only because of a cell you
+                deleted. Before you trust a result, restart the kernel and run every cell
+                from the top.
+            - type: quiz
+              id: q-timeit
+              question: You want to compare the speed of two one-line expressions in a plain `.py` script (no IPython). What should you use?
+              options:
+                - text: "`timeit.timeit(lambda: expr, number=1000)`"
+                  correct: true
+                  explain: The timeit module runs the callable many times and returns the total seconds — it is what `%timeit` uses under the hood.
+                - text: "`%timeit expr`"
+                  explain: Magics are IPython syntax. In a plain script they are a SyntaxError.
+                - text: "`print(expr)` and watch how long it takes"
+                  explain: Human reaction time is far too coarse; a single run is also noisy. Repeat the work and use a clock.
+
+        - key: inspect
+          label: Inspect
+          blocks:
+            - type: markdown
+              text: |
+                In IPython you would type a question mark after a name to get its
+                documentation. Here is what those shortcuts look like — read them, but
+                don't run them in the browser.
+            - type: code
+              runnable: false
+              caption: IPython-only syntax (not valid plain Python), so it cannot run in the browser. Try it in "Open in Notebook".
+              source: |
+                b = [1, 2, 3]
+                b?                 # type, value and docstring
+                len??              # also the source code, when available
+                import numpy as np
+                np.*load*?         # wildcard search of a namespace
+                %run my_script.py  # run a file inside this session
+                %timeit sum(range(1000))
+            - type: markdown
+              text: |
+                The portable versions use ordinary functions. Edit the filter on the last
+                line to explore what else a list can do.
+            - type: code
+              source: |
+                b = [1, 2, 3]
+                print(type(b).__name__, len(b))
+                print(len.__doc__)
+                print([name for name in dir(b) if not name.startswith("_")])
+            - type: output
+              kind: text
+              text: |
+                list 3
+                Return the number of items in a container.
+                ['append', 'clear', 'copy', 'count', 'extend', 'index', 'insert', 'pop', 'remove', 'reverse', 'sort']
+            - type: code
+              caption: Your own functions are introspectable too — the docstring is the documentation.
+              source: |
+                import inspect
+                import numpy as np
+
+                def add_numbers(a, b):
+                    """Add two numbers together.
+
+                    Returns the sum, with the type of the arguments.
+                    """
+                    return a + b
+
+                print(add_numbers.__doc__.splitlines()[0])
+                print(inspect.signature(add_numbers))
+                print([name for name in dir(np) if "load" in name and not name.startswith("_")])
+            - type: output
+              kind: text
+              text: |
+                Add two numbers together.
+                (a, b)
+                ['load', 'loadtxt']
+
+        - key: execute
+          label: Execute
+          blocks:
+            - type: code
+              caption: The %run equivalent — write a script file, then execute it and collect its variables.
+              source: |
+                import runpy
+                from pathlib import Path
+
+                script = '''
+                def f(x, y, z):
+                    return (x + y) / z
+
+                a, b, c = 5, 6, 7.5
+                result = f(a, b, c)
+                '''
+                Path("/tmp/opencs_script.py").write_text(script)
+                script_vars = runpy.run_path("/tmp/opencs_script.py")
+                print(script_vars["result"], script_vars["a"])
+            - type: output
+              kind: text
+              text: |
+                1.4666666666666666 5
+            - type: code
+              caption: Time one piece of work with a high-resolution clock.
+              source: |
+                import time
+
+                start = time.perf_counter()
+                total = sum(x * x for x in range(100_000))
+                elapsed = time.perf_counter() - start
+                print(total)
+                print(elapsed > 0, elapsed < 5)
+            - type: output
+              kind: text
+              text: |
+                333328333350000
+                True True
+            - type: code
+              caption: The %timeit equivalent. Timings differ on every machine and every run, so there is no fixed expected output.
+              source: |
+                import timeit
+
+                strings = ["foo", "foobar", "baz", "qux", "python", "Guido Van Rossum"] * 1000
+                n = 20
+                t_method = timeit.timeit(lambda: [x for x in strings if x.startswith("foo")], number=n)
+                t_slice = timeit.timeit(lambda: [x for x in strings if x[:3] == "foo"], number=n)
+                print(f"startswith: {t_method / n * 1e3:.3f} ms per loop")
+                print(f"slice:      {t_slice / n * 1e3:.3f} ms per loop")
+            - type: callout
+              variant: warning
+              title: timeit strings run in their own namespace
+              text: |
+                `timeit.timeit("sum(data)")` cannot see your variable `data`. Pass a
+                callable (`lambda: sum(data)`) or `globals=globals()` instead.
+
+        - key: visualize
+          label: Visualize
+          blocks:
+            - type: markdown
+              text: |
+                The book enables plots with the `%matplotlib inline` magic. Here (and in
+                modern Jupyter) figures display without it — just call `plt.show()`.
+            - type: code
+              caption: A random walk — the book's first matplotlib example, with a seeded generator.
+              source: |
+                import matplotlib.pyplot as plt
+                import numpy as np
+
+                rng = np.random.default_rng(12345)
+                walk = rng.standard_normal(50).cumsum()
+                plt.plot(walk)
+                plt.title("Cumulative sum of 50 random steps")
+                plt.show()
+
+        - key: debug
+          label: Debug
+          blocks:
+            - type: debug
+              id: dbg-magic-in-script
+              title: A magic pasted into plain Python
+              prompt: |
+                This line was copied from a notebook into a script. It doesn't even start.
+                Replace it with plain Python so that `t` holds the total seconds for 1000
+                runs of `sum(range(1000))`.
+              setup: |
+                import timeit
+              code: |
+                t = %timeit sum(range(1000))
+                print(t)
+              error: SyntaxError
+              checks:
+                - id: seconds
+                  description: t is a positive float (seconds)
+                  code: |
+                    assert isinstance(t, float) and t > 0, t
+              hints:
+                - Lines starting with `%` are IPython magics; the Python parser rejects them.
+                - "`timeit.timeit(callable, number=...)` returns the total time as a float."
+              fix: |
+                t = timeit.timeit(lambda: sum(range(1000)), number=1000)
+                print(t)
+              explanation: "%timeit is IPython syntax, not Python. The timeit module gives the same measurement in any Python."
+            - type: debug
+              id: dbg-timeit-namespace
+              title: timeit can't find my variable
+              prompt: |
+                `data` clearly exists, yet timing `sum(data)` fails. Fix the call so it
+                times the sum of the existing list.
+              setup: |
+                import timeit
+                data = list(range(10_000))
+              code: |
+                t = timeit.timeit("sum(data)", number=100)
+                print(t)
+              error: NameError
+              checks:
+                - id: seconds
+                  description: t is a positive float
+                  code: |
+                    assert isinstance(t, float) and t > 0, t
+              hints:
+                - A statement given as a string is compiled in timeit's own, empty namespace.
+                - Pass a callable that closes over `data`, or `globals=globals()`.
+              fix: |
+                t = timeit.timeit(lambda: sum(data), number=100)
+                print(t)
+              explanation: String statements run in a separate namespace; a lambda (or globals=globals()) gives timeit access to data.
+
+        - key: practice
+          label: Practice
+          blocks:
+            - type: exercise
+              id: ex-introspect
+              title: Ask a string about itself
+              prompt: |
+                Using only introspection, fill in:
+
+                * `type_name` — the class name of `text` (a string such as `"str"`).
+                * `is_methods` — the list of `text`'s attribute names that start with `"is"`, in `dir()` order.
+                * `t` — total seconds for 1000 runs of `text.split()` measured with `timeit`.
+              setup: |
+                import timeit
+                text = "Data analysis with Python"
+              starter: |
+                type_name = None   # TODO
+                is_methods = None  # TODO: filter dir(text)
+                t = None           # TODO: timeit.timeit(...)
+                print(type_name, len(is_methods or []), t)
+              checks:
+                - id: type
+                  description: type_name is "str"
+                  code: assert type_name == "str", type_name
+                - id: methods
+                  description: is_methods lists every is* method of str
+                  code: |
+                    assert is_methods == [m for m in dir(str) if m.startswith("is")], is_methods
+                    assert "isdigit" in is_methods
+                - id: timing
+                  description: t is a positive float
+                  code: assert isinstance(t, float) and t > 0, t
+              hints:
+                - "`type(text).__name__` gives the class name as a string."
+                - "`[m for m in dir(text) if m.startswith(\"is\")]`"
+                - "`timeit.timeit(lambda: text.split(), number=1000)`"
+              solution: |
+                type_name = type(text).__name__
+                is_methods = [m for m in dir(text) if m.startswith("is")]
+                t = timeit.timeit(lambda: text.split(), number=1000)
+                print(type_name, len(is_methods), t)
+            - type: checklist
+              items:
+                - I know why notebook cells share state and when to restart and run all.
+                - I can explore an unfamiliar object with type(), dir() and help().
+                - I can time code with time.perf_counter and timeit, and know the IPython shortcuts they replace.
+      takeaways:
+        - The interpreter runs code one statement at a time; a notebook kernel keeps every variable alive between cells.
+        - type(), dir(), help() and __doc__ answer "what is this and what can it do?" in any Python.
+        - IPython's ?, %run and %timeit are shortcuts for help(), runpy and timeit.
+        - Restart and run all before trusting a notebook's results.
+      glossary:
+        - term: Kernel
+          definition: The Python process behind a notebook that executes cells and keeps their variables in memory.
+        - term: Introspection
+          definition: Examining an object at run time — its type, attributes and documentation.
+        - term: Magic command
+          definition: An IPython-only command starting with % (or %%) such as %timeit; not valid plain Python.
+
+  - slug: book-python-language-basics
+    title: Python language basics
+    objective: Read and write idiomatic Python — indentation, objects and references, dynamic typing, scalar types, strings, dates and control flow.
+    summary: Book §2.3. Language semantics (references, mutability, duck typing, is vs ==), scalar types including str, None and datetime, and if/for/while/range control flow.
+    estimated_minutes: 30
+    datasets: []
+    exercises: [book-python-scalars]
+    notebook_activity:
+      title: Python language basics
+      intro_markdown: |
+        # Python language basics
+
+        Companion notebook for *Python for Data Analysis* §2.3. Predict each result
+        before you run the cell.
+      cells:
+        - source: |
+            a = [1, 2, 3]
+            b = a
+            b.append(4)
+            print(a, a is b)
+        - source: |
+            s = "python is fun"
+            print(s.title(), s.split(), f"{3.14159:.2f}")
+        - source: |
+            from datetime import datetime
+
+            dt = datetime(2011, 10, 29, 20, 30, 21)
+            print(dt.strftime("%m/%d/%Y %H:%M"), datetime(2011, 11, 15, 22, 30) - dt)
+        - source: |
+            total = 0
+            for value in [1, 2, None, 4, None, 5]:
+                if value is None:
+                    continue
+                total += value
+            print(total)
+    content:
+      stages:
+        - key: explore
+          label: Explore
+          blocks:
+            - type: book_ref
+              chapter: 2
+              section: "2.3"
+              title: Python Language Basics
+              page: 30
+              url: https://wesmckinney.com/book/python-basics.html
+            - type: markdown
+              text: |
+                Everything later in this track — NumPy arrays, pandas DataFrames, plots —
+                is ordinary Python underneath. A few rules explain most surprises:
+                **indentation defines blocks**, **variables are names that point at
+                objects**, and **some objects can change while others cannot**.
+
+                Get these right now and pandas behaviour such as "why did my other
+                variable change too?" stops being mysterious.
+            - type: code
+              caption: The colon opens a block; the indented lines belong to it.
+              source: |
+                for x in [1, 2, 3, 4]:
+                    if x % 2 == 0:
+                        print(x, "is even")
+                    else:
+                        print(x, "is odd")
+            - type: output
+              kind: text
+              text: |
+                1 is odd
+                2 is even
+                3 is odd
+                4 is even
+
+        - key: understand
+          label: Understand
+          blocks:
+            - type: steps
+              items:
+                - title: Indentation is syntax
+                  text: A line ending in a colon starts a block; every line of the block is indented the same amount (four spaces by convention).
+                - title: Everything is an object
+                  text: Numbers, strings, lists, functions and modules all have a type, attributes and methods (`obj.method()`).
+                - title: Variables are references
+                  text: "`b = a` does not copy anything — it gives the same object a second name. Passing an argument to a function works the same way."
+                - title: Dynamic but strong typing
+                  text: A name can point at any type, but objects don't silently convert — `"5" + 5` is a TypeError. Use `isinstance` to check types.
+                - title: Mutable vs immutable
+                  text: Lists, dicts and sets can change in place. Numbers, strings and tuples cannot — "modifying" them builds a new object.
+                - title: is vs ==
+                  text: "`==` compares values; `is` asks whether two names point at the very same object. Use `is` only for `None`."
+            - type: callout
+              variant: info
+              title: Book vs today
+              text: |
+                The book formats strings mostly with `str.format`. Since Python 3.6,
+                **f-strings** (`f"{amount:.2f}"`) are the everyday choice and the format
+                mini-language after the colon is the same. Integer division (`//`) and true
+                division (`/`) work exactly as the book describes.
+            - type: quiz
+              id: q-alias
+              question: |
+                `a = [1, 2, 3]`, then `b = a`, then `b.append(4)`. What does `print(a)` show?
+              options:
+                - text: "[1, 2, 3, 4]"
+                  correct: true
+                  explain: a and b are two names for one list; appending through either name changes that list.
+                - text: "[1, 2, 3]"
+                  explain: That would require `b = a` to copy the list. Use `a.copy()` or `list(a)` when you want a copy.
+                - text: "An error, because b is not a list"
+                  explain: "`b = a` binds b to the same list object, so b.append works."
+
+        - key: inspect
+          label: Inspect
+          blocks:
+            - type: markdown
+              text: |
+                Two names, one object. Change `b = a` to `b = a.copy()` and re-run.
+            - type: code
+              source: |
+                a = [1, 2, 3]
+                b = a
+                b.append(4)
+                print(a)
+                print(a is b, a == list(a), a is list(a))
+
+                def append_element(some_list, element):
+                    some_list.append(element)
+
+                data = [1, 2, 3]
+                append_element(data, 4)
+                print(data)
+            - type: output
+              kind: text
+              text: |
+                [1, 2, 3, 4]
+                True True False
+                [1, 2, 3, 4]
+            - type: code
+              caption: Dynamic typing, strong types, and duck typing ("if it can be iterated, treat it as iterable").
+              source: |
+                a = 5
+                print(type(a).__name__)
+                a = "foo"
+                print(type(a).__name__)
+
+                try:
+                    "5" + 5
+                except TypeError as e:
+                    print("TypeError:", e)
+
+                def isiterable(obj):
+                    try:
+                        iter(obj)
+                        return True
+                    except TypeError:
+                        return False
+
+                print(isinstance(4.5, (int, float)), isiterable("a string"), isiterable(5))
+            - type: output
+              kind: text
+              text: |
+                int
+                str
+                TypeError: can only concatenate str (not "int") to str
+                True True False
+
+        - key: execute
+          label: Execute
+          blocks:
+            - type: code
+              caption: Numbers and strings. Python ints never overflow; strings are sequences with many methods.
+              source: |
+                ival = 17239871
+                print(ival ** 6)
+                print(3 / 2, 3 // 2, 7 % 3, 2 ** 10)
+
+                s = "python is fun"
+                print(s.title(), s.split(), s.replace("fun", "great"))
+                print(s[:6], s[-3:], len(s), s.count("n"))
+            - type: output
+              kind: text
+              text: |
+                26254519291092456596965462913230729701102721
+                1.5 1 1 1024
+                Python Is Fun ['python', 'is', 'fun'] python is great
+                python fun 13 2
+            - type: code
+              caption: Formatting, immutability of strings, and None.
+              source: |
+                amount, currency, rate = 4.5560, "Argentine Pesos", 1
+                print(f"{amount:.2f} {currency} are worth US${rate}")
+                template = "{0:.2f} {1:s} are worth US${2:d}"
+                print(template.format(amount, currency, rate))
+
+                t = "a string"
+                try:
+                    t[0] = "A"
+                except TypeError as e:
+                    print("TypeError:", e)
+                print("A" + t[1:])
+
+                value = None
+                print(value is None, type(None).__name__)
+            - type: output
+              kind: text
+              text: |
+                4.56 Argentine Pesos are worth US$1
+                4.56 Argentine Pesos are worth US$1
+                TypeError: 'str' object does not support item assignment
+                A string
+                True NoneType
+            - type: code
+              caption: Dates and times with the standard datetime module.
+              source: |
+                from datetime import datetime
+
+                dt = datetime(2011, 10, 29, 20, 30, 21)
+                print(dt.day, dt.minute, dt.date(), dt.time())
+                print(dt.strftime("%m/%d/%Y %H:%M"))
+                print(datetime.strptime("20091031", "%Y%m%d"))
+                print(dt.replace(minute=0, second=0))
+
+                delta = datetime(2011, 11, 15, 22, 30) - dt
+                print(delta, type(delta).__name__)
+                print(dt + delta)
+            - type: output
+              kind: text
+              text: |
+                29 30 2011-10-29 20:30:21
+                10/29/2011 20:30
+                2009-10-31 00:00:00
+                2011-10-29 20:00:00
+                17 days, 1:59:39 timedelta
+                2011-11-15 22:30:00
+            - type: code
+              caption: Control flow — for with continue, while with break, range, and the one-line if/else.
+              source: |
+                total = 0
+                for value in [1, 2, None, 4, None, 5]:
+                    if value is None:
+                        continue
+                    total += value
+                print(total)
+
+                x, running = 256, 0
+                while x > 0:
+                    if running > 500:
+                        break
+                    running += x
+                    x = x // 2
+                print(running, x)
+
+                print(sum(i for i in range(100_000) if i % 3 == 0 or i % 5 == 0))
+                print(list(range(0, 20, 5)), list(range(5, 0, -1)))
+                n = -3
+                print("non-negative" if n >= 0 else "negative")
+            - type: output
+              kind: text
+              text: |
+                12
+                504 4
+                2333316668
+                [0, 5, 10, 15] [5, 4, 3, 2, 1]
+                negative
+
+        - key: visualize
+          label: Visualize
+          blocks:
+            - type: markdown
+              text: |
+                A `for` loop over `range` is the simplest simulation tool. Here a balance
+                grows by 5% a year; the loop builds the list that the plot draws.
+            - type: code
+              source: |
+                import matplotlib.pyplot as plt
+
+                balance = 1000.0
+                history = []
+                for year in range(11):
+                    history.append(round(balance, 2))
+                    balance *= 1.05
+                print(history[0], history[5], history[10])
+            - type: output
+              kind: text
+              text: |
+                1000.0 1276.28 1628.89
+            - type: code
+              source: |
+                plt.plot(range(11), history, marker="o")
+                plt.xlabel("year")
+                plt.ylabel("balance")
+                plt.title("1000 at 5% a year")
+                plt.show()
+            - type: chart
+              title: Compound growth at 5% a year
+              caption: The values the loop above produces, drawn without running Python.
+              spec:
+                type: line
+                x: year
+                y: balance
+                data:
+                  - {year: 0, balance: 1000.0}
+                  - {year: 1, balance: 1050.0}
+                  - {year: 2, balance: 1102.5}
+                  - {year: 3, balance: 1157.62}
+                  - {year: 4, balance: 1215.51}
+                  - {year: 5, balance: 1276.28}
+                  - {year: 6, balance: 1340.1}
+                  - {year: 7, balance: 1407.1}
+                  - {year: 8, balance: 1477.46}
+                  - {year: 9, balance: 1551.33}
+                  - {year: 10, balance: 1628.89}
+
+        - key: debug
+          label: Debug
+          blocks:
+            - type: debug
+              id: dbg-is-vs-eq
+              title: Equal lists that "don't match"
+              prompt: |
+                The code builds the list it expects, yet `matches` comes out `False`.
+                Fix the comparison so it tests the values.
+              setup: |
+                expected = [1, 2, 3]
+              code: |
+                result = [x for x in range(1, 4)]
+                matches = result is expected
+                print(matches)
+              checks:
+                - id: matches
+                  description: matches is True
+                  code: assert matches is True, matches
+              hints:
+                - "`is` asks whether both names point at the same object in memory."
+                - Two separately built lists can hold equal values and still be different objects.
+              fix: |
+                result = [x for x in range(1, 4)]
+                matches = result == expected
+                print(matches)
+              explanation: "`is` tests identity; `==` tests equality of values. Reserve `is` for `None` checks."
+            - type: debug
+              id: dbg-str-plus-int
+              title: Building a label from a number
+              prompt: |
+                The report line should read `Total: 42 items`. Run the code, read the
+                error, and fix how the label is built.
+              setup: |
+                counts = [10, 12, 20]
+              code: |
+                total = sum(counts)
+                label = "Total: " + total + " items"
+                print(label)
+              error: TypeError
+              checks:
+                - id: label
+                  description: 'label is "Total: 42 items"'
+                  code: |
+                    assert label == "Total: 42 items", label
+              hints:
+                - Python never converts an int to a str for you when you use `+`.
+                - Use an f-string, or wrap the number in `str()`.
+              fix: |
+                total = sum(counts)
+                label = f"Total: {total} items"
+                print(label)
+              explanation: Python is strongly typed — str + int is a TypeError. An f-string formats the number into the text.
+
+        - key: practice
+          label: Practice
+          blocks:
+            - type: exercise
+              id: ex-readings
+              title: Clean a list of readings
+              prompt: |
+                `raw` holds strings like `"2023-01-05 7.5"`, and missing readings are
+                written as `NA`. Produce:
+
+                * `dates` — a list of `datetime` objects, one per entry (all of them).
+                * `total` — the sum of the valid readings as a float (skip `NA`).
+                * `report` — exactly `"4 days, 3 valid, total 21.50"` built with an f-string from your variables.
+              setup: |
+                from datetime import datetime
+                raw = ["2023-01-05 7.5", "2023-01-06 NA", "2023-01-07 6.25", "2023-01-08 7.75"]
+              starter: |
+                dates = []
+                total = 0.0
+                valid = 0
+                for entry in raw:
+                    day, reading = entry.split()
+                    # TODO: parse day with datetime.strptime and append it to dates
+                    # TODO: if reading is not "NA", add float(reading) to total and count it
+                report = None  # TODO: f-string
+                print(report)
+              checks:
+                - id: dates
+                  description: dates holds four datetime objects
+                  code: |
+                    from datetime import datetime
+                    assert len(dates) == 4 and all(isinstance(d, datetime) for d in dates), dates
+                    assert dates[1] == datetime(2023, 1, 6)
+                - id: total
+                  description: total is 21.5
+                  code: assert abs(total - 21.5) < 1e-9, total
+                - id: report
+                  description: report text is exact
+                  code: assert report == "4 days, 3 valid, total 21.50", report
+              hints:
+                - "`datetime.strptime(day, \"%Y-%m-%d\")` parses the date part."
+                - "Use `continue` (or an if block) to skip the NA readings."
+                - "`f\"{len(dates)} days, {valid} valid, total {total:.2f}\"`"
+              solution: |
+                dates = []
+                total = 0.0
+                valid = 0
+                for entry in raw:
+                    day, reading = entry.split()
+                    dates.append(datetime.strptime(day, "%Y-%m-%d"))
+                    if reading == "NA":
+                        continue
+                    total += float(reading)
+                    valid += 1
+                report = f"{len(dates)} days, {valid} valid, total {total:.2f}"
+                print(report)
+            - type: checklist
+              items:
+                - I can explain why changing a list through one name changes it for every name.
+                - I know which built-in types are mutable and which are immutable.
+                - I can format numbers with f-strings and parse dates with datetime.strptime.
+                - I can write for/while loops with continue, break and range.
+      takeaways:
+        - Indentation defines blocks; a colon opens one.
+        - Variables are references to objects — assignment and function calls never copy.
+        - Lists, dicts and sets are mutable; numbers, strings and tuples are immutable.
+        - Use == for values and is only for None; f-strings format values into text.
+        - datetime and timedelta handle dates; strftime formats and strptime parses.
+      glossary:
+        - term: Reference
+          definition: A name bound to an object; several names can refer to the same object.
+        - term: Mutable
+          definition: An object whose contents can change in place, such as a list or dict.
+        - term: Duck typing
+          definition: Using an object for what it can do (its methods) rather than checking its exact type.

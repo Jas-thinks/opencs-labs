@@ -1,0 +1,79 @@
+slug: book-sqlite-roundtrip
+title: From API Response to SQL Summary
+topic: "Book Ch 6 · Data loading"
+difficulty: Medium
+position: 1062
+estimated_minutes: 15
+datasets: []
+related_lesson: book-binary-formats-apis-databases
+objective: Parse a saved JSON API response into a DataFrame, store it in SQLite with to_sql and summarise it with pd.read_sql.
+instructions:
+  markdown: |
+    `response_text` holds a saved response from an issue-tracker API (a JSON list of
+    records), and `con` is an empty in-memory SQLite database. Following *Python for Data
+    Analysis* §6.3–6.4, produce:
+
+    * `issues` — a DataFrame from the parsed JSON with exactly the columns `number`, `title`, `state`, `comments`.
+    * a table named `issues` in `con` holding that DataFrame (no index column).
+    * `by_state` — the result of `pd.read_sql` with one row per `state` and columns `state`, `n` (number of issues) and `comments` (total comments), ordered by `state`.
+    * `busiest` — the `title` of the issue with the most comments, fetched with a SQL query (a str).
+starter_notebook:
+  intro_markdown: |
+    # From API response to SQL summary
+
+    JSON in, SQL out — no network needed.
+  cells:
+    - source: |
+        import json
+        import sqlite3
+        import pandas as pd
+
+        response_text = """[
+          {"number": 210, "title": "read_csv ignores comment", "state": "open", "comments": 4, "user": {"login": "ana"}},
+          {"number": 209, "title": "Docs: fix typo", "state": "closed", "comments": 1, "user": {"login": "bo"}},
+          {"number": 208, "title": "to_sql fails on append", "state": "open", "comments": 9, "user": {"login": "cy"}},
+          {"number": 207, "title": "Faster value_counts", "state": "closed", "comments": 2, "user": {"login": "di"}},
+          {"number": 206, "title": "isin with a set", "state": "open", "comments": 0, "user": {"login": "ed"}}
+        ]"""
+        con = sqlite3.connect(":memory:")
+    - source: |
+        issues = None    # TODO: json.loads + DataFrame with four columns
+        # TODO: write issues to the database
+        by_state = None  # TODO: pd.read_sql with GROUP BY state
+        busiest = None   # TODO: SQL query for the title with the most comments
+        print(issues, by_state, busiest, sep="\n\n")
+hints:
+  - "`pd.DataFrame(json.loads(response_text), columns=[\"number\", \"title\", \"state\", \"comments\"])`"
+  - "`issues.to_sql(\"issues\", con, index=False)`, then `SELECT state, COUNT(*) AS n, SUM(comments) AS comments FROM issues GROUP BY state ORDER BY state`."
+  - "`ORDER BY comments DESC LIMIT 1` finds the busiest issue; take `[\"title\"].iloc[0]`."
+solution_code: |
+  issues = pd.DataFrame(json.loads(response_text), columns=["number", "title", "state", "comments"])
+  issues.to_sql("issues", con, index=False)
+  by_state = pd.read_sql(
+      "SELECT state, COUNT(*) AS n, SUM(comments) AS comments FROM issues GROUP BY state ORDER BY state", con)
+  busiest = pd.read_sql("SELECT title FROM issues ORDER BY comments DESC LIMIT 1", con)["title"].iloc[0]
+evaluation:
+  type: python_assertions
+  timeout_seconds: 30
+  tests:
+    - id: issues
+      description: issues has 5 rows and the four requested columns
+      sample: true
+      code: |
+        assert list(issues.columns) == ["number", "title", "state", "comments"], list(issues.columns)
+        assert len(issues) == 5
+    - id: table
+      description: the issues table exists in the database with 5 rows
+      code: |
+        n = pd.read_sql("SELECT COUNT(*) AS n FROM issues", con)["n"].iloc[0]
+        assert n == 5, n
+    - id: by-state
+      description: by_state counts and sums comments per state
+      code: |
+        assert list(by_state.columns) == ["state", "n", "comments"], list(by_state.columns)
+        assert by_state["state"].tolist() == ["closed", "open"], by_state
+        assert by_state["n"].tolist() == [2, 3] and by_state["comments"].tolist() == [3, 13], by_state
+    - id: busiest
+      description: busiest is the title with 9 comments
+      code: |
+        assert busiest == "to_sql fails on append", busiest

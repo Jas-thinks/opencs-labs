@@ -1,0 +1,71 @@
+slug: book-tips-summary
+title: Summarising the Tips Data
+topic: "Book Ch 5 · pandas basics"
+difficulty: Easy
+position: 1053
+estimated_minutes: 12
+datasets: [pydata-book]
+related_lesson: book-pandas-descriptive-stats
+objective: Use reductions, idxmax, value_counts, unique and isin to describe a real table.
+instructions:
+  markdown: |
+    The restaurant tips table from the book's companion files is loaded as `tips`
+    (columns `total_bill, tip, smoker, day, time, size`). Using the §5.3 methods, produce:
+
+    * `day_counts` — how many rows fall on each `day`, most frequent first (`value_counts`).
+    * `n_sizes` — the number of distinct party `size` values (an int).
+    * `weekend_share` — the fraction of rows on `Sat` or `Sun` (a float between 0 and 1, use `isin`).
+    * `biggest_tip_row` — the index label of the row with the largest `tip` (`idxmax`).
+    * `mean_by_col` — the mean of the numeric columns `total_bill`, `tip` and `size`, as a Series.
+starter_notebook:
+  intro_markdown: |
+    # Summarising the tips data
+
+    Count, test membership and locate extremes in a real table.
+  cells:
+    - source: |
+        import pandas as pd
+
+        tips = pd.read_csv("/opt/opencs/datasets/pydata-book/v1/tips.csv")
+        tips.head()
+    - source: |
+        day_counts = None       # TODO
+        n_sizes = None          # TODO
+        weekend_share = None    # TODO
+        biggest_tip_row = None  # TODO
+        mean_by_col = None      # TODO
+        print(day_counts, n_sizes, weekend_share, biggest_tip_row, mean_by_col, sep="\n\n")
+hints:
+  - "`tips[\"day\"].value_counts()` is already sorted most frequent first."
+  - "`tips[\"size\"].nunique()` (or `len(tips[\"size\"].unique())`)."
+  - "`tips[\"day\"].isin([\"Sat\", \"Sun\"]).mean()` gives the share of True values."
+solution_code: |
+  day_counts = tips["day"].value_counts()
+  n_sizes = int(tips["size"].nunique())
+  weekend_share = float(tips["day"].isin(["Sat", "Sun"]).mean())
+  biggest_tip_row = tips["tip"].idxmax()
+  mean_by_col = tips[["total_bill", "tip", "size"]].mean()
+evaluation:
+  type: python_assertions
+  timeout_seconds: 30
+  tests:
+    - id: day-counts
+      description: day_counts has Sat first with 87 rows
+      sample: true
+      code: |
+        assert day_counts.index[0] == "Sat" and day_counts.iloc[0] == 87, day_counts
+        assert int(day_counts.sum()) == len(tips)
+    - id: sizes
+      description: there are 6 distinct party sizes
+      code: |
+        assert n_sizes == 6, n_sizes
+    - id: weekend
+      description: weekend_share is the fraction of Sat/Sun rows
+      code: |
+        assert abs(weekend_share - (87 + 76) / 244) < 1e-9, weekend_share
+    - id: extremes
+      description: biggest_tip_row and mean_by_col are correct
+      code: |
+        assert tips.loc[biggest_tip_row, "tip"] == tips["tip"].max(), biggest_tip_row
+        assert list(mean_by_col.index) == ["total_bill", "tip", "size"], list(mean_by_col.index)
+        assert abs(mean_by_col["tip"] - tips["tip"].mean()) < 1e-9

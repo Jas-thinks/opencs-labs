@@ -1,0 +1,798 @@
+slug: book-ch06-data-loading
+title: "Ch 6 · Data Loading, Storage and File Formats"
+description: Reading and writing CSV, delimited text and JSON, binary formats, web API responses and SQL databases — following chapter 6 of Python for Data Analysis.
+
+lessons:
+  - slug: book-reading-text-files
+    title: Reading and Writing Text Files
+    objective: Load delimited text and JSON into DataFrames while controlling headers, separators, indexes, skipped rows and missing-value markers, read large files in pieces, and write data back out.
+    summary: Book §6.1. read_csv options on the book's companion files, reading in chunks, to_csv, the csv module with a custom dialect, and JSON.
+    estimated_minutes: 30
+    datasets: [pydata-book]
+    exercises: [book-read-csv-options]
+    notebook_activity:
+      title: Reading and writing text files
+      intro_markdown: |
+        # Reading and writing text files
+
+        Companion notebook for *Python for Data Analysis* §6.1. All files live in
+        `/opt/opencs/datasets/pydata-book/v1/`. Open one with `print(open(path).read())`
+        before you parse it — knowing what the raw text looks like is half the job.
+      cells:
+        - source: |
+            import pandas as pd
+
+            BOOK = "/opt/opencs/datasets/pydata-book/v1"
+            pd.read_csv(f"{BOOK}/ex2.csv", header=None,
+                        names=["a", "b", "c", "d", "message"], index_col="message")
+        - source: |
+            pd.read_csv(f"{BOOK}/csv_mindex.csv", index_col=["key1", "key2"])
+        - source: |
+            pd.read_csv(f"{BOOK}/ex5.csv", na_values={"message": ["foo", "NA"], "something": ["two"]})
+        - source: |
+            chunks = pd.read_csv(f"{BOOK}/ex6.csv", chunksize=1000)
+            tot = pd.Series([], dtype="int64")
+            for piece in chunks:
+                tot = tot.add(piece["key"].value_counts(), fill_value=0)
+            tot.sort_values(ascending=False).head()
+        - source: |
+            pd.read_json(f"{BOOK}/example.json")
+    content:
+      stages:
+        - key: explore
+          label: Explore
+          blocks:
+            - type: book_ref
+              chapter: 6
+              section: "6.1"
+              title: Reading and Writing Data in Text Format
+              page: 167
+              url: https://wesmckinney.com/book/accessing-data.html
+            - type: markdown
+              text: |
+                Every analysis starts by getting data off disk and into a DataFrame. Plain
+                text — comma-separated, tab- or space-delimited, JSON — is still the most
+                common way data arrives, and it is rarely tidy: some files have no header,
+                some have comments, some use `NA` or `-1` for missing values.
+
+                `pd.read_csv` handles nearly all of this through its arguments. The
+                companion files `ex1.csv` … `ex7.csv` each show one of these quirks.
+            - type: code
+              caption: The simplest case — a header row and comma-separated values.
+              source: |
+                import pandas as pd
+
+                BOOK = "/opt/opencs/datasets/pydata-book/v1"
+                print(open(f"{BOOK}/ex1.csv").read())
+                df = pd.read_csv(f"{BOOK}/ex1.csv")
+                print(df)
+                print(df.dtypes.astype(str).tolist())
+            - type: output
+              kind: text
+              text: |
+                a,b,c,d,message
+                1,2,3,4,hello
+                5,6,7,8,world
+                9,10,11,12,foo
+                   a   b   c   d message
+                0  1   2   3   4   hello
+                1  5   6   7   8   world
+                2  9  10  11  12     foo
+                ['int64', 'int64', 'int64', 'int64', 'str']
+
+        - key: understand
+          label: Understand
+          blocks:
+            - type: steps
+              items:
+                - title: Headers and names
+                  text: "`header=None` says the first line is data; `names=[...]` supplies column names; `index_col` turns one or more columns into the row index."
+                - title: Separators
+                  text: "`sep=\",\"` is the default. Use `sep=\"\\t\"` for tabs or the regular expression `sep=r\"\\s+\"` for variable runs of whitespace."
+                - title: Skipping lines
+                  text: "`skiprows=[0, 2]` drops specific lines; `comment=\"#\"` ignores everything after a marker."
+                - title: Missing values
+                  text: Strings like `NA`, `NULL` and empty fields become `NaN` automatically. `na_values` adds more markers, globally or per column with a dict.
+                - title: Big files in pieces
+                  text: "`nrows=` reads only the first rows; `chunksize=` returns an iterator of DataFrames you can aggregate one piece at a time."
+                - title: Writing back
+                  text: "`to_csv` writes to a path or any file-like object; `sep`, `na_rep`, `index` and `columns` control the format."
+            - type: callout
+              variant: info
+              title: Book vs today
+              text: |
+                `pd.read_table(path, sep=r"\s+")` from the book still works, but `read_csv` with
+                `sep=` does the same thing. `error_bad_lines` is gone — use `on_bad_lines="skip"`.
+                Text columns load with the `str` dtype in pandas 3. `pd.read_html` needs the
+                lxml library, which the in-browser Python here doesn't have.
+            - type: quiz
+              id: q-header-none
+              question: |
+                A CSV file has no header row: its first line is `1,2,3,4,hello`. What happens
+                with a plain `pd.read_csv(path)`?
+              options:
+                - text: The first data row becomes the column names
+                  correct: true
+                  explain: read_csv assumes line one is a header, so you lose a row and get columns named "1", "2", … Pass header=None.
+                - text: pandas detects there is no header and numbers the columns
+                  explain: There is no detection; header=0 is assumed unless you say header=None.
+                - text: It raises a ParserError
+                  explain: The file parses fine — it is just interpreted wrongly.
+
+        - key: inspect
+          label: Inspect
+          blocks:
+            - type: code
+              caption: No header, custom names, and a column used as the index; a hierarchical index from two columns.
+              source: |
+                names = ["a", "b", "c", "d", "message"]
+                print(pd.read_csv(f"{BOOK}/ex2.csv", header=None, names=names, index_col="message"))
+                parsed = pd.read_csv(f"{BOOK}/csv_mindex.csv", index_col=["key1", "key2"])
+                print(parsed.head(3))
+                print(parsed.loc[("two", "c"), "value2"])
+            - type: output
+              kind: text
+              text: |2
+                         a   b   c   d
+                message               
+                hello    1   2   3   4
+                world    5   6   7   8
+                foo      9  10  11  12
+                           value1  value2
+                key1 key2                
+                one  a          1       2
+                     b          3       4
+                     c          5       6
+                14
+            - type: code
+              caption: Whitespace-separated columns (the header has one name fewer, so the first column becomes the index) and skipped comment lines.
+              source: |
+                result = pd.read_csv(f"{BOOK}/ex3.txt", sep=r"\s+")
+                print(result)
+                print(pd.read_csv(f"{BOOK}/ex4.csv", skiprows=[0, 2, 3]).shape)
+            - type: output
+              kind: text
+              text: |2
+                            A         B         C
+                aaa -0.264438 -1.026059 -0.619500
+                bbb  0.927272  0.302904 -0.032399
+                ccc -0.264273 -0.386314 -0.217601
+                ddd -0.871858 -0.348382  1.100491
+                (3, 5)
+
+        - key: execute
+          label: Execute
+          blocks:
+            - type: code
+              caption: Missing-value markers, globally and per column.
+              source: |
+                print(open(f"{BOOK}/ex5.csv").read())
+                result = pd.read_csv(f"{BOOK}/ex5.csv")
+                print(result.isna().sum().to_dict())
+                sentinels = {"message": ["foo", "NA"], "something": ["two"]}
+                print(pd.read_csv(f"{BOOK}/ex5.csv", na_values=sentinels))
+            - type: output
+              kind: text
+              text: |
+                something,a,b,c,d,message
+                one,1,2,3,4,NA
+                two,5,6,,8,world
+                three,9,10,11,12,foo
+                {'something': 0, 'a': 0, 'b': 0, 'c': 1, 'd': 0, 'message': 1}
+                  something  a   b     c   d message
+                0       one  1   2   3.0   4     NaN
+                1       NaN  5   6   NaN   8   world
+                2     three  9  10  11.0  12     NaN
+            - type: code
+              caption: Peek with nrows, then aggregate the whole 10,000-row file chunk by chunk.
+              source: |
+                print(pd.read_csv(f"{BOOK}/ex6.csv", nrows=3).round(3))
+                tot = pd.Series([], dtype="int64")
+                for piece in pd.read_csv(f"{BOOK}/ex6.csv", chunksize=1000):
+                    tot = tot.add(piece["key"].value_counts(), fill_value=0)
+                tot = tot.sort_values(ascending=False)
+                print(tot.head().astype(int).to_dict())
+            - type: output
+              kind: text
+              text: |2
+                     one    two  three   four key
+                0  0.468 -0.039 -0.295 -1.825   L
+                1 -0.359  1.404  0.705 -0.201   B
+                2 -0.502  0.659 -0.422 -0.058   G
+                {'E': 368, 'X': 364, 'L': 346, 'O': 343, 'Q': 340}
+            - type: code
+              caption: Writing with to_csv — to the screen, then to a file and back.
+              source: |
+                import sys
+
+                data = pd.read_csv(f"{BOOK}/ex5.csv")
+                data.to_csv(sys.stdout, sep="|", na_rep="NULL")
+                data.to_csv("/tmp/out.csv", index=False, columns=["a", "b", "c"])
+                print(open("/tmp/out.csv").read())
+            - type: output
+              kind: text
+              text: |
+                |something|a|b|c|d|message
+                0|one|1|2|3.0|4|NULL
+                1|two|5|6|NULL|8|world
+                2|three|9|10|11.0|12|foo
+                a,b,c
+                1,2,3.0
+                5,6,
+                9,10,11.0
+            - type: code
+              caption: The csv module with a custom dialect, for files read_csv can't handle directly.
+              source: |
+                import csv
+
+                class QuotedDialect(csv.Dialect):
+                    delimiter = ","
+                    quotechar = '"'
+                    lineterminator = "\n"
+                    quoting = csv.QUOTE_MINIMAL
+
+                with open(f"{BOOK}/ex7.csv") as f:
+                    lines = list(csv.reader(f, dialect=QuotedDialect))
+                header, values = lines[0], lines[1:]
+                data_dict = {h: list(v) for h, v in zip(header, zip(*values))}
+                print(data_dict)
+            - type: output
+              kind: text
+              text: |
+                {'a': ['1', '1'], 'b': ['2', '2'], 'c': ['3', '3']}
+            - type: code
+              caption: JSON — parse a string with the json module, or a file with read_json.
+              source: |
+                import json
+
+                obj = '{"name": "Wes", "cities_lived": ["Akron", "Nashville", "New York"], "siblings": [{"name": "Scott", "age": 34}, {"name": "Katie", "age": 42}]}'
+                result = json.loads(obj)
+                print(pd.DataFrame(result["siblings"]))
+                print(pd.read_json(f"{BOOK}/example.json"))
+                print(json.dumps(result["cities_lived"]))
+            - type: output
+              kind: text
+              text: |2
+                    name  age
+                0  Scott   34
+                1  Katie   42
+                   a  b  c
+                0  1  2  3
+                1  4  5  6
+                2  7  8  9
+                ["Akron", "Nashville", "New York"]
+            - type: code
+              runnable: false
+              caption: "Not runnable in the browser: read_html needs lxml (or html5lib), which Pyodide doesn't ship. It works in a local notebook."
+              source: |
+                tables = pd.read_html(f"{BOOK}/fdic_failed_bank_list.html")
+                failures = tables[0]
+                close = pd.to_datetime(failures["Closing Date"])
+                close.dt.year.value_counts()
+
+        - key: visualize
+          label: Visualize
+          blocks:
+            - type: code
+              caption: The most common keys in ex6.csv, counted chunk by chunk above.
+              source: |
+                import matplotlib.pyplot as plt
+
+                ax = tot.head(10).plot.bar(title="Most frequent keys in ex6.csv")
+                ax.set_ylabel("rows")
+                plt.show()
+            - type: chart
+              title: Top keys in ex6.csv
+              caption: Counts aggregated over ten 1,000-row chunks.
+              spec:
+                type: bar
+                x: key
+                y: rows
+                data:
+                  - {key: E, rows: 368}
+                  - {key: X, rows: 364}
+                  - {key: L, rows: 346}
+                  - {key: O, rows: 343}
+                  - {key: Q, rows: 340}
+
+        - key: debug
+          label: Debug
+          blocks:
+            - type: debug
+              id: dbg-missing-header
+              title: A file without a header
+              prompt: |
+                `ex2.csv` has no header line. The author wants the total of column `a` but
+                gets a KeyError. Fix the read so the columns are named a, b, c, d, message.
+              setup: |
+                import pandas as pd
+                BOOK = "/opt/opencs/datasets/pydata-book/v1"
+              code: |
+                df = pd.read_csv(f"{BOOK}/ex2.csv")
+                total = df["a"].sum()
+                print(total)
+              error: KeyError
+              checks:
+                - id: rows
+                  description: all three data rows are kept
+                  code: |
+                    assert len(df) == 3, len(df)
+                - id: total
+                  description: total of column a is 15
+                  code: |
+                    assert total == 15, total
+              hints:
+                - Print `df.columns` — the first data row was used as the header.
+                - "`header=None` plus `names=[...]`."
+              fix: |
+                df = pd.read_csv(f"{BOOK}/ex2.csv", header=None, names=["a", "b", "c", "d", "message"])
+                total = df["a"].sum()
+                print(total)
+              explanation: Without header=None, read_csv consumes the first row as column names; supply names explicitly.
+            - type: debug
+              id: dbg-comment-lines
+              title: Comment lines in a CSV
+              prompt: |
+                `ex4.csv` starts with remarks marked by `#`. The read "works" but the table is
+                garbage. Fix it so `df` has columns a, b, c, d, message and three rows.
+              setup: |
+                import pandas as pd
+                BOOK = "/opt/opencs/datasets/pydata-book/v1"
+              code: |
+                df = pd.read_csv(f"{BOOK}/ex4.csv")
+                print(df)
+              checks:
+                - id: columns
+                  description: the real header is used
+                  code: |
+                    assert list(df.columns) == ["a", "b", "c", "d", "message"], list(df.columns)
+                - id: rows
+                  description: three data rows
+                  code: |
+                    assert len(df) == 3 and df["a"].tolist() == [1, 5, 9], df
+              hints:
+                - Open the file with `print(open(...).read())` — which lines are not data?
+                - "`comment=\"#\"` ignores those lines (or use `skiprows=[0, 2, 3]`)."
+              fix: |
+                df = pd.read_csv(f"{BOOK}/ex4.csv", comment="#")
+                print(df)
+              explanation: The first comment line was taken as the header; comment="#" skips every line that starts with the marker.
+
+        - key: practice
+          label: Practice
+          blocks:
+            - type: exercise
+              id: ex-sentinels
+              title: Custom missing-value markers
+              prompt: |
+                In `ex5.csv` the value `foo` in `message` and `two` in `something` are
+                placeholders for missing data. Read the file into `df` treating them (and the
+                usual `NA`) as missing, then create `missing`, a dict of NaN counts per column.
+              setup: |
+                import pandas as pd
+                BOOK = "/opt/opencs/datasets/pydata-book/v1"
+              starter: |
+                df = None       # TODO: read_csv with a per-column na_values dict
+                missing = None  # TODO: isna().sum() as a dict
+                print(df, missing)
+              checks:
+                - id: shape
+                  description: df has 3 rows and 6 columns
+                  code: |
+                    assert df.shape == (3, 6), df.shape
+                - id: counts
+                  description: message has 2 NaN, something 1, c 1
+                  code: |
+                    assert missing["message"] == 2 and missing["something"] == 1 and missing["c"] == 1, missing
+                    assert missing["a"] == 0
+              hints:
+                - "`na_values={\"message\": [\"foo\", \"NA\"], \"something\": [\"two\"]}`"
+                - "`df.isna().sum().to_dict()`"
+              solution: |
+                df = pd.read_csv(f"{BOOK}/ex5.csv", na_values={"message": ["foo", "NA"], "something": ["two"]})
+                missing = df.isna().sum().to_dict()
+                print(df, missing)
+            - type: checklist
+              items:
+                - I can read files with or without headers, choose names and set an index.
+                - I can handle whitespace separators, comment lines and skipped rows.
+                - I can declare custom missing-value markers per column.
+                - I can read a large file in chunks and write a DataFrame back to text.
+      takeaways:
+        - read_csv's arguments cover headers, names, index columns, separators, skipped lines and missing markers.
+        - nrows and chunksize let you work with files too big to load at once.
+        - to_csv writes to paths or file-like objects such as sys.stdout.
+        - The csv module and json module handle formats that need hand parsing before building a DataFrame.
+      glossary:
+        - term: Delimiter
+          definition: The character (or pattern) separating fields on a line, such as a comma, tab or whitespace.
+        - term: Sentinel value
+          definition: A placeholder such as NA, -1 or NULL that stands for a missing value in a file.
+        - term: Chunk
+          definition: A piece of a file returned by an iterator so it can be processed without loading everything.
+
+  - slug: book-binary-formats-apis-databases
+    title: Binary Formats, Web APIs and Databases
+    objective: Know when to use pickle, HDF5, parquet and Excel, turn a web API's JSON response into a DataFrame, and move data in and out of a SQL database.
+    summary: Book §6.2–6.4. Pickle (and why it is unsafe), binary columnar and spreadsheet formats, parsing JSON from web APIs, and SQL with sqlite3 and pandas.
+    estimated_minutes: 25
+    datasets: [pydata-book]
+    exercises: [book-sqlite-roundtrip]
+    notebook_activity:
+      title: Binary formats, APIs and databases
+      intro_markdown: |
+        # Binary formats, web APIs and databases
+
+        Companion notebook for *Python for Data Analysis* §6.2–6.4. Everything here uses the
+        standard library (`pickle`, `json`, `sqlite3`) plus pandas, with an in-memory database.
+      cells:
+        - source: |
+            import pickle
+            import pandas as pd
+
+            frame = pd.DataFrame({"a": [1, 2, 3], "b": ["x", "y", "z"]})
+            frame.to_pickle("/tmp/frame.pkl")      # only ever load pickles you wrote yourself
+            pd.read_pickle("/tmp/frame.pkl").equals(frame)
+        - source: |
+            import json
+
+            response = '[{"number": 101, "title": "Fix docs", "state": "open"}, {"number": 99, "title": "Crash on read", "state": "closed"}]'
+            pd.DataFrame(json.loads(response), columns=["number", "title", "state"])
+        - source: |
+            import sqlite3
+
+            con = sqlite3.connect(":memory:")
+            con.execute("CREATE TABLE test (a VARCHAR(20), b VARCHAR(20), c REAL, d INTEGER)")
+            con.executemany("INSERT INTO test VALUES (?, ?, ?, ?)",
+                            [("Atlanta", "Georgia", 1.25, 6), ("Tallahassee", "Florida", 2.6, 3),
+                             ("Sacramento", "California", 1.7, 5)])
+            con.commit()
+            pd.read_sql("SELECT * FROM test", con)
+        - source: |
+            frame.to_sql("letters", con, index=False)
+            pd.read_sql("SELECT b, a * 10 AS a10 FROM letters", con)
+    content:
+      stages:
+        - key: explore
+          label: Explore
+          blocks:
+            - type: book_ref
+              chapter: 6
+              section: "6.2–6.4"
+              title: Binary Data Formats, Web APIs and Databases
+              page: 183
+              url: https://wesmckinney.com/book/accessing-data.html
+            - type: markdown
+              text: |
+                Text files are universal but slow and lossy: dtypes have to be guessed again
+                every time you read them. **Binary formats** store the data exactly and load
+                much faster. Beyond files, a lot of data lives behind **web APIs** (usually
+                answering in JSON) or inside **SQL databases**.
+
+                The quickest binary format is Python's own `pickle`. It round-trips any
+                pandas object perfectly — but read the warning in the next stage before you
+                ever load a pickle you didn't create.
+            - type: code
+              caption: Pickle a DataFrame you built yourself and read it back.
+              source: |
+                import pandas as pd
+
+                frame = pd.DataFrame({"a": [1, 2, 3], "b": ["x", "y", "z"]})
+                frame.to_pickle("/tmp/frame.pkl")
+                back = pd.read_pickle("/tmp/frame.pkl")
+                print(back)
+                print(back.equals(frame))
+            - type: output
+              kind: text
+              text: |2
+                   a  b
+                0  1  x
+                1  2  y
+                2  3  z
+                True
+
+        - key: understand
+          label: Understand
+          blocks:
+            - type: callout
+              variant: danger
+              title: Never unpickle untrusted data
+              text: |
+                Loading a pickle can run arbitrary code. Treat `pd.read_pickle` and
+                `pickle.load` like running a script: only use them on files you produced.
+                Pickle is also tied to library versions, so it is a poor choice for
+                long-term storage.
+            - type: steps
+              items:
+                - title: pickle — quick, private caches
+                  text: Exact round-trip of any Python object; unsafe for untrusted input and fragile across versions.
+                - title: parquet, Feather, HDF5 — columnar storage
+                  text: Fast, compressed, typed and language-neutral. parquet is the usual default for analytics data on disk.
+                - title: Excel — interchange with spreadsheets
+                  text: "`pd.read_excel` / `to_excel` need an engine such as openpyxl; one sheet becomes one DataFrame."
+                - title: Web APIs — JSON over HTTP
+                  text: Fetch with an HTTP library, decode with `json.loads` (or `response.json()`), and pass the list of records to `pd.DataFrame`.
+                - title: Databases — SQL in, DataFrame out
+                  text: "`pd.read_sql(query, connection)` runs a query and builds a DataFrame with the right column names; `frame.to_sql` writes one back."
+            - type: callout
+              variant: info
+              title: Book vs today
+              text: |
+                The book uses PyTables for HDF5 and `xlrd` for Excel; today `.xlsx` files are
+                read with openpyxl and parquet (via pyarrow) is the more common binary format.
+                None of these libraries are available in the in-browser Python, so their cells
+                are shown as non-runnable notes. `pd.read_sql` accepts a plain `sqlite3`
+                connection directly; SQLAlchemy is only needed for other databases.
+            - type: quiz
+              id: q-pickle
+              question: A colleague emails you `results.pkl` from an unknown source. What is the safest way to inspect it?
+              options:
+                - text: Don't unpickle it; ask for the data as parquet or CSV instead
+                  correct: true
+                  explain: Unpickling can execute arbitrary code, so untrusted pickles should not be loaded at all.
+                - text: Open it with pd.read_pickle, since pandas validates the file
+                  explain: pandas uses pickle under the hood and performs no safety checks.
+                - text: Load it inside a try/except block
+                  explain: Error handling does nothing to stop malicious code that runs during loading.
+
+        - key: inspect
+          label: Inspect
+          blocks:
+            - type: table
+              columns: [Format, pandas functions, Needs, Good for]
+              rows:
+                - [pickle, "read_pickle / to_pickle", standard library, short-lived private caches]
+                - [parquet, "read_parquet / to_parquet", pyarrow, analytics storage and exchange]
+                - [HDF5, "read_hdf / to_hdf / HDFStore", PyTables, large numeric arrays on local disk]
+                - [Excel, "read_excel / to_excel", openpyxl, spreadsheets shared with people]
+                - [SQL, "read_sql / to_sql", "sqlite3 (or SQLAlchemy)", data that lives in a database]
+            - type: code
+              runnable: false
+              caption: "Not runnable in the browser: parquet needs pyarrow, HDF5 needs PyTables and Excel needs openpyxl. Try these in a local notebook."
+              source: |
+                frame.to_parquet("/tmp/frame.parquet")
+                pd.read_parquet("/tmp/frame.parquet")
+
+                store = pd.HDFStore("/tmp/mydata.h5")
+                store["obj1"] = frame
+                store.close()
+
+                xlsx = pd.ExcelFile("/opt/opencs/datasets/pydata-book/v1/ex1.xlsx")
+                pd.read_excel(xlsx, "Sheet1")
+            - type: code
+              caption: What pickle actually stores — bytes you can only decode with pickle itself.
+              source: |
+                import pickle
+
+                payload = pickle.dumps({"cities": ["Akron", "Nashville"], "n": 2})
+                print(type(payload).__name__, len(payload) > 0, payload[:1])
+                print(pickle.loads(payload))
+            - type: output
+              kind: text
+              text: |
+                bytes True b'\x80'
+                {'cities': ['Akron', 'Nashville'], 'n': 2}
+
+        - key: execute
+          label: Execute
+          blocks:
+            - type: code
+              runnable: false
+              caption: "Not runnable here: the browser sandbox has no network access or requests library. The next cell parses a saved response instead."
+              source: |
+                import requests
+
+                url = "https://api.github.com/repos/pandas-dev/pandas/issues"
+                resp = requests.get(url, timeout=10)
+                data = resp.json()
+                issues = pd.DataFrame(data, columns=["number", "title", "labels", "state"])
+            - type: code
+              caption: A canned API response — a JSON list of records — becomes a DataFrame.
+              source: |
+                import json
+
+                response_text = """[
+                  {"number": 17666, "title": "Fix read_csv chunks", "labels": ["IO CSV"], "state": "open", "user": {"login": "a"}},
+                  {"number": 17665, "title": "Docs typo", "labels": [], "state": "open", "user": {"login": "b"}},
+                  {"number": 17664, "title": "Crash in groupby", "labels": ["Bug", "Groupby"], "state": "closed", "user": {"login": "c"}}
+                ]"""
+                data = json.loads(response_text)
+                issues = pd.DataFrame(data, columns=["number", "title", "labels", "state"])
+                print(issues)
+                print(issues["labels"].str.len().tolist())
+            - type: output
+              kind: text
+              text: |2
+                   number                title          labels   state
+                0   17666  Fix read_csv chunks        [IO CSV]    open
+                1   17665            Docs typo              []    open
+                2   17664     Crash in groupby  [Bug, Groupby]  closed
+                [1, 0, 2]
+            - type: code
+              caption: An in-memory SQLite database with the standard library.
+              source: |
+                import sqlite3
+
+                con = sqlite3.connect(":memory:")
+                con.execute("CREATE TABLE test (a VARCHAR(20), b VARCHAR(20), c REAL, d INTEGER)")
+                rows = [("Atlanta", "Georgia", 1.25, 6), ("Tallahassee", "Florida", 2.6, 3),
+                        ("Sacramento", "California", 1.7, 5)]
+                con.executemany("INSERT INTO test VALUES (?, ?, ?, ?)", rows)
+                con.commit()
+                cursor = con.execute("SELECT * FROM test")
+                print([d[0] for d in cursor.description])
+                print(cursor.fetchall()[0])
+            - type: output
+              kind: text
+              text: |
+                ['a', 'b', 'c', 'd']
+                ('Atlanta', 'Georgia', 1.25, 6)
+            - type: code
+              caption: read_sql builds the DataFrame (with column names) for you; to_sql writes one back.
+              source: |
+                print(pd.read_sql("SELECT * FROM test WHERE d > 4", con))
+                issues[["number", "state"]].to_sql("issues", con, index=False)
+                print(pd.read_sql("SELECT state, COUNT(*) AS n FROM issues GROUP BY state", con))
+            - type: output
+              kind: text
+              text: |2
+                            a           b     c  d
+                0     Atlanta     Georgia  1.25  6
+                1  Sacramento  California  1.70  5
+                    state  n
+                0  closed  1
+                1    open  2
+
+        - key: visualize
+          label: Visualize
+          blocks:
+            - type: code
+              caption: A SQL query result is just a DataFrame, so it plots like any other.
+              source: |
+                import matplotlib.pyplot as plt
+
+                cities = pd.read_sql("SELECT a AS city, c FROM test ORDER BY c", con)
+                ax = cities.plot.barh(x="city", y="c", legend=False, title="Column c by city")
+                ax.set_xlabel("c")
+                plt.show()
+            - type: chart
+              title: Column c by city
+              caption: The rows of the in-memory test table.
+              spec:
+                type: bar
+                x: city
+                y: c
+                data:
+                  - {city: Atlanta, c: 1.25}
+                  - {city: Sacramento, c: 1.7}
+                  - {city: Tallahassee, c: 2.6}
+
+        - key: debug
+          label: Debug
+          blocks:
+            - type: debug
+              id: dbg-cursor-columns
+              title: Query results without column names
+              prompt: |
+                The author fetched rows with a cursor and built a DataFrame from them, then
+                tried to select column `c`. Fix it so `df` has the table's column names.
+              setup: |
+                import sqlite3
+                import pandas as pd
+                con = sqlite3.connect(":memory:")
+                con.execute("CREATE TABLE test (a TEXT, b TEXT, c REAL, d INTEGER)")
+                con.executemany("INSERT INTO test VALUES (?, ?, ?, ?)",
+                                [("Atlanta", "Georgia", 1.25, 6), ("Tallahassee", "Florida", 2.6, 3)])
+              code: |
+                rows = con.execute("SELECT * FROM test").fetchall()
+                df = pd.DataFrame(rows)
+                total_c = df["c"].sum()
+                print(total_c)
+              error: KeyError
+              checks:
+                - id: columns
+                  description: df has columns a, b, c, d
+                  code: |
+                    assert list(df.columns) == ["a", "b", "c", "d"], list(df.columns)
+                - id: total
+                  description: total_c is 3.85
+                  code: |
+                    assert abs(total_c - 3.85) < 1e-9, total_c
+              hints:
+                - "`fetchall()` returns plain tuples — the column names are lost, so columns are 0, 1, 2, 3."
+                - Let `pd.read_sql` run the query and name the columns.
+              fix: |
+                df = pd.read_sql("SELECT * FROM test", con)
+                total_c = df["c"].sum()
+                print(total_c)
+              explanation: Tuples from a cursor carry no names; pd.read_sql uses cursor.description to label the columns.
+            - type: debug
+              id: dbg-to-sql-exists
+              title: Writing a table twice
+              prompt: |
+                A script saves each day's batch to the `events` table. The second call fails.
+                Fix the second `to_sql` so the new rows are added to the table.
+              setup: |
+                import sqlite3
+                import pandas as pd
+                con = sqlite3.connect(":memory:")
+                day1 = pd.DataFrame({"event": ["login", "logout"], "n": [5, 3]})
+                day2 = pd.DataFrame({"event": ["login"], "n": [7]})
+              code: |
+                day1.to_sql("events", con, index=False)
+                day2.to_sql("events", con, index=False)
+                count = pd.read_sql("SELECT COUNT(*) AS n FROM events", con)["n"].iloc[0]
+                print(count)
+              error: ValueError
+              checks:
+                - id: count
+                  description: the table holds all three rows
+                  code: |
+                    assert count == 3, count
+              hints:
+                - By default `to_sql` refuses to touch a table that already exists.
+                - "`if_exists` can be \"fail\", \"replace\" or \"append\"."
+              fix: |
+                day1.to_sql("events", con, index=False)
+                day2.to_sql("events", con, index=False, if_exists="append")
+                count = pd.read_sql("SELECT COUNT(*) AS n FROM events", con)["n"].iloc[0]
+                print(count)
+              explanation: to_sql defaults to if_exists="fail"; "append" inserts the new rows into the existing table.
+
+        - key: practice
+          label: Practice
+          blocks:
+            - type: exercise
+              id: ex-sql-summary
+              title: Summarise a table with SQL
+              prompt: |
+                Write `sales` to the in-memory database `con` as a table named `sales`
+                (without the index), then use `pd.read_sql` to create `by_region`: one row
+                per region with columns `region` and `total` (sum of `amount`), ordered by
+                `total` descending.
+              setup: |
+                import sqlite3
+                import pandas as pd
+                con = sqlite3.connect(":memory:")
+                sales = pd.DataFrame({"region": ["east", "west", "east", "north", "west"],
+                                      "amount": [100, 250, 50, 80, 30]})
+              starter: |
+                # TODO: write sales to the database
+                by_region = None  # TODO: pd.read_sql with GROUP BY and ORDER BY
+                print(by_region)
+              checks:
+                - id: columns
+                  description: by_region has columns region and total
+                  code: |
+                    assert list(by_region.columns) == ["region", "total"], list(by_region.columns)
+                - id: values
+                  description: west 280, east 150, north 80 in that order
+                  code: |
+                    assert by_region["region"].tolist() == ["west", "east", "north"], by_region
+                    assert by_region["total"].tolist() == [280, 150, 80], by_region
+              hints:
+                - "`sales.to_sql(\"sales\", con, index=False)`"
+                - "`SELECT region, SUM(amount) AS total FROM sales GROUP BY region ORDER BY total DESC`"
+              solution: |
+                sales.to_sql("sales", con, index=False)
+                by_region = pd.read_sql(
+                    "SELECT region, SUM(amount) AS total FROM sales GROUP BY region ORDER BY total DESC", con)
+                print(by_region)
+            - type: checklist
+              items:
+                - I only unpickle files I created, and prefer parquet or CSV for sharing.
+                - I know which library each binary format needs.
+                - I can turn a JSON API response into a DataFrame.
+                - I can query a database with pd.read_sql and write tables with to_sql.
+      takeaways:
+        - Binary formats keep dtypes exactly and load fast; pickle is convenient but unsafe for untrusted input.
+        - parquet, HDF5 and Excel each need an extra library (pyarrow, PyTables, openpyxl).
+        - Web APIs usually return JSON — a list of records goes straight into pd.DataFrame.
+        - pd.read_sql runs a query on a DB-API connection and names the columns; to_sql writes with if_exists control.
+      glossary:
+        - term: Serialization
+          definition: Converting an in-memory object into bytes that can be stored or sent and later rebuilt.
+        - term: DB-API connection
+          definition: The standard Python database connection object (such as sqlite3.connect) that pandas can query directly.
+        - term: Columnar format
+          definition: A file layout that stores each column contiguously, such as parquet, making reads of a few columns fast.

@@ -334,3 +334,766 @@ lessons:
           definition: The immutable labels attached to the rows (or columns) of a pandas object.
         - term: Alignment
           definition: Matching values by label before combining two pandas objects.
+
+  - slug: book-pandas-essential-functionality
+    title: Essential Functionality
+    objective: Reindex, drop and select data by label and by position, combine objects with alignment and fill values, apply functions, and sort and rank.
+    summary: Book §5.2. The everyday mechanics of pandas objects — reindexing, dropping, loc/iloc selection, aligned arithmetic, broadcasting, apply/map, sorting, ranking and duplicate labels.
+    estimated_minutes: 30
+    datasets: []
+    exercises: [book-reindex-align]
+    notebook_activity:
+      title: Essential pandas functionality
+      intro_markdown: |
+        # Essential functionality
+
+        Companion notebook for *Python for Data Analysis* §5.2. Each cell shows one
+        mechanic; before re-running, change a label or a fill value and predict the result.
+      cells:
+        - source: |
+            import numpy as np
+            import pandas as pd
+
+            obj3 = pd.Series(["blue", "purple", "yellow"], index=[0, 2, 4])
+            obj3.reindex(np.arange(6), method="ffill")
+        - source: |
+            data = pd.DataFrame(np.arange(16).reshape((4, 4)),
+                                index=["Ohio", "Colorado", "Utah", "New York"],
+                                columns=["one", "two", "three", "four"])
+            data.loc[data["three"] > 5, ["one", "two"]]
+        - source: |
+            df1 = pd.DataFrame(np.arange(12.).reshape((3, 4)), columns=list("abcd"))
+            df2 = pd.DataFrame(np.arange(20.).reshape((4, 5)), columns=list("abcde"))
+            df1.add(df2, fill_value=0)
+        - source: |
+            frame = pd.DataFrame(np.arange(12.).reshape((4, 3)), columns=list("bde"),
+                                 index=["Utah", "Ohio", "Texas", "Oregon"])
+            frame.sub(frame["d"], axis="index")
+        - source: |
+            obj = pd.Series([7, -5, 7, 4, 2, 0, 4])
+            pd.DataFrame({"value": obj, "average": obj.rank(), "first": obj.rank(method="first")})
+    content:
+      stages:
+        - key: explore
+          label: Explore
+          blocks:
+            - type: book_ref
+              chapter: 5
+              section: "5.2"
+              title: Essential Functionality
+              page: 136
+              url: https://wesmckinney.com/book/pandas-basics.html
+            - type: markdown
+              text: |
+                Knowing what a Series and a DataFrame *are* is only half the story. Day to day
+                you will constantly reshape their labels: put rows in a new order, add the
+                dates that are missing, throw away a column, pull out a block of rows, or
+                combine two tables whose labels only partly overlap.
+
+                This lesson is a tour of those mechanics. The theme running through all of
+                them is the same as in §5.1: **labels drive everything**, and when labels
+                don't match pandas inserts `NaN` rather than guessing.
+            - type: code
+              caption: reindex conforms an object to new labels; method="ffill" carries values forward into the gaps.
+              source: |
+                import numpy as np
+                import pandas as pd
+
+                obj = pd.Series([4.5, 7.2, -5.3, 3.6], index=["d", "b", "a", "c"])
+                print(obj.reindex(["a", "b", "c", "d", "e"]).tolist())
+
+                obj3 = pd.Series(["blue", "purple", "yellow"], index=[0, 2, 4])
+                print(obj3.reindex(np.arange(6), method="ffill"))
+            - type: output
+              kind: text
+              text: |
+                [-5.3, 7.2, 3.6, 4.5, nan]
+                0      blue
+                1      blue
+                2    purple
+                3    purple
+                4    yellow
+                5    yellow
+                dtype: str
+
+        - key: understand
+          label: Understand
+          blocks:
+            - type: steps
+              items:
+                - title: reindex builds a new object
+                  text: Values are looked up by label in the new order; labels that were never there get `NaN` (or a forward-filled value with `method="ffill"`).
+                - title: drop removes labels
+                  text: "`drop(\"x\")` removes rows; `drop(columns=[...])` removes columns. You get a new object back — the original is untouched."
+                - title: loc is labels, iloc is positions
+                  text: "`frame.loc[\"Utah\", \"two\"]` uses names and its slices include the end label. `frame.iloc[2, 1]` uses integer positions and its slices exclude the end, like Python."
+                - title: Arithmetic aligns, fill_value patches the gaps
+                  text: "`df1 + df2` produces the union of labels with `NaN` where either side is missing; `df1.add(df2, fill_value=0)` treats a missing side as 0."
+                - title: Frame–Series arithmetic broadcasts
+                  text: By default a Series is matched against the **columns** and applied down every row. Use `frame.sub(s, axis="index")` to match it against the row labels instead.
+                - title: apply, map, sort and rank
+                  text: "`apply` runs a function per column (or row), `map` runs one per element, `sort_index`/`sort_values` reorder, and `rank` assigns 1…n with configurable tie-breaking."
+            - type: callout
+              variant: info
+              title: Book vs today
+              text: |
+                The book's `.ix` indexer was removed years ago — use `loc` (labels) or `iloc`
+                (positions). `DataFrame.applymap` is now `DataFrame.map`. And `ser[-1]` no
+                longer falls back to position on a non-integer index: in pandas 3 square
+                brackets with an integer always mean a **label**, so use `ser.iloc[-1]` for
+                "the last value".
+            - type: callout
+              variant: warning
+              title: Integer index pitfall
+              text: |
+                With an integer index, `ser[1]` and `ser.loc[1]` are lookups of the *label* 1,
+                which may not be the second element at all. Make your intent explicit: `loc`
+                for labels, `iloc` for positions.
+            - type: quiz
+              id: q-loc-slice
+              question: |
+                `s = pd.Series([10, 20, 30, 40], index=["a", "b", "c", "d"])`.
+                How many values does `s.loc["b":"d"]` return?
+              options:
+                - text: "3"
+                  correct: true
+                  explain: Label slices include both endpoints, so you get b, c and d.
+                - text: "2"
+                  explain: That is how positional slicing behaves (`s.iloc[1:3]`). Label slicing with loc includes the end label.
+                - text: It raises a KeyError
+                  explain: Both labels exist and the index is sorted, so the slice works.
+
+        - key: inspect
+          label: Inspect
+          blocks:
+            - type: markdown
+              text: |
+                The book's small 4×4 table of states makes selection easy to reason about,
+                because each cell's value tells you its position. Drop things, then select
+                with `loc`, `iloc` and boolean masks.
+            - type: code
+              caption: drop returns a new object; axis is chosen with index= or columns=.
+              source: |
+                data = pd.DataFrame(np.arange(16).reshape((4, 4)),
+                                    index=["Ohio", "Colorado", "Utah", "New York"],
+                                    columns=["one", "two", "three", "four"])
+                print(data.drop(index=["Colorado", "Ohio"]))
+                print(data.drop(columns="two").columns.tolist())
+                print(data.shape)
+            - type: output
+              kind: text
+              text: |2
+                          one  two  three  four
+                Utah        8    9     10    11
+                New York   12   13     14    15
+                ['one', 'three', 'four']
+                (4, 4)
+            - type: code
+              caption: Label, position and boolean selection side by side.
+              source: |
+                print(data.loc["Colorado", ["two", "three"]].tolist())
+                print(data.iloc[2, [3, 0, 1]].tolist())
+                print(data.loc[:"Utah", "two"].tolist())
+                print(data.iloc[:, :3][data["three"] > 5])
+            - type: output
+              kind: text
+              text: |
+                [5, 6]
+                [11, 8, 9]
+                [1, 5, 9]
+                          one  two  three
+                Colorado    4    5      6
+                Utah        8    9     10
+                New York   12   13     14
+
+        - key: execute
+          label: Execute
+          blocks:
+            - type: code
+              caption: Arithmetic aligns on both axes; fill_value fills a side that is missing.
+              source: |
+                df1 = pd.DataFrame(np.arange(12.).reshape((3, 4)), columns=list("abcd"))
+                df2 = pd.DataFrame(np.arange(20.).reshape((4, 5)), columns=list("abcde"))
+                print((df1 + df2).isna().sum().sum(), "NaN cells without fill_value")
+                print(df1.add(df2, fill_value=0))
+            - type: output
+              kind: text
+              text: |
+                8 NaN cells without fill_value
+                      a     b     c     d     e
+                0   0.0   2.0   4.0   6.0   4.0
+                1   9.0  11.0  13.0  15.0   9.0
+                2  18.0  20.0  22.0  24.0  14.0
+                3  15.0  16.0  17.0  18.0  19.0
+            - type: code
+              caption: A Series broadcasts across rows (matched to columns) unless you say axis="index".
+              source: |
+                frame = pd.DataFrame(np.arange(12.).reshape((4, 3)), columns=list("bde"),
+                                     index=["Utah", "Ohio", "Texas", "Oregon"])
+                series = frame.iloc[0]
+                print(frame - series)
+                print(frame.sub(frame["d"], axis="index"))
+            - type: output
+              kind: text
+              text: |2
+                          b    d    e
+                Utah    0.0  0.0  0.0
+                Ohio    3.0  3.0  3.0
+                Texas   6.0  6.0  6.0
+                Oregon  9.0  9.0  9.0
+                          b    d    e
+                Utah   -1.0  0.0  1.0
+                Ohio   -1.0  0.0  1.0
+                Texas  -1.0  0.0  1.0
+                Oregon -1.0  0.0  1.0
+            - type: code
+              caption: apply works per column (or row with axis="columns"); map works per element.
+              source: |
+                rng = np.random.default_rng(5)
+                frame2 = pd.DataFrame(rng.standard_normal((4, 3)).round(2), columns=list("bde"),
+                                      index=["Utah", "Ohio", "Texas", "Oregon"])
+                spread = lambda x: x.max() - x.min()
+                print(frame2.apply(spread).round(2).tolist())
+                print(frame2.apply(spread, axis="columns").round(2).tolist())
+                print(frame2["e"].map(lambda x: f"{x:+.1f}").tolist())
+            - type: output
+              kind: text
+              text: |
+                [2.43, 2.46, 1.98]
+                [1.07, 1.03, 1.53, 2.86]
+                ['-0.2', '+0.1', '+0.8', '-1.2']
+            - type: code
+              caption: Sorting by index or values, ranking with different tie-breaking rules, and duplicate labels.
+              source: |
+                obj = pd.Series([7, -5, 7, 4, 2, 0, 4])
+                print(obj.sort_values().tolist())
+                print(obj.rank().tolist())
+                print(obj.rank(method="first").tolist())
+                print(obj.rank(ascending=False, method="max").tolist())
+
+                dup = pd.Series(range(5), index=["a", "a", "b", "b", "c"])
+                print(dup.index.is_unique, dup["a"].tolist(), dup["c"])
+            - type: output
+              kind: text
+              text: |
+                [-5, 0, 2, 4, 4, 7, 7]
+                [6.5, 1.0, 6.5, 4.5, 3.0, 2.0, 4.5]
+                [6.0, 1.0, 7.0, 4.0, 3.0, 2.0, 5.0]
+                [2.0, 7.0, 2.0, 4.0, 5.0, 6.0, 4.0]
+                False [0, 1] 4
+
+        - key: visualize
+          label: Visualize
+          blocks:
+            - type: code
+              caption: Forward-filling a sparse series onto a full daily index.
+              source: |
+                import matplotlib.pyplot as plt
+
+                readings = pd.Series([3.0, 5.0, 4.0, 6.5], index=[0, 3, 4, 8])
+                full = readings.reindex(np.arange(10), method="ffill")
+                ax = full.plot(drawstyle="steps-post", label="ffill")
+                readings.plot(ax=ax, style="o", label="observed")
+                ax.set_xlabel("day")
+                ax.legend()
+                plt.show()
+            - type: chart
+              title: Ranks of [7, -5, 7, 4, 2, 0, 4]
+              caption: Average ranks — tied values (the two 7s and the two 4s) share the mean of their positions.
+              spec:
+                type: bar
+                x: value
+                y: rank
+                data:
+                  - {value: "-5", rank: 1.0}
+                  - {value: "0", rank: 2.0}
+                  - {value: "2", rank: 3.0}
+                  - {value: "4", rank: 4.5}
+                  - {value: "7", rank: 6.5}
+
+        - key: debug
+          label: Debug
+          blocks:
+            - type: debug
+              id: dbg-last-value
+              title: Asking for the last value
+              prompt: |
+                The author wants the most recent reading. The code worked in older pandas
+                tutorials but crashes now. Fix it so `last` is the final value.
+              setup: |
+                import pandas as pd
+                readings = pd.Series([12.5, 13.1, 12.9, 14.2])
+              code: |
+                last = readings[-1]
+                print(last)
+              error: KeyError
+              checks:
+                - id: value
+                  description: last is 14.2
+                  code: |
+                    assert last == 14.2, last
+              hints:
+                - The index is 0, 1, 2, 3 — integers. Square brackets look up the *label* -1, which doesn't exist.
+                - Use the positional indexer.
+              fix: |
+                last = readings.iloc[-1]
+                print(last)
+              explanation: With square brackets an integer is treated as a label; iloc[-1] asks for the last position.
+            - type: debug
+              id: dbg-broadcast-axis
+              title: Subtracting a column from every column
+              prompt: |
+                Each store's sales should be expressed relative to its own `target` column.
+                The result is a table full of NaN. Fix the line that builds `gap`.
+              setup: |
+                import pandas as pd
+                sales = pd.DataFrame({"jan": [10, 20, 30], "feb": [12, 18, 33], "target": [11, 20, 30]},
+                                     index=["north", "south", "east"])
+              code: |
+                gap = sales[["jan", "feb"]] - sales["target"]
+                print(gap)
+              checks:
+                - id: shape
+                  description: gap has the same rows and columns as the jan/feb table
+                  code: |
+                    assert list(gap.columns) == ["jan", "feb"], list(gap.columns)
+                    assert list(gap.index) == ["north", "south", "east"], list(gap.index)
+                - id: values
+                  description: north feb gap is 1, east jan gap is 0
+                  code: |
+                    assert gap.loc["north", "feb"] == 1, gap
+                    assert gap.loc["east", "jan"] == 0, gap
+              hints:
+                - Frame minus Series matches the Series' labels (north, south, east) against the frame's **columns**.
+                - Tell pandas to match against the row index instead.
+              fix: |
+                gap = sales[["jan", "feb"]].sub(sales["target"], axis="index")
+                print(gap)
+              explanation: The default broadcasts across rows by aligning on columns, so no labels matched; axis="index" aligns on rows.
+
+        - key: practice
+          label: Practice
+          blocks:
+            - type: exercise
+              id: ex-combined-sales
+              title: Combine two months of sales
+              prompt: |
+                `jan` and `feb` hold sales per store, but not every store appears in both.
+                Create `total` — each store's combined sales, treating a missing month as 0,
+                sorted from largest to smallest — and `top`, the label of the best store.
+              setup: |
+                import pandas as pd
+                jan = pd.Series([10, 20, 30], index=["north", "south", "east"])
+                feb = pd.Series([5, 25, 40], index=["east", "west", "north"])
+              starter: |
+                total = None  # TODO: add with a fill value, then sort descending
+                top = None    # TODO
+                print(total, top)
+              checks:
+                - id: values
+                  description: total has every store with no NaN
+                  code: |
+                    assert sorted(total.index) == ["east", "north", "south", "west"], list(total.index)
+                    assert total.isna().sum() == 0
+                    assert total["north"] == 50 and total["west"] == 25 and total["east"] == 35
+                - id: order
+                  description: total is sorted descending and top is north
+                  code: |
+                    assert list(total.index) == ["north", "east", "west", "south"], list(total.index)
+                    assert top == "north", top
+              hints:
+                - "`jan + feb` leaves NaN for stores in only one Series; `jan.add(feb, fill_value=0)` does not."
+                - "`sort_values(ascending=False)`, then the first index label."
+              solution: |
+                total = jan.add(feb, fill_value=0).sort_values(ascending=False)
+                top = total.index[0]
+                print(total, top)
+            - type: checklist
+              items:
+                - I can reindex an object and forward-fill the new labels.
+                - I choose loc for labels and iloc for positions, and know which slices include the end.
+                - I can predict NaNs from aligned arithmetic and remove them with fill_value.
+                - I know whether a Series broadcasts across rows or columns, and how to switch.
+      takeaways:
+        - reindex conforms an object to a new set of labels; missing labels become NaN unless you fill them.
+        - loc selects by label (end-inclusive slices), iloc by position (end-exclusive slices); square brackets with integers mean labels.
+        - Arithmetic aligns on both axes; the add/sub/mul/div methods accept fill_value.
+        - A Series broadcasts across rows by default; pass axis="index" to match row labels.
+        - apply is per column or row, map is per element, and rank breaks ties by average unless told otherwise.
+      glossary:
+        - term: Reindexing
+          definition: Building a new object whose values are looked up in an existing one by a new set of labels.
+        - term: Broadcasting
+          definition: Applying an operation between a DataFrame and a Series by repeating the Series across every row (or column).
+        - term: fill_value
+          definition: A value used in place of a missing side when two objects are combined with methods like add.
+
+  - slug: book-pandas-descriptive-stats
+    title: Summarizing and Descriptive Statistics
+    objective: Compute reductions and accumulations along either axis, measure correlation between stock returns, and count and test membership of values.
+    summary: Book §5.3. Reductions with skipna and axis, idxmax and cumsum, describe, correlation and covariance of stock returns, and unique/value_counts/isin.
+    estimated_minutes: 25
+    datasets: [pydata-book]
+    exercises: [book-tips-summary]
+    notebook_activity:
+      title: Descriptive statistics
+      intro_markdown: |
+        # Summarizing and computing descriptive statistics
+
+        Companion notebook for *Python for Data Analysis* §5.3. The stock prices come from
+        the book's companion file `stock_px.csv` (the book downloaded them live, which no
+        longer works).
+      cells:
+        - source: |
+            import numpy as np
+            import pandas as pd
+
+            df = pd.DataFrame([[1.4, np.nan], [7.1, -4.5], [np.nan, np.nan], [0.75, -1.3]],
+                              index=["a", "b", "c", "d"], columns=["one", "two"])
+            df.sum(), df.mean(axis="columns", skipna=False)
+        - source: |
+            df.describe()
+        - source: |
+            price = pd.read_csv("/opt/opencs/datasets/pydata-book/v1/stock_px.csv",
+                                index_col=0, parse_dates=True)
+            returns = price[["AAPL", "IBM", "MSFT", "XOM"]].pct_change()
+            returns.corr()
+        - source: |
+            obj = pd.Series(["c", "a", "d", "a", "a", "b", "b", "c", "c"])
+            obj.value_counts(), obj[obj.isin(["b", "c"])]
+    content:
+      stages:
+        - key: explore
+          label: Explore
+          blocks:
+            - type: book_ref
+              chapter: 5
+              section: "5.3"
+              title: Summarizing and Computing Descriptive Statistics
+              page: 158
+              url: https://wesmckinney.com/book/pandas-basics.html
+            - type: markdown
+              text: |
+                Before modelling anything you summarise it: totals, averages, the largest
+                value and where it occurred, how often each category appears. pandas
+                methods for this look like NumPy's, with two differences that matter in
+                real data — they **skip missing values by default**, and they return
+                **labelled** results you can keep working with.
+            - type: code
+              source: |
+                import numpy as np
+                import pandas as pd
+
+                df = pd.DataFrame([[1.4, np.nan], [7.1, -4.5], [np.nan, np.nan], [0.75, -1.3]],
+                                  index=["a", "b", "c", "d"], columns=["one", "two"])
+                print(df.sum())
+                print(df.sum(axis="columns").round(2).tolist())
+                print(df.mean(axis="columns", skipna=False).round(3).tolist())
+            - type: output
+              kind: text
+              text: |
+                one    9.25
+                two   -5.80
+                dtype: float64
+                [1.4, 2.6, 0.0, -0.55]
+                [nan, 1.3, nan, -0.275]
+
+        - key: understand
+          label: Understand
+          blocks:
+            - type: steps
+              items:
+                - title: Reductions collapse an axis
+                  text: "`sum`, `mean`, `min`, `std`… reduce each column by default (`axis=\"index\"`); `axis=\"columns\"` reduces each row instead."
+                - title: NaN is skipped unless you ask otherwise
+                  text: "`skipna=True` is the default. An all-NaN row sums to 0 but averages to NaN; `skipna=False` makes any NaN poison the result."
+                - title: Indirect and cumulative statistics
+                  text: "`idxmax`/`idxmin` return the label where the extreme occurs; `cumsum`, `cumprod`, `cummax` keep the shape and accumulate."
+                - title: describe gives a one-shot summary
+                  text: Numeric columns get count, mean, std and quartiles; text columns get count, unique, top and freq.
+                - title: Correlation compares pairs
+                  text: "`corr`/`cov` on a DataFrame give the full pairwise matrix; `Series.corr(other)` and `DataFrame.corrwith` give single numbers or one row of it."
+                - title: Counting and membership
+                  text: "`unique`, `value_counts` and `isin` answer what values exist, how often, and whether each row belongs to a set."
+            - type: callout
+              variant: info
+              title: Book vs today
+              text: |
+                The book downloads prices with `pandas_datareader` from Yahoo! Finance. That
+                package no longer works, so this lesson uses the book's companion file
+                `stock_px.csv`. Also: the top-level `pd.value_counts(...)` has been removed
+                (call `series.value_counts()`), its result is now named `count`, and
+                `frame.apply(pd.value_counts)` becomes `frame.apply(lambda s: s.value_counts())`.
+            - type: quiz
+              id: q-skipna
+              question: |
+                A row of a DataFrame is `[NaN, NaN]`. What does `df.sum(axis="columns")` give
+                for that row, and what does `df.mean(axis="columns")` give?
+              options:
+                - text: 0.0 and NaN
+                  correct: true
+                  explain: The sum of nothing is 0, but a mean needs at least one value, so it is NaN.
+                - text: NaN and NaN
+                  explain: That is what you would get with skipna=False. With the default, sum treats an empty set as 0.
+                - text: 0.0 and 0.0
+                  explain: A mean of zero values is undefined, so pandas returns NaN rather than 0.
+
+        - key: inspect
+          label: Inspect
+          blocks:
+            - type: code
+              caption: Indirect statistics and accumulations keep labels attached.
+              source: |
+                print(df.idxmax().tolist())
+                print(df.cumsum())
+            - type: output
+              kind: text
+              text: |
+                ['b', 'd']
+                    one  two
+                a  1.40  NaN
+                b  8.50 -4.5
+                c   NaN  NaN
+                d  9.25 -5.8
+            - type: code
+              caption: describe adapts to the column type.
+              source: |
+                print(df.describe().round(3))
+                obj = pd.Series(["a", "a", "b", "c"] * 4)
+                print(obj.describe())
+            - type: output
+              kind: text
+              text: |2
+                         one    two
+                count  3.000  2.000
+                mean   3.083 -2.900
+                std    3.494  2.263
+                min    0.750 -4.500
+                25%    1.075 -3.700
+                50%    1.400 -2.900
+                75%    4.250 -2.100
+                max    7.100 -1.300
+                count     16
+                unique     3
+                top        a
+                freq       8
+                dtype: object
+
+        - key: execute
+          label: Execute
+          blocks:
+            - type: code
+              caption: Daily percent changes from the companion price file.
+              source: |
+                price = pd.read_csv("/opt/opencs/datasets/pydata-book/v1/stock_px.csv",
+                                    index_col=0, parse_dates=True)
+                returns = price[["AAPL", "IBM", "MSFT", "XOM"]].pct_change()
+                print(price.shape, price.index.min().date(), price.index.max().date())
+                print(returns.tail(3).round(4))
+            - type: output
+              kind: text
+              text: |
+                (5472, 9) 1990-02-01 2011-10-14
+                              AAPL     IBM    MSFT     XOM
+                2011-10-12  0.0047  0.0061 -0.0015  0.0117
+                2011-10-13  0.0155  0.0038  0.0082 -0.0102
+                2011-10-14  0.0332  0.0199  0.0033  0.0228
+            - type: code
+              caption: Single correlations, the full matrix, and one column against all others.
+              source: |
+                print(round(returns["MSFT"].corr(returns["IBM"]), 4))
+                print(returns.corr().round(3))
+                print(returns.cov().loc["AAPL", "AAPL"].round(6))
+                print(returns.corrwith(returns["IBM"]).round(3).tolist())
+            - type: output
+              kind: text
+              text: |
+                0.4261
+                       AAPL    IBM   MSFT    XOM
+                AAPL  1.000  0.353  0.366  0.189
+                IBM   0.353  1.000  0.426  0.278
+                MSFT  0.366  0.426  1.000  0.314
+                XOM   0.189  0.278  0.314  1.000
+                0.000962
+                [0.353, 1.0, 0.426, 0.278]
+            - type: code
+              caption: unique, value_counts and isin.
+              source: |
+                obj = pd.Series(["c", "a", "d", "a", "a", "b", "b", "c", "c"])
+                print(obj.unique().tolist())
+                print(obj.value_counts())
+                mask = obj.isin(["b", "c"])
+                print(obj[mask].tolist())
+            - type: output
+              kind: text
+              text: |
+                ['c', 'a', 'd', 'b']
+                c    3
+                a    3
+                b    2
+                d    1
+                Name: count, dtype: int64
+                ['c', 'b', 'b', 'c', 'c']
+            - type: code
+              caption: Index.get_indexer maps values to positions in a set of distinct values; value_counts per column builds a histogram table.
+              source: |
+                to_match = pd.Series(["c", "a", "b", "b", "c", "a"])
+                unique_vals = pd.Series(["c", "b", "a"])
+                print(pd.Index(unique_vals).get_indexer(to_match).tolist())
+
+                data = pd.DataFrame({"Qu1": [1, 3, 4, 3, 4], "Qu2": [2, 3, 1, 2, 3], "Qu3": [1, 5, 2, 4, 4]})
+                print(data.apply(lambda s: s.value_counts()).fillna(0).astype(int))
+            - type: output
+              kind: text
+              text: |
+                [0, 2, 1, 1, 0, 2]
+                   Qu1  Qu2  Qu3
+                1    1    1    1
+                2    0    2    1
+                3    2    2    0
+                4    2    0    2
+                5    0    0    1
+
+        - key: visualize
+          label: Visualize
+          blocks:
+            - type: code
+              caption: How strongly does each stock move with IBM?
+              source: |
+                import matplotlib.pyplot as plt
+
+                ax = returns.corrwith(returns["IBM"]).drop("IBM").plot.bar(
+                    title="Correlation of daily returns with IBM (1990–2011)")
+                ax.set_ylabel("correlation")
+                plt.show()
+            - type: chart
+              title: Correlation of daily returns with IBM
+              caption: Computed from stock_px.csv, 1990–2011.
+              spec:
+                type: bar
+                x: stock
+                y: corr
+                data:
+                  - {stock: AAPL, corr: 0.353}
+                  - {stock: MSFT, corr: 0.426}
+                  - {stock: XOM, corr: 0.278}
+
+        - key: debug
+          label: Debug
+          blocks:
+            - type: debug
+              id: dbg-corr-text
+              title: Correlation on a table with a text column
+              prompt: |
+                The author wants the correlation matrix of the numeric columns, but the
+                call crashes. Fix it so `matrix` contains only `x` and `y`.
+              setup: |
+                import pandas as pd
+                df = pd.DataFrame({"ticker": ["A", "B", "C", "D"],
+                                   "x": [1.0, 2.0, 3.0, 4.0],
+                                   "y": [2.0, 4.1, 5.9, 8.2]})
+              code: |
+                matrix = df.corr()
+                print(matrix)
+              error: ValueError
+              checks:
+                - id: labels
+                  description: matrix covers x and y only
+                  code: |
+                    assert list(matrix.columns) == ["x", "y"], list(matrix.columns)
+                - id: value
+                  description: x and y are strongly correlated
+                  code: |
+                    assert matrix.loc["x", "y"] > 0.99, matrix
+              hints:
+                - Read the message — pandas tried to turn the text in `ticker` into numbers.
+                - Pass `numeric_only=True`, or select the numeric columns first.
+              fix: |
+                matrix = df.corr(numeric_only=True)
+                print(matrix)
+              explanation: In current pandas, corr no longer silently drops text columns; ask for numeric_only=True or select columns.
+            - type: debug
+              id: dbg-isin-scalar
+              title: Membership test with a single value
+              prompt: |
+                Keep only the weekend rows. The filter crashes; fix the line that builds `mask`.
+              setup: |
+                import pandas as pd
+                days = pd.Series(["Thur", "Fri", "Sat", "Sun", "Sat"])
+              code: |
+                mask = days.isin("Sat")
+                weekend = days[mask]
+                print(weekend)
+              error: TypeError
+              checks:
+                - id: weekend
+                  description: weekend holds the Saturday and Sunday rows
+                  code: |
+                    assert weekend.tolist() == ["Sat", "Sun", "Sat"], weekend.tolist()
+              hints:
+                - "`isin` wants a list-like collection of values, not a single string."
+                - The weekend is two days.
+              fix: |
+                mask = days.isin(["Sat", "Sun"])
+                weekend = days[mask]
+                print(weekend)
+              explanation: isin tests membership in a collection, so it must be given a list or set, here both weekend days.
+
+        - key: practice
+          label: Practice
+          blocks:
+            - type: exercise
+              id: ex-most-correlated
+              title: Which stock tracks the market?
+              prompt: |
+                `returns` holds daily returns for several stocks and the S&P 500 index (`SPX`).
+                Create `corr_spx`, a Series with each **stock's** correlation with `SPX`
+                (exclude SPX itself), sorted descending, and `best`, the ticker with the
+                highest correlation.
+              setup: |
+                import pandas as pd
+                price = pd.read_csv("/opt/opencs/datasets/pydata-book/v1/stock_px.csv",
+                                    index_col=0, parse_dates=True)
+                returns = price.pct_change()
+              starter: |
+                corr_spx = None  # TODO: corrwith SPX, drop SPX, sort descending
+                best = None      # TODO
+                print(corr_spx, best)
+              checks:
+                - id: shape
+                  description: corr_spx has every stock except SPX
+                  code: |
+                    assert "SPX" not in corr_spx.index
+                    assert len(corr_spx) == 8, len(corr_spx)
+                - id: order
+                  description: corr_spx is sorted descending and best is its first label
+                  code: |
+                    assert corr_spx.is_monotonic_decreasing
+                    assert best == corr_spx.index[0]
+                    assert abs(corr_spx[best] - returns[best].corr(returns["SPX"])) < 1e-9
+              hints:
+                - "`returns.corrwith(returns[\"SPX\"])` correlates every column with SPX."
+                - "`drop(\"SPX\")`, `sort_values(ascending=False)`, then the first label."
+              solution: |
+                corr_spx = returns.corrwith(returns["SPX"]).drop("SPX").sort_values(ascending=False)
+                best = corr_spx.index[0]
+                print(corr_spx, best)
+            - type: checklist
+              items:
+                - I can reduce along rows or columns and know how NaN is treated.
+                - I can find where a maximum occurs with idxmax and accumulate with cumsum.
+                - I can compute pairwise correlations and one-against-all with corrwith.
+                - I can count values and filter rows by membership.
+      takeaways:
+        - Reductions skip NaN by default and work down columns unless you pass axis="columns".
+        - idxmax/idxmin return labels; cumsum and friends keep the original shape.
+        - describe summarises numeric and text columns differently.
+        - corr and cov compare columns pairwise; corrwith compares every column with one Series.
+        - unique, value_counts and isin answer which values, how many, and which rows belong.
+      glossary:
+        - term: Reduction
+          definition: An operation that collapses an axis to a single value per column or row, such as sum or mean.
+        - term: Correlation
+          definition: A number between -1 and 1 measuring how linearly two series move together.
+        - term: Return (percent change)
+          definition: The relative change of a price from one period to the next, computed with pct_change.

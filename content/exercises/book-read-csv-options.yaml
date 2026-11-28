@@ -1,0 +1,75 @@
+slug: book-read-csv-options
+title: Reading a Large CSV in Pieces
+topic: "Book Ch 6 · Data loading"
+difficulty: Medium
+position: 1061
+estimated_minutes: 15
+datasets: [pydata-book]
+related_lesson: book-reading-text-files
+objective: Read part of a file with nrows, aggregate a whole file with chunksize, and read an indexed file with index_col.
+instructions:
+  markdown: |
+    Using the book's companion files (see *Python for Data Analysis* §6.1), produce:
+
+    * `head5` — the first 5 rows of `ex6.csv`, read with `nrows` (do not load the whole file).
+    * `key_counts` — a Series counting how often each value of the `key` column occurs in
+      `ex6.csv`, built by reading the file with `chunksize=2000` and adding up the counts of
+      every piece; sorted descending, integer dtype.
+    * `n_chunks` — how many pieces the chunked reader produced (an int).
+    * `mindex` — `csv_mindex.csv` read with a two-level index from `key1` and `key2`.
+starter_notebook:
+  intro_markdown: |
+    # Reading a large CSV in pieces
+
+    Peek at a file, then aggregate it without loading it all at once.
+  cells:
+    - source: |
+        import pandas as pd
+
+        BOOK = "/opt/opencs/datasets/pydata-book/v1"
+        print(open(f"{BOOK}/ex6.csv").readline())
+    - source: |
+        head5 = None       # TODO: nrows
+        key_counts = None  # TODO: loop over read_csv(..., chunksize=2000)
+        n_chunks = None    # TODO
+        mindex = None      # TODO: index_col with two columns
+        print(head5, key_counts.head() if key_counts is not None else None, n_chunks, mindex, sep="\n\n")
+hints:
+  - "`pd.read_csv(path, nrows=5)` stops after five data rows."
+  - "Start from `tot = pd.Series([], dtype=\"int64\")` and do `tot = tot.add(piece[\"key\"].value_counts(), fill_value=0)` for each piece."
+  - "`index_col=[\"key1\", \"key2\"]` builds a MultiIndex."
+solution_code: |
+  head5 = pd.read_csv(f"{BOOK}/ex6.csv", nrows=5)
+  tot = pd.Series([], dtype="int64")
+  n_chunks = 0
+  for piece in pd.read_csv(f"{BOOK}/ex6.csv", chunksize=2000):
+      tot = tot.add(piece["key"].value_counts(), fill_value=0)
+      n_chunks += 1
+  key_counts = tot.sort_values(ascending=False).astype("int64")
+  mindex = pd.read_csv(f"{BOOK}/csv_mindex.csv", index_col=["key1", "key2"])
+evaluation:
+  type: python_assertions
+  timeout_seconds: 60
+  tests:
+    - id: head5
+      description: head5 has 5 rows and the 5 columns of ex6.csv
+      sample: true
+      code: |
+        assert head5.shape == (5, 5), head5.shape
+        assert list(head5.columns) == ["one", "two", "three", "four", "key"], list(head5.columns)
+    - id: counts
+      description: key_counts covers all 10,000 rows, sorted descending, E first with 368
+      code: |
+        assert int(key_counts.sum()) == 10000, key_counts.sum()
+        assert key_counts.is_monotonic_decreasing
+        assert key_counts.index[0] == "E" and key_counts.iloc[0] == 368, key_counts.head()
+        assert key_counts.dtype == "int64", key_counts.dtype
+    - id: chunks
+      description: 10,000 rows in pieces of 2,000 make 5 chunks
+      code: |
+        assert n_chunks == 5, n_chunks
+    - id: mindex
+      description: mindex has a two-level index
+      code: |
+        assert mindex.index.nlevels == 2, mindex.index
+        assert mindex.loc[("two", "c"), "value2"] == 14

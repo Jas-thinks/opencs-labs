@@ -1,0 +1,1090 @@
+slug: book-ch07-data-cleaning
+title: "Ch 7 · Data Cleaning and Preparation"
+description: Finding and treating missing values, reshaping values with mapping, binning, deduplication and dummy variables, and taming text with string methods and regular expressions — following chapter 7 of Python for Data Analysis.
+
+lessons:
+  - slug: book-handling-missing-data
+    title: Handling Missing Data
+    objective: Detect missing values with isna/notna, decide what to drop with dropna (how, thresh, axis) and fill gaps with fillna, ffill and bfill without falling into the inplace trap.
+    summary: Book §7.1. How pandas represents missing values, how to count them, and the trade-offs between dropping rows and filling gaps.
+    estimated_minutes: 20
+    datasets: []
+    exercises: [book-missing-values-fill]
+    notebook_activity:
+      title: Handling missing data
+      intro_markdown: |
+        # Handling missing data
+
+        Companion notebook for *Python for Data Analysis* §7.1. Run each cell,
+        then change the thresholds and fill values and predict the result first.
+      cells:
+        - source: |
+            import numpy as np
+            import pandas as pd
+
+            float_data = pd.Series([1.2, -3.5, np.nan, 0.0])
+            float_data.isna()
+        - source: |
+            data = pd.DataFrame([[1.0, 6.5, 3.0], [1.0, np.nan, np.nan],
+                                 [np.nan, np.nan, np.nan], [np.nan, 6.5, 3.0]])
+            data.dropna(how="all")
+        - source: |
+            data.dropna(thresh=2)
+        - source: |
+            data.fillna({0: 0.5, 2: 0.0})
+        - source: |
+            data.ffill(limit=1)
+    content:
+      stages:
+        - key: explore
+          label: Explore
+          blocks:
+            - type: book_ref
+              chapter: 7
+              section: "7.1"
+              title: Handling Missing Data
+              page: 191
+              url: https://wesmckinney.com/book/data-cleaning.html
+            - type: markdown
+              text: |
+                Real datasets have holes: a sensor drops out, a survey question is
+                skipped, a join finds no partner. Before any analysis you need to
+                know **where** the holes are and **decide** what they mean.
+
+                pandas marks a missing value with a *sentinel* — usually the float
+                `NaN` — and almost every method (sums, means, counts) skips it by
+                default. That convenience is also a trap: a mean computed over
+                half the rows looks just as confident as one computed over all of them.
+            - type: code
+              source: |
+                import numpy as np
+                import pandas as pd
+
+                float_data = pd.Series([1.2, -3.5, np.nan, 0.0])
+                print(float_data.isna().tolist())
+                print("mean ignoring NaN:", float_data.mean())
+                print("count of real values:", float_data.count())
+            - type: output
+              kind: text
+              text: |
+                [False, False, True, False]
+                mean ignoring NaN: -0.7666666666666666
+                count of real values: 3
+
+        - key: understand
+          label: Understand
+          blocks:
+            - type: steps
+              items:
+                - title: One idea, several sentinels
+                  text: "`np.nan`, Python `None` and `pd.NA` all count as missing. In a float column `None` is converted to `NaN`."
+                - title: Detect
+                  text: "`isna()` / `notna()` return boolean masks of the same shape. `.isna().sum()` counts holes per column."
+                - title: Drop
+                  text: "`dropna()` removes any row with a hole; `how=\"all\"` only all-missing rows; `thresh=n` keeps rows with at least n real values; `axis=1` works on columns."
+                - title: Fill
+                  text: "`fillna(value)` or `fillna({col: value})` per column; `ffill()` / `bfill()` propagate neighbours, optionally with `limit=`."
+                - title: Methods return new objects
+                  text: Assign the result back (`df = df.dropna()`). Avoid `inplace=True` — it returns `None` and makes chains break.
+            - type: callout
+              variant: info
+              title: Book vs today
+              text: |
+                The book fills gaps with `df.fillna(method="ffill")`. That keyword is
+                deprecated and removed in pandas 3 — call `df.ffill()` or `df.bfill()`
+                directly. Also note that a text column holding `None` or `NaN` now has
+                the `str` dtype and still reports those entries through `isna()`.
+            - type: callout
+              variant: warning
+              title: NaN is not equal to anything
+              text: |
+                `np.nan == np.nan` is `False`, so `df[df["x"] == np.nan]` is always empty.
+                Always test for missingness with `isna()`.
+            - type: quiz
+              id: q-thresh
+              question: |
+                A DataFrame has 3 columns. Which rows survive `df.dropna(thresh=2)`?
+              options:
+                - text: Rows with at least 2 non-missing values
+                  correct: true
+                  explain: "`thresh` is the minimum number of real (non-NA) values a row needs to be kept."
+                - text: Rows with at most 2 missing values
+                  explain: With 3 columns that would also keep a row with only 1 real value, which `thresh=2` drops.
+                - text: The first 2 rows that contain no missing values
+                  explain: "`thresh` is a per-row count, not a number of rows to return."
+
+        - key: inspect
+          label: Inspect
+          blocks:
+            - type: markdown
+              text: |
+                A small table with every kind of gap. Count the holes per column and
+                per row before deciding anything.
+            - type: code
+              source: |
+                data = pd.DataFrame([[1.0, 6.5, 3.0], [1.0, np.nan, np.nan],
+                                     [np.nan, np.nan, np.nan], [np.nan, 6.5, 3.0]])
+                print(data)
+                print("missing per column:", data.isna().sum().tolist())
+                print("real values per row:", data.notna().sum(axis=1).tolist())
+            - type: output
+              kind: text
+              text: |2
+                     0    1    2
+                0  1.0  6.5  3.0
+                1  1.0  NaN  NaN
+                2  NaN  NaN  NaN
+                3  NaN  6.5  3.0
+                missing per column: [2, 2, 2]
+                real values per row: [3, 1, 0, 2]
+            - type: code
+              caption: Text columns keep None and NaN as missing too.
+              source: |
+                string_data = pd.Series(["aardvark", np.nan, None, "avocado"])
+                print(string_data.dtype, string_data.isna().tolist())
+            - type: output
+              kind: text
+              text: |
+                str [False, True, True, False]
+
+        - key: execute
+          label: Execute
+          blocks:
+            - type: code
+              caption: Three ways to drop — any hole, only empty rows, or a minimum count.
+              source: |
+                print(data.dropna())
+                print(data.dropna(how="all"))
+                print(data.dropna(thresh=2))
+            - type: output
+              kind: text
+              text: |2
+                     0    1    2
+                0  1.0  6.5  3.0
+                     0    1    2
+                0  1.0  6.5  3.0
+                1  1.0  NaN  NaN
+                3  NaN  6.5  3.0
+                     0    1    2
+                0  1.0  6.5  3.0
+                3  NaN  6.5  3.0
+            - type: code
+              caption: Drop columns instead of rows with axis=1.
+              source: |
+                data[4] = np.nan
+                print(data.dropna(axis=1, how="all").columns.tolist())
+            - type: output
+              kind: text
+              text: |
+                [0, 1, 2]
+            - type: code
+              caption: Fill with a different value per column.
+              source: |
+                print(data.fillna({0: 0.5, 2: 0.0}).drop(columns=4))
+            - type: output
+              kind: text
+              text: |2
+                     0    1    2
+                0  1.0  6.5  3.0
+                1  1.0  NaN  0.0
+                2  0.5  NaN  0.0
+                3  0.5  6.5  3.0
+            - type: code
+              caption: Carry the last valid observation forward, at most 2 steps.
+              source: |
+                rng = np.random.default_rng(12345)
+                df = pd.DataFrame(rng.standard_normal((6, 3)).round(2))
+                df.iloc[2:, 1] = np.nan
+                df.iloc[4:, 2] = np.nan
+                print(df.ffill(limit=2))
+            - type: output
+              kind: text
+              text: |2
+                      0     1     2
+                0 -1.42  1.26 -0.87
+                1 -0.26 -0.08 -0.74
+                2 -1.37 -0.08  0.36
+                3 -1.95 -0.08  0.97
+                4 -0.76   NaN  0.97
+                5 -0.06   NaN  0.97
+
+        - key: visualize
+          label: Visualize
+          blocks:
+            - type: code
+              caption: A missingness map — dark cells are holes.
+              source: |
+                import matplotlib.pyplot as plt
+
+                fig, ax = plt.subplots(figsize=(4, 3))
+                ax.imshow(df.isna().to_numpy(), cmap="Greys", aspect="auto")
+                ax.set_xlabel("column")
+                ax.set_ylabel("row")
+                ax.set_title("Missing values in df")
+                plt.show()
+            - type: chart
+              title: Missing values per column
+              caption: Counts of NaN in each column of df before filling.
+              spec:
+                type: bar
+                x: column
+                y: missing
+                data:
+                  - {column: "0", missing: 0}
+                  - {column: "1", missing: 4}
+                  - {column: "2", missing: 2}
+
+        - key: debug
+          label: Debug
+          blocks:
+            - type: debug
+              id: dbg-inplace-none
+              title: The DataFrame that vanished
+              prompt: |
+                The author wanted to drop incomplete rows and then report how many are
+                left, but the second line crashes. Fix the cleaning step.
+              setup: |
+                import numpy as np
+                import pandas as pd
+                df = pd.DataFrame({"a": [1.0, np.nan, 3.0], "b": [4.0, 5.0, np.nan]})
+              code: |
+                df = df.dropna(inplace=True)
+                n_rows = df.shape[0]
+                print(n_rows)
+              error: AttributeError
+              checks:
+                - id: rows
+                  description: one complete row remains
+                  code: assert n_rows == 1, n_rows
+              hints:
+                - "With `inplace=True` pandas methods return `None`."
+                - Either mutate in place without assigning, or (better) drop `inplace` and assign the returned object.
+              fix: |
+                df = df.dropna()
+                n_rows = df.shape[0]
+                print(n_rows)
+              explanation: dropna(inplace=True) returns None, so df was replaced by None. Assigning the returned DataFrame is the idiomatic fix.
+            - type: debug
+              id: dbg-nan-equality
+              title: Counting missing values with ==
+              prompt: |
+                This should count the missing temperatures, but it always reports 0.
+                Fix the mask.
+              setup: |
+                import numpy as np
+                import pandas as pd
+                temps = pd.Series([21.5, np.nan, 19.0, np.nan, 23.1])
+              code: |
+                n_missing = int((temps == np.nan).sum())
+                print(n_missing)
+              checks:
+                - id: count
+                  description: two values are missing
+                  code: assert n_missing == 2, n_missing
+              hints:
+                - "What does `np.nan == np.nan` evaluate to?"
+                - pandas has a dedicated method that returns True exactly where a value is missing.
+              fix: |
+                n_missing = int(temps.isna().sum())
+                print(n_missing)
+              explanation: NaN compares unequal to everything, including itself, so == never matches. isna() detects missing values correctly.
+
+        - key: practice
+          label: Practice
+          blocks:
+            - type: exercise
+              id: ex-sensor-gaps
+              title: Patch a sensor log
+              prompt: |
+                `log` has hourly readings with gaps. Produce:
+
+                * `missing` — a Series counting missing values per column.
+                * `kept` — `log` with rows that have fewer than 2 real values removed.
+                * `patched` — `kept` with `temp` forward-filled and `humidity` filled with its column mean (computed on `kept`).
+              setup: |
+                import numpy as np
+                import pandas as pd
+                log = pd.DataFrame({
+                    "temp": [20.1, np.nan, 21.0, np.nan, np.nan, 22.4],
+                    "humidity": [40.0, 42.0, np.nan, np.nan, 47.0, np.nan],
+                    "wind": [3.0, 2.5, 2.0, np.nan, 4.0, 3.5],
+                })
+              starter: |
+                missing = None  # TODO
+                kept = None     # TODO: thresh
+                patched = None  # TODO: ffill temp, mean-fill humidity
+                print(missing, kept, patched, sep="\n\n")
+              checks:
+                - id: missing
+                  description: missing counts are temp 3, humidity 3, wind 1
+                  code: |
+                    assert missing.to_dict() == {"temp": 3, "humidity": 3, "wind": 1}, missing
+                - id: kept
+                  description: row 3 (no real values) is dropped
+                  code: |
+                    assert list(kept.index) == [0, 1, 2, 4, 5], list(kept.index)
+                - id: patched
+                  description: no gaps remain in temp or humidity
+                  code: |
+                    assert patched["temp"].tolist() == [20.1, 20.1, 21.0, 21.0, 22.4]
+                    assert abs(patched.loc[2, "humidity"] - 43.0) < 1e-9, patched.loc[2, "humidity"]
+                    assert patched.isna().sum().sum() == 0
+              hints:
+                - "`log.isna().sum()` counts per column."
+                - "`dropna(thresh=2)` keeps rows with at least two real values."
+                - "Use `kept.fillna({\"humidity\": kept[\"humidity\"].mean()})` and then replace the temp column with `kept[\"temp\"].ffill()`."
+              solution: |
+                missing = log.isna().sum()
+                kept = log.dropna(thresh=2)
+                patched = kept.fillna({"humidity": kept["humidity"].mean()})
+                patched["temp"] = patched["temp"].ffill()
+                print(missing, kept, patched, sep="\n\n")
+            - type: checklist
+              items:
+                - I can count missing values per column and per row.
+                - I can choose between dropna with how, thresh and axis.
+                - I fill gaps with fillna, ffill or bfill and assign the result instead of using inplace.
+      takeaways:
+        - NaN, None and pd.NA are all treated as missing; test for them with isna(), never with ==.
+        - dropna's how, thresh and axis control exactly which rows or columns go.
+        - fillna accepts a scalar or a per-column dict; ffill() and bfill() replace the old method= keyword.
+        - Methods return new objects — assign the result rather than relying on inplace=True.
+      glossary:
+        - term: Sentinel value
+          definition: A special value (such as NaN) that stands for "no data" inside an array.
+        - term: Forward fill
+          definition: Replacing a missing value with the last valid value before it.
+
+  - slug: book-data-transformation
+    title: Data Transformation
+    objective: Remove duplicates, map and replace values, rename axis labels, bin continuous data, cap outliers, sample rows and build dummy variables.
+    summary: Book §7.2. The everyday transformations that turn raw columns into analysis-ready ones, ending with indicator variables for MovieLens genres.
+    estimated_minutes: 30
+    datasets: [movielens-1m]
+    exercises: [book-dedupe-and-bin]
+    notebook_activity:
+      title: Data transformation
+      intro_markdown: |
+        # Data transformation
+
+        Companion notebook for *Python for Data Analysis* §7.2. Each cell is one
+        transformation — change the inputs and predict the output before running.
+      cells:
+        - source: |
+            import numpy as np
+            import pandas as pd
+
+            data = pd.DataFrame({"k1": ["one", "two"] * 3 + ["two"],
+                                 "k2": [1, 1, 2, 3, 3, 4, 4]})
+            data.drop_duplicates()
+        - source: |
+            ages = [20, 22, 25, 27, 21, 23, 37, 31, 61, 45, 41, 32]
+            cats = pd.cut(ages, [18, 25, 35, 60, 100])
+            pd.Series(cats).value_counts(sort=False)
+        - source: |
+            rng = np.random.default_rng(12345)
+            sample = pd.DataFrame(rng.standard_normal((1000, 4)))
+            sample[(sample.abs() > 3).any(axis=1)]
+        - source: |
+            movies = pd.read_csv("/opt/opencs/datasets/movielens-1m/v1/movies.csv", nrows=200)
+            movies["genres"].str.get_dummies("|").sum().sort_values(ascending=False).head()
+    content:
+      stages:
+        - key: explore
+          label: Explore
+          blocks:
+            - type: book_ref
+              chapter: 7
+              section: "7.2"
+              title: Data Transformation
+              page: 197
+              url: https://wesmckinney.com/book/data-cleaning.html
+            - type: markdown
+              text: |
+                Once the holes are handled, the values themselves usually need work:
+                repeated records, inconsistent spellings, numbers that are more useful
+                as ranges, extreme readings, and categories that a model can only use
+                as 0/1 columns.
+
+                Each of these has a one-line pandas tool. Start with the simplest:
+                spotting rows that appear more than once.
+            - type: code
+              source: |
+                import numpy as np
+                import pandas as pd
+
+                data = pd.DataFrame({"k1": ["one", "two"] * 3 + ["two"],
+                                     "k2": [1, 1, 2, 3, 3, 4, 4]})
+                print(data.duplicated().tolist())
+                print(data.drop_duplicates())
+            - type: output
+              kind: text
+              text: |
+                [False, False, False, False, False, False, True]
+                    k1  k2
+                0  one   1
+                1  two   1
+                2  one   2
+                3  two   3
+                4  one   3
+                5  two   4
+
+        - key: understand
+          label: Understand
+          blocks:
+            - type: steps
+              items:
+                - title: Duplicates
+                  text: "`duplicated()` flags repeats; `drop_duplicates(subset=[...], keep=\"last\")` chooses which columns count and which copy survives."
+                - title: Map and replace
+                  text: "`Series.map(dict_or_func)` translates every value (unknown keys become NaN); `replace(old, new)` swaps only matching values."
+                - title: Rename labels
+                  text: "`df.rename(index=..., columns=...)` takes dicts or functions; `df.index.map(func)` builds a new index."
+                - title: Bin
+                  text: "`pd.cut` uses fixed edges (or n equal-width bins); `pd.qcut` uses quantiles so bins hold equal counts."
+                - title: Sample and encode
+                  text: "`df.sample(n)` or `df.take(rng.permutation(len(df)))` reorders rows; `pd.get_dummies` and `str.get_dummies` build 0/1 indicator columns."
+            - type: callout
+              variant: info
+              title: Book vs today
+              text: |
+                The book uses `np.random.permutation` and `np.random.randn`. Modern NumPy
+                prefers a seeded generator: `rng = np.random.default_rng(seed)` with
+                `rng.permutation`, `rng.standard_normal` and `rng.integers`. `pd.get_dummies`
+                now returns **bool** columns by default — pass `dtype=int` for 0/1.
+                `value_counts()` names its result `count`.
+            - type: quiz
+              id: q-cut-qcut
+              question: |
+                You want 4 bins that each contain (about) the same number of observations.
+                Which call do you use?
+              options:
+                - text: "pd.qcut(values, 4)"
+                  correct: true
+                  explain: qcut places edges at sample quantiles, so each bin gets roughly a quarter of the data.
+                - text: "pd.cut(values, 4)"
+                  explain: cut with an integer makes 4 equal-width bins; their counts depend on the distribution.
+                - text: "values.value_counts(bins=4, normalize=True)"
+                  explain: That counts values in equal-width bins; it does not balance the counts.
+
+        - key: inspect
+          label: Inspect
+          blocks:
+            - type: markdown
+              text: |
+                Mapping is the safest way to add a derived column from a lookup table.
+                Notice how inconsistent capitalisation would break it — so normalise first.
+            - type: code
+              source: |
+                food = pd.DataFrame({
+                    "food": ["bacon", "pulled pork", "bacon", "pastrami", "corned beef",
+                             "Bacon", "pastrami", "honey ham", "nova lox"],
+                    "ounces": [4, 3, 12, 6, 7.5, 8, 3, 5, 6],
+                })
+                meat_to_animal = {"bacon": "pig", "pulled pork": "pig", "pastrami": "cow",
+                                  "corned beef": "cow", "honey ham": "pig", "nova lox": "salmon"}
+                food["animal"] = food["food"].str.lower().map(meat_to_animal)
+                print(food)
+            - type: output
+              kind: text
+              text: |2
+                          food  ounces  animal
+                0        bacon     4.0     pig
+                1  pulled pork     3.0     pig
+                2        bacon    12.0     pig
+                3     pastrami     6.0     cow
+                4  corned beef     7.5     cow
+                5        Bacon     8.0     pig
+                6     pastrami     3.0     cow
+                7    honey ham     5.0     pig
+                8     nova lox     6.0  salmon
+            - type: code
+              caption: replace swaps sentinel codes for NaN; rename uses a function on labels.
+              source: |
+                readings = pd.Series([1.0, -999.0, 2.0, -999.0, -1000.0, 3.0])
+                print(readings.replace([-999, -1000], np.nan).tolist())
+                frame = pd.DataFrame(np.arange(12).reshape((3, 4)),
+                                     index=["Ohio", "Colorado", "New York"],
+                                     columns=["one", "two", "three", "four"])
+                print(frame.rename(index=lambda x: x[:4].upper(), columns=str.upper))
+            - type: output
+              kind: text
+              text: |
+                [1.0, nan, 2.0, nan, nan, 3.0]
+                      ONE  TWO  THREE  FOUR
+                OHIO    0    1      2     3
+                COLO    4    5      6     7
+                NEW     8    9     10    11
+
+        - key: execute
+          label: Execute
+          blocks:
+            - type: code
+              caption: Bin ages with cut, add labels, and count each bin.
+              source: |
+                ages = [20, 22, 25, 27, 21, 23, 37, 31, 61, 45, 41, 32]
+                bins = [18, 25, 35, 60, 100]
+                age_groups = pd.cut(ages, bins, labels=["Youth", "YoungAdult", "MiddleAged", "Senior"])
+                print(pd.Series(age_groups).value_counts(sort=False))
+                print(pd.cut(ages, bins).categories[0])
+            - type: output
+              kind: text
+              text: |
+                Youth         5
+                YoungAdult    3
+                MiddleAged    3
+                Senior        1
+                Name: count, dtype: int64
+                (18, 25]
+            - type: code
+              caption: qcut gives equal-count bins on random data.
+              source: |
+                rng = np.random.default_rng(12345)
+                draws = rng.standard_normal(1000)
+                quartiles = pd.qcut(draws, 4, labels=["Q1", "Q2", "Q3", "Q4"])
+                print(pd.Series(quartiles).value_counts(sort=False).tolist())
+            - type: output
+              kind: text
+              text: |
+                [250, 250, 250, 250]
+            - type: code
+              caption: Find rows with an extreme value, then cap everything to the range [-3, 3].
+              source: |
+                sample = pd.DataFrame(rng.standard_normal((1000, 4)))
+                print("rows with |x| > 3:", int((sample.abs() > 3).any(axis=1).sum()))
+                capped = sample.where(sample.abs() <= 3, np.sign(sample) * 3)
+                print(capped.max().round(2).tolist(), capped.min().round(2).tolist())
+            - type: output
+              kind: text
+              text: |
+                rows with |x| > 3: 12
+                [3.0, 3.0, 3.0, 3.0] [-2.84, -3.0, -3.0, -2.97]
+            - type: code
+              caption: Shuffle rows with a permutation, or draw a random sample.
+              source: |
+                df = pd.DataFrame(np.arange(5 * 4).reshape((5, 4)))
+                order = rng.permutation(5)
+                print(order.tolist(), df.take(order).index.tolist())
+                print(df.sample(n=3, random_state=0).index.tolist())
+            - type: output
+              kind: text
+              text: |
+                [3, 4, 1, 2, 0] [3, 4, 1, 2, 0]
+                [2, 0, 1]
+            - type: code
+              caption: Indicator variables — from a key column, and from MovieLens's pipe-separated genres.
+              source: |
+                keys = pd.DataFrame({"key": ["b", "b", "a", "c", "a", "b"], "data1": range(6)})
+                print(keys[["data1"]].join(pd.get_dummies(keys["key"], prefix="key", dtype=int)))
+
+                movies = pd.read_csv("/opt/opencs/datasets/movielens-1m/v1/movies.csv", nrows=200)
+                genres = movies["genres"].str.get_dummies("|")
+                print(genres.shape)
+                print(genres.sum().sort_values(ascending=False).head(3))
+            - type: output
+              kind: text
+              text: |2
+                   data1  key_a  key_b  key_c
+                0      0      0      1      0
+                1      1      0      1      0
+                2      2      1      0      0
+                3      3      0      0      1
+                4      4      1      0      0
+                5      5      0      1      0
+                (200, 17)
+                Drama      94
+                Comedy     57
+                Romance    33
+                dtype: int64
+
+        - key: visualize
+          label: Visualize
+          blocks:
+            - type: code
+              caption: Genre counts in the first 200 MovieLens titles.
+              source: |
+                import matplotlib.pyplot as plt
+
+                ax = genres.sum().sort_values().plot.barh(figsize=(5, 4), title="Movies per genre (first 200)")
+                ax.set_xlabel("movies")
+                plt.tight_layout()
+                plt.show()
+            - type: chart
+              title: Age groups from pd.cut
+              caption: The four labelled bins from the Execute stage.
+              spec:
+                type: bar
+                x: group
+                y: people
+                data:
+                  - {group: Youth, people: 5}
+                  - {group: YoungAdult, people: 3}
+                  - {group: MiddleAged, people: 3}
+                  - {group: Senior, people: 1}
+
+        - key: debug
+          label: Debug
+          blocks:
+            - type: debug
+              id: dbg-map-case
+              title: A lookup that misses rows
+              prompt: |
+                Every food should get an animal, but some rows come out as NaN.
+                Fix the mapping so no animal is missing.
+              setup: |
+                import pandas as pd
+                food = pd.DataFrame({"food": ["bacon", "Pastrami", "BACON", "nova lox"]})
+                meat_to_animal = {"bacon": "pig", "pastrami": "cow", "nova lox": "salmon"}
+              code: |
+                food["animal"] = food["food"].map(meat_to_animal)
+                print(food)
+              checks:
+                - id: no-missing
+                  description: every row has an animal
+                  code: assert food["animal"].notna().all(), food
+                - id: values
+                  description: animals are pig, cow, pig, salmon
+                  code: assert food["animal"].tolist() == ["pig", "cow", "pig", "salmon"], food["animal"].tolist()
+              hints:
+                - "`map` with a dict gives NaN for any value that is not exactly a key."
+                - Normalise the text (for example to lower case) before mapping.
+              fix: |
+                food["animal"] = food["food"].str.lower().map(meat_to_animal)
+                print(food)
+              explanation: Dictionary lookups are case-sensitive; "Pastrami" and "BACON" are not keys. Lower-casing first makes every value match.
+            - type: debug
+              id: dbg-dedupe-unassigned
+              title: Duplicates that won't go away
+              prompt: |
+                The author removes duplicate customers by `email`, keeping the **last**
+                record, but the table still has 5 rows. Fix it.
+              setup: |
+                import pandas as pd
+                customers = pd.DataFrame({
+                    "email": ["a@x.com", "b@x.com", "a@x.com", "c@x.com", "b@x.com"],
+                    "plan": ["free", "free", "pro", "free", "pro"],
+                })
+              code: |
+                customers.drop_duplicates(subset=["email"], keep="last")
+                n_customers = len(customers)
+                print(customers)
+              checks:
+                - id: rows
+                  description: three unique customers remain
+                  code: assert n_customers == 3, n_customers
+                - id: last
+                  description: the latest plan is kept for a@x.com
+                  code: assert customers.set_index("email").loc["a@x.com", "plan"] == "pro"
+              hints:
+                - "`drop_duplicates` returns a new DataFrame; it does not change `customers`."
+                - Assign the result back to `customers`.
+              fix: |
+                customers = customers.drop_duplicates(subset=["email"], keep="last")
+                n_customers = len(customers)
+                print(customers)
+              explanation: Like most pandas methods, drop_duplicates returns a new object. The result was thrown away, so the original table was unchanged.
+
+        - key: practice
+          label: Practice
+          blocks:
+            - type: exercise
+              id: ex-income-bands
+              title: Income bands and indicators
+              prompt: |
+                From `people`:
+
+                * `bands` — `pd.cut` of `income` with edges `[0, 30, 60, 120]` and labels `low`, `mid`, `high`.
+                * `band_counts` — counts per band in label order (`value_counts(sort=False)`).
+                * `dummies` — `pd.get_dummies(bands, dtype=int)`, a 0/1 DataFrame with columns `low`, `mid`, `high`.
+              setup: |
+                import pandas as pd
+                people = pd.DataFrame({"income": [12, 45, 80, 33, 59, 110, 25, 61]})
+              starter: |
+                bands = None        # TODO
+                band_counts = None  # TODO
+                dummies = None      # TODO
+                print(band_counts, dummies, sep="\n\n")
+              checks:
+                - id: counts
+                  description: two low, three mid, three high
+                  code: |
+                    assert band_counts.tolist() == [2, 3, 3], band_counts
+                    assert [str(i) for i in band_counts.index] == ["low", "mid", "high"]
+                - id: dummies
+                  description: dummies has one 1 per row and integer dtype
+                  code: |
+                    assert list(dummies.columns) == ["low", "mid", "high"], list(dummies.columns)
+                    assert (dummies.sum(axis=1) == 1).all()
+                    assert dummies["high"].tolist() == [0, 0, 1, 0, 0, 1, 0, 1]
+              hints:
+                - "`pd.cut(people[\"income\"], [0, 30, 60, 120], labels=[...])`."
+                - "`bands.value_counts(sort=False)` keeps the category order."
+              solution: |
+                bands = pd.cut(people["income"], [0, 30, 60, 120], labels=["low", "mid", "high"])
+                band_counts = bands.value_counts(sort=False)
+                dummies = pd.get_dummies(bands, dtype=int)
+                print(band_counts, dummies, sep="\n\n")
+            - type: checklist
+              items:
+                - I can remove duplicates using a subset of columns and choose which copy to keep.
+                - I can map values through a dict and replace sentinel codes.
+                - I can bin data with cut and qcut and count the bins.
+                - I can build indicator columns with get_dummies and str.get_dummies.
+      takeaways:
+        - duplicated and drop_duplicates (with subset and keep) find and remove repeated records.
+        - map translates values through a dict or function; replace swaps specific values such as sentinel codes.
+        - cut uses fixed edges, qcut uses quantiles; both return Categoricals you can count.
+        - Seeded generators (default_rng) make shuffles, samples and simulated outliers reproducible.
+        - get_dummies and str.get_dummies turn categories into indicator columns for modelling.
+      glossary:
+        - term: Discretization
+          definition: Converting a continuous variable into a set of intervals (bins).
+        - term: Dummy variable
+          definition: A 0/1 indicator column marking whether a row belongs to a category.
+        - term: Permutation
+          definition: A random reordering of positions, used to shuffle rows.
+
+  - slug: book-string-manipulation
+    title: String Manipulation
+    objective: Clean text with built-in string methods, match patterns with regular expressions, and apply both to whole Series with the vectorised .str accessor.
+    summary: Book §7.3. From split and strip to compiled regular expressions with groups, and the .str methods that handle missing values for you.
+    estimated_minutes: 25
+    datasets: []
+    exercises: [book-email-regex]
+    notebook_activity:
+      title: String manipulation
+      intro_markdown: |
+        # String manipulation
+
+        Companion notebook for *Python for Data Analysis* §7.3. Edit the patterns
+        and the sample text, and predict the matches before running each cell.
+      cells:
+        - source: |
+            val = "a,b,  guido"
+            pieces = [x.strip() for x in val.split(",")]
+            "::".join(pieces)
+        - source: |
+            import re
+
+            text = "foo    bar\t baz  \tqux"
+            re.split(r"\s+", text)
+        - source: |
+            pattern = r"([A-Z0-9._%+-]+)@([A-Z0-9.-]+)\.([A-Z]{2,4})"
+            regex = re.compile(pattern, flags=re.IGNORECASE)
+            regex.findall("Dave dave@google.com\nSteve steve@gmail.com")
+        - source: |
+            import numpy as np
+            import pandas as pd
+
+            data = pd.Series({"Dave": "dave@google.com", "Steve": "steve@gmail.com",
+                              "Rob": "rob@gmail.com", "Wes": np.nan})
+            data.str.extract(pattern, flags=re.IGNORECASE)
+    content:
+      stages:
+        - key: explore
+          label: Explore
+          blocks:
+            - type: book_ref
+              chapter: 7
+              section: "7.3"
+              title: String Manipulation
+              page: 211
+              url: https://wesmckinney.com/book/data-cleaning.html
+            - type: markdown
+              text: |
+                A huge share of cleaning work is text: stray whitespace, inconsistent
+                separators, codes buried inside longer strings. Python's built-in
+                string methods handle the simple cases; **regular expressions**
+                describe patterns ("something, an @, a domain") for the rest.
+
+                pandas then lifts both onto entire columns through the `.str`
+                accessor, which also skips missing values instead of crashing.
+            - type: code
+              source: |
+                val = "a,b,  guido"
+                pieces = [x.strip() for x in val.split(",")]
+                print(pieces)
+                print("::".join(pieces))
+                print("guido" in val, val.find(":"), val.count(","))
+            - type: output
+              kind: text
+              text: |
+                ['a', 'b', 'guido']
+                a::b::guido
+                True -1 2
+
+        - key: understand
+          label: Understand
+          blocks:
+            - type: steps
+              items:
+                - title: Built-in methods
+                  text: "`split`, `strip`, `join`, `replace`, `count`; use `in` or `find` (returns -1) rather than `index` (raises) to search."
+                - title: Compile a pattern
+                  text: "`re.compile(pattern, flags=re.IGNORECASE)` builds a reusable regex object. Write patterns as raw strings `r\"...\"`."
+                - title: Search, match, findall
+                  text: "`search` finds the first match anywhere, `match` only at the start, `findall` every match; `sub` replaces matches."
+                - title: Groups
+                  text: Parentheses capture parts of a match. With groups, `findall` returns tuples and `m.groups()` gives the pieces.
+                - title: Vectorised .str
+                  text: "`s.str.contains`, `s.str.extract`, `s.str.split`, `s.str[:5]` apply to each element and leave NaN as missing."
+            - type: callout
+              variant: info
+              title: Book vs today
+              text: |
+                In the book, text columns are `object` dtype and `str.contains` on a
+                missing value gives `NaN`. In pandas 3 text columns use the `str` dtype,
+                and boolean `.str` methods return `False` for missing entries, so the
+                result is a plain bool mask you can filter with directly.
+            - type: quiz
+              id: q-match-search
+              question: |
+                `regex = re.compile(r"\d+")`. What does `regex.match("abc 123")` return?
+              options:
+                - text: None
+                  correct: true
+                  explain: "`match` only succeeds at the start of the string, and \"abc\" is not digits."
+                - text: A match object for "123"
+                  explain: That is what `regex.search` would return — it scans the whole string.
+                - text: '["123"]'
+                  explain: A list of all matches comes from `findall`.
+
+        - key: inspect
+          label: Inspect
+          blocks:
+            - type: markdown
+              text: |
+                Split on any run of whitespace with a regex, then try the email pattern
+                with and without capture groups.
+            - type: code
+              source: |
+                import re
+
+                text = "foo    bar\t baz  \tqux"
+                print(re.split(r"\s+", text))
+                print(re.compile(r"\s+").findall(text))
+            - type: output
+              kind: text
+              text: |
+                ['foo', 'bar', 'baz', 'qux']
+                ['    ', '\t ', '  \t']
+            - type: code
+              caption: The email pattern from the book, case-insensitive.
+              source: |
+                text = """Dave dave@google.com
+                Steve steve@gmail.com
+                Rob rob@gmail.com
+                Ryan ryan@yahoo.com"""
+                pattern = r"[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,4}"
+                regex = re.compile(pattern, flags=re.IGNORECASE)
+                print(regex.findall(text))
+                m = regex.search(text)
+                print(m.start(), m.end(), text[m.start():m.end()])
+                print(regex.match(text))
+            - type: output
+              kind: text
+              text: |
+                ['dave@google.com', 'steve@gmail.com', 'rob@gmail.com', 'ryan@yahoo.com']
+                5 20 dave@google.com
+                None
+
+        - key: execute
+          label: Execute
+          blocks:
+            - type: code
+              caption: sub replaces every match.
+              source: |
+                print(regex.sub("REDACTED", text))
+            - type: output
+              kind: text
+              text: |
+                Dave REDACTED
+                Steve REDACTED
+                Rob REDACTED
+                Ryan REDACTED
+            - type: code
+              caption: Capture groups split each address into username, domain and suffix.
+              source: |
+                pattern = r"([A-Z0-9._%+-]+)@([A-Z0-9.-]+)\.([A-Z]{2,4})"
+                regex = re.compile(pattern, flags=re.IGNORECASE)
+                print(regex.match("wesm@bright.net").groups())
+                print(regex.findall(text)[:2])
+                print(regex.sub(r"Username: \1, Domain: \2, Suffix: \3", "rob@gmail.com"))
+            - type: output
+              kind: text
+              text: |
+                ('wesm', 'bright', 'net')
+                [('dave', 'google', 'com'), ('steve', 'gmail', 'com')]
+                Username: rob, Domain: gmail, Suffix: com
+            - type: code
+              caption: Vectorised string methods on a Series with a missing value.
+              source: |
+                import numpy as np
+                import pandas as pd
+
+                data = pd.Series({"Dave": "dave@google.com", "Steve": "steve@gmail.com",
+                                  "Rob": "rob@gmail.com", "Wes": np.nan})
+                print(data.str.contains("gmail").tolist())
+                print(data.str[:5].tolist())
+                print(data.str.upper().isna().sum(), "missing after upper()")
+            - type: output
+              kind: text
+              text: |
+                [False, True, True, False]
+                ['dave@', 'steve', 'rob@g', nan]
+                1 missing after upper()
+            - type: code
+              caption: str.extract turns capture groups into columns.
+              source: |
+                parts = data.str.extract(pattern, flags=re.IGNORECASE)
+                parts.columns = ["user", "domain", "suffix"]
+                print(parts)
+            - type: output
+              kind: text
+              text: |2
+                        user  domain suffix
+                Dave    dave  google    com
+                Steve  steve   gmail    com
+                Rob      rob   gmail    com
+                Wes      NaN     NaN    NaN
+
+        - key: visualize
+          label: Visualize
+          blocks:
+            - type: code
+              caption: Which email providers appear in a small address list?
+              source: |
+                import matplotlib.pyplot as plt
+
+                emails = pd.Series(["ann@gmail.com", "bo@yahoo.com", "cy@gmail.com",
+                                    "di@outlook.com", "ed@gmail.com", np.nan, "fa@yahoo.com"])
+                providers = emails.str.extract(r"@([a-z]+)\.", expand=False).value_counts()
+                ax = providers.plot.bar(title="Addresses per provider", rot=0)
+                ax.set_ylabel("addresses")
+                plt.show()
+            - type: chart
+              title: Addresses per provider
+              caption: Counts extracted with str.extract (the missing address is skipped).
+              spec:
+                type: bar
+                x: provider
+                y: addresses
+                data:
+                  - {provider: gmail, addresses: 3}
+                  - {provider: yahoo, addresses: 2}
+                  - {provider: outlook, addresses: 1}
+
+        - key: debug
+          label: Debug
+          blocks:
+            - type: debug
+              id: dbg-case-regex
+              title: A regex that finds nothing
+              prompt: |
+                This should find all three addresses, but `found` is empty. Fix the
+                compile step (keep the pattern itself as it is).
+              setup: |
+                import re
+                text = "Contact: Dave dave@google.com, Steve steve@gmail.com, Rob rob@gmail.com"
+              code: |
+                regex = re.compile(r"[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,4}")
+                found = regex.findall(text)
+                print(found)
+              checks:
+                - id: three
+                  description: three addresses found
+                  code: assert found == ["dave@google.com", "steve@gmail.com", "rob@gmail.com"], found
+              hints:
+                - The character classes only contain upper-case letters.
+                - "`re.compile` accepts `flags=`."
+              fix: |
+                regex = re.compile(r"[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,4}", flags=re.IGNORECASE)
+                found = regex.findall(text)
+                print(found)
+              explanation: The pattern only allows upper-case letters; the addresses are lower case. re.IGNORECASE makes the classes match either case.
+            - type: debug
+              id: dbg-extract-groups
+              title: extract with no groups
+              prompt: |
+                The author wants a Series of order numbers (the digits after `#`), but
+                `str.extract` raises an error. Fix the pattern.
+              setup: |
+                import pandas as pd
+                notes = pd.Series(["order #123 shipped", "refund #4501", "order #77 delayed"])
+              code: |
+                order_ids = notes.str.extract(r"#\d+", expand=False)
+                print(order_ids)
+              error: ValueError
+              checks:
+                - id: ids
+                  description: order ids are 123, 4501, 77
+                  code: assert order_ids.tolist() == ["123", "4501", "77"], order_ids.tolist()
+              hints:
+                - "`str.extract` returns what is inside capture groups `( )`."
+                - Put parentheses around the part you want to keep — just the digits.
+              fix: |
+                order_ids = notes.str.extract(r"#(\d+)", expand=False)
+                print(order_ids)
+              explanation: str.extract needs at least one capture group; without one it raises "pattern contains no capture groups". Grouping the digits extracts exactly them.
+
+        - key: practice
+          label: Practice
+          blocks:
+            - type: exercise
+              id: ex-clean-cities
+              title: Tidy a messy city column
+              prompt: |
+                `raw` holds city names typed by hand. Create:
+
+                * `clean` — each entry stripped of surrounding whitespace and in title case (missing stays missing).
+                * `n_san` — how many cleaned cities start with `"San "` (an int).
+                * `codes` — a Series of the two-letter state codes extracted from the text after the comma (NaN where none).
+              setup: |
+                import numpy as np
+                import pandas as pd
+                raw = pd.Series(["  san francisco, CA", "new york, NY ", np.nan,
+                                 "SAN DIEGO,CA", "austin", " san jose , ca"])
+              starter: |
+                clean = None  # TODO
+                n_san = None  # TODO
+                codes = None  # TODO
+                print(clean, n_san, codes, sep="\n\n")
+              checks:
+                - id: clean
+                  description: clean has stripped, title-cased names and keeps NaN
+                  code: |
+                    assert clean.iloc[0] == "San Francisco, Ca", clean.iloc[0]
+                    assert clean.isna().sum() == 1
+                - id: san
+                  description: three cities start with San
+                  code: assert n_san == 3, n_san
+                - id: codes
+                  description: codes are CA, NY, NaN, CA, NaN, CA (upper case)
+                  code: |
+                    assert codes.fillna("-").tolist() == ["CA", "NY", "-", "CA", "-", "CA"], codes.tolist()
+              hints:
+                - "Chain `.str.strip().str.title()`."
+                - "`clean.str.startswith(\"San \").sum()` counts matches (missing counts as False)."
+                - "Extract with `r\",\\s*([A-Za-z]{2})\"` and `expand=False`, then `.str.upper()`."
+              solution: |
+                clean = raw.str.strip().str.title()
+                n_san = int(clean.str.startswith("San ").sum())
+                codes = raw.str.extract(r",\s*([A-Za-z]{2})", expand=False).str.upper()
+                print(clean, n_san, codes, sep="\n\n")
+            - type: checklist
+              items:
+                - I can split, strip and join strings and search them without exceptions.
+                - I can compile a regex and use search, match, findall and sub with groups.
+                - I can apply string methods and regexes to a whole Series with .str, including missing values.
+      takeaways:
+        - Built-in str methods (split, strip, join, replace, find, count) cover most simple cleaning.
+        - Compile regular expressions once; use search, match, findall and sub, and capture groups to pull out parts.
+        - The .str accessor vectorises string methods over a Series and propagates missing values.
+        - str.extract turns capture groups into columns; str.contains returns a mask for filtering.
+      glossary:
+        - term: Regular expression
+          definition: A mini-language for describing text patterns, used by Python's re module.
+        - term: Capture group
+          definition: A parenthesised part of a regex whose matched text can be retrieved separately.
+        - term: Vectorised string method
+          definition: A .str method that applies a string operation to every element of a Series.

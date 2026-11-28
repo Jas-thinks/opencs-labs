@@ -1,0 +1,71 @@
+slug: book-multiindex-sales
+title: Sales by Region and Quarter
+topic: "Book Ch 8 · Data wrangling"
+difficulty: Easy
+position: 1081
+estimated_minutes: 15
+datasets: []
+related_lesson: book-hierarchical-indexing
+objective: Build a two-level index, select from it partially, reshape it with unstack and summarise by level.
+instructions:
+  markdown: |
+    The starter code has a flat `sales` table (adapted from *Python for Data Analysis* §8.1). Produce:
+
+    * `indexed` — `sales` indexed by `region` then `quarter` (in that order), sorted by the index.
+    * `east` — the `revenue` Series for the `east` region only, indexed by `quarter`.
+    * `wide` — a DataFrame of `revenue` with one row per region and one column per quarter.
+    * `by_quarter` — a Series of total `revenue` per quarter (index = quarter), computed with `groupby(level=...)`.
+starter_notebook:
+  intro_markdown: |
+    # Sales by region and quarter
+
+    Move columns into a MultiIndex, then slice and reshape it.
+  cells:
+    - source: |
+        import pandas as pd
+
+        sales = pd.DataFrame({
+            "region": ["west", "east", "west", "east", "north", "north", "east", "west"],
+            "quarter": ["Q1", "Q1", "Q2", "Q2", "Q1", "Q2", "Q3", "Q3"],
+            "revenue": [120, 95, 130, 105, 60, 72, 110, 125],
+        })
+    - source: |
+        indexed = None     # TODO: set_index on region, quarter and sort
+        east = None        # TODO: revenue for east only
+        wide = None        # TODO: unstack the quarter level
+        by_quarter = None  # TODO: total revenue per quarter
+        print(indexed, east, wide, by_quarter, sep="\n\n")
+hints:
+  - "`sales.set_index([\"region\", \"quarter\"]).sort_index()` builds the sorted MultiIndex."
+  - "Selecting an outer label (`indexed.loc[\"east\", \"revenue\"]`) drops that level."
+  - "`indexed[\"revenue\"].unstack(\"quarter\")` and `indexed[\"revenue\"].groupby(level=\"quarter\").sum()`."
+solution_code: |
+  indexed = sales.set_index(["region", "quarter"]).sort_index()
+  east = indexed.loc["east", "revenue"]
+  wide = indexed["revenue"].unstack("quarter")
+  by_quarter = indexed["revenue"].groupby(level="quarter").sum()
+evaluation:
+  type: python_assertions
+  timeout_seconds: 30
+  tests:
+    - id: indexed
+      description: indexed has the levels region, quarter and is sorted
+      sample: true
+      code: |
+        assert list(indexed.index.names) == ["region", "quarter"], indexed.index.names
+        assert indexed.index.is_monotonic_increasing
+    - id: east
+      description: east is the east revenue by quarter
+      code: |
+        assert east.to_dict() == {"Q1": 95, "Q2": 105, "Q3": 110}, east.to_dict()
+    - id: wide
+      description: wide is 3 regions × 3 quarters with NaN for north Q3
+      code: |
+        import math
+        assert wide.shape == (3, 3), wide.shape
+        assert math.isnan(wide.loc["north", "Q3"])
+        assert wide.loc["west", "Q2"] == 130
+    - id: by_quarter
+      description: by_quarter totals are 275, 307, 235
+      code: |
+        assert by_quarter.to_dict() == {"Q1": 275, "Q2": 307, "Q3": 235}, by_quarter.to_dict()

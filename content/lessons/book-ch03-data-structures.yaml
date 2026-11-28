@@ -1,0 +1,1319 @@
+slug: book-ch03-data-structures
+title: "Ch 3 · Built-in Data Structures, Functions and Files"
+description: Tuples, lists, dicts and sets, comprehensions, writing functions and generators, handling errors, and reading and writing files — following chapter 3 of Python for Data Analysis.
+
+lessons:
+  - slug: book-tuples-lists-dicts-sets
+    title: Tuples, lists, dicts and sets
+    objective: Choose the right built-in container, unpack and slice sequences, group data with dicts and write list, set and dict comprehensions.
+    summary: Book §3.1. Tuple unpacking, list methods and slicing, sorted/zip/enumerate/reversed, dict methods and grouping with setdefault and defaultdict, set operations and comprehensions.
+    estimated_minutes: 30
+    datasets: []
+    exercises: [book-word-index]
+    notebook_activity:
+      title: Built-in data structures
+      intro_markdown: |
+        # Tuples, lists, dicts and sets
+
+        Companion notebook for *Python for Data Analysis* §3.1. Change the data and
+        predict each result before re-running.
+      cells:
+        - source: |
+            values = 1, 2, 3, 4, 5
+            a, b, *rest = values
+            print(a, b, rest)
+        - source: |
+            seq = [7, 2, 3, 7, 5, 6, 0, 1]
+            print(seq[1:5], seq[-4:], seq[::-1])
+        - source: |
+            words = ["apple", "bat", "bar", "atom", "book"]
+            by_letter = {}
+            for word in words:
+                by_letter.setdefault(word[0], []).append(word)
+            print(by_letter)
+        - source: |
+            strings = ["a", "as", "bat", "car", "dove", "python"]
+            print([x.upper() for x in strings if len(x) > 2], {len(x) for x in strings})
+    content:
+      stages:
+        - key: explore
+          label: Explore
+          blocks:
+            - type: book_ref
+              chapter: 3
+              section: "3.1"
+              title: Data Structures and Sequences
+              page: 51
+              url: https://wesmckinney.com/book/python-builtin.html
+            - type: markdown
+              text: |
+                Before pandas, there are four containers you will use every day. A
+                **tuple** is a fixed bundle of values, a **list** is a growable sequence,
+                a **dict** maps keys to values, and a **set** holds unique items.
+
+                Much of data wrangling is moving data between these shapes — and
+                unpacking is the quickest way to pull values back out.
+            - type: code
+              source: |
+                tup = 4, 5, 6
+                a, b, c = tup
+                print(tup, b)
+
+                seq = [(1, 2, 3), (4, 5, 6), (7, 8, 9)]
+                for a, b, c in seq:
+                    print(f"a={a}, b={b}, c={c}")
+            - type: output
+              kind: text
+              text: |
+                (4, 5, 6) 5
+                a=1, b=2, c=3
+                a=4, b=5, c=6
+                a=7, b=8, c=9
+
+        - key: understand
+          label: Understand
+          blocks:
+            - type: steps
+              items:
+                - title: Tuple — fixed and hashable
+                  text: Can't be changed after creation, so it can be a dict key or set member. Commas make the tuple; parentheses just group.
+                - title: List — ordered and mutable
+                  text: append, insert, pop, remove, sort and slicing. Slices are half-open — `seq[1:5]` takes positions 1, 2, 3, 4.
+                - title: Dict — key to value
+                  text: Fast lookup by key; keys must be hashable (str, int, tuple). get, pop, update, keys, values and items cover most needs.
+                - title: Set — unique members
+                  text: Union `|`, intersection `&`, difference `-`, symmetric difference `^`. Great for "which values appear?"
+                - title: Comprehensions
+                  text: "`[expr for x in items if cond]` builds a list in one readable line; braces give a set or dict."
+            - type: callout
+              variant: info
+              title: Book vs today
+              text: |
+                The book was written for Python 3.6 and calls dicts unordered. Since
+                Python 3.7, dicts are guaranteed to **keep insertion order**, so printing a
+                dict or looping over it follows the order you added keys. Sets are still
+                unordered.
+            - type: quiz
+              id: q-hashable
+              question: Which of these can be used as a dictionary key?
+              options:
+                - text: "(1, 2, 3)"
+                  correct: true
+                  explain: A tuple of immutable values is hashable, so it can be a key.
+                - text: "[1, 2, 3]"
+                  explain: Lists are mutable and therefore unhashable — using one as a key raises TypeError.
+                - text: "{1, 2, 3}"
+                  explain: Sets are mutable too. Use frozenset if you need a set-like key.
+
+        - key: inspect
+          label: Inspect
+          blocks:
+            - type: markdown
+              text: |
+                Star-unpacking, swapping and tuple arithmetic. Try `a, *middle, z = values`.
+            - type: code
+              source: |
+                values = 1, 2, 3, 4, 5
+                a, b, *rest = values
+                print(a, b, rest)
+
+                a, b = 1, 2
+                b, a = a, b
+                print(a, b)
+                print(tuple("foo"), (1, 2) + ("bar",), ("foo",) * 2)
+            - type: output
+              kind: text
+              text: |
+                1 2 [3, 4, 5]
+                2 1
+                ('f', 'o', 'o') (1, 2, 'bar') ('foo', 'foo')
+            - type: code
+              caption: List methods change the list in place; slices make new lists.
+              source: |
+                b_list = ["foo", "peekaboo", "baz"]
+                b_list.append("dwarf")
+                b_list.insert(1, "red")
+                removed = b_list.pop(2)
+                print(b_list, removed)
+
+                seq = [7, 2, 3, 7, 5, 6, 0, 1]
+                print(seq[1:5], seq[:3], seq[-4:])
+                print(seq[::2], seq[::-1])
+
+                b = ["saw", "small", "He", "foxes", "six"]
+                b.sort(key=len)
+                print(b)
+            - type: output
+              kind: text
+              text: |
+                ['foo', 'red', 'baz', 'dwarf'] peekaboo
+                [2, 3, 7, 5] [7, 2, 3] [5, 6, 0, 1]
+                [7, 3, 5, 0] [1, 0, 6, 5, 7, 3, 2, 7]
+                ['He', 'saw', 'six', 'small', 'foxes']
+
+        - key: execute
+          label: Execute
+          blocks:
+            - type: code
+              caption: The sequence helpers — enumerate, sorted, zip (and unzip) and reversed.
+              source: |
+                some_list = ["foo", "bar", "baz"]
+                mapping = {v: i for i, v in enumerate(some_list)}
+                print(mapping)
+                print(sorted("horse race"))
+
+                seq1 = ["foo", "bar", "baz"]
+                seq2 = ["one", "two", "three"]
+                print(list(zip(seq1, seq2)))
+
+                pitchers = [("Nolan", "Ryan"), ("Roger", "Clemens"), ("Curt", "Schilling")]
+                first_names, last_names = zip(*pitchers)
+                print(first_names, last_names)
+                print(list(reversed(range(5))))
+            - type: output
+              kind: text
+              text: |
+                {'foo': 0, 'bar': 1, 'baz': 2}
+                [' ', 'a', 'c', 'e', 'e', 'h', 'o', 'r', 'r', 's']
+                [('foo', 'one'), ('bar', 'two'), ('baz', 'three')]
+                ('Nolan', 'Roger', 'Curt') ('Ryan', 'Clemens', 'Schilling')
+                [4, 3, 2, 1, 0]
+            - type: code
+              caption: Dict essentials.
+              source: |
+                d1 = {"a": "some value", "b": [1, 2, 3, 4]}
+                d1[7] = "an integer"
+                print("b" in d1, d1.get("z", "missing"))
+
+                del d1[7]
+                ret = d1.pop("b")
+                print(d1, ret)
+
+                d1.update({"b": "foo", "c": 12})
+                print(list(d1.keys()), list(d1.values()))
+                print(dict(zip(range(3), reversed(range(3)))))
+            - type: output
+              kind: text
+              text: |
+                True missing
+                {'a': 'some value'} [1, 2, 3, 4]
+                ['a', 'b', 'c'] ['some value', 'foo', 12]
+                {0: 2, 1: 1, 2: 0}
+            - type: code
+              caption: Grouping values into lists — setdefault, or a defaultdict that creates the empty list for you.
+              source: |
+                from collections import defaultdict
+
+                words = ["apple", "bat", "bar", "atom", "book"]
+                by_letter = {}
+                for word in words:
+                    by_letter.setdefault(word[0], []).append(word)
+                print(by_letter)
+
+                by_length = defaultdict(list)
+                for word in words:
+                    by_length[len(word)].append(word)
+                print(dict(by_length))
+            - type: output
+              kind: text
+              text: |
+                {'a': ['apple', 'atom'], 'b': ['bat', 'bar', 'book']}
+                {5: ['apple'], 3: ['bat', 'bar'], 4: ['atom', 'book']}
+            - type: code
+              caption: Set algebra and comprehensions, including a nested one that flattens.
+              source: |
+                a = {1, 2, 3, 4, 5}
+                b = {3, 4, 5, 6, 7, 8}
+                print(a | b, a & b, a - b, a ^ b)
+
+                strings = ["a", "as", "bat", "car", "dove", "python"]
+                print([x.upper() for x in strings if len(x) > 2])
+                print({len(x) for x in strings})
+                print({val: index for index, val in enumerate(strings)})
+
+                all_data = [["John", "Emily", "Michael", "Mary", "Steven"],
+                            ["Maria", "Juan", "Javier", "Natalia", "Pilar"]]
+                print([name for names in all_data for name in names if name.count("a") >= 2])
+                some_tuples = [(1, 2, 3), (4, 5, 6), (7, 8, 9)]
+                print([x for tup in some_tuples for x in tup])
+            - type: output
+              kind: text
+              text: |
+                {1, 2, 3, 4, 5, 6, 7, 8} {3, 4, 5} {1, 2} {1, 2, 6, 7, 8}
+                ['BAT', 'CAR', 'DOVE', 'PYTHON']
+                {1, 2, 3, 4, 6}
+                {'a': 0, 'as': 1, 'bat': 2, 'car': 3, 'dove': 4, 'python': 5}
+                ['Maria', 'Natalia']
+                [1, 2, 3, 4, 5, 6, 7, 8, 9]
+
+        - key: visualize
+          label: Visualize
+          blocks:
+            - type: markdown
+              text: |
+                Counting with a dict is the hand-made version of what pandas'
+                `value_counts` will do later. Count the words, then draw the counts.
+            - type: code
+              source: |
+                text = "the cat sat on the mat and the dog sat on the log"
+                counts = {}
+                for word in text.split():
+                    counts[word] = counts.get(word, 0) + 1
+                top = sorted(counts.items(), key=lambda kv: kv[1], reverse=True)
+                print(top[:4])
+            - type: output
+              kind: text
+              text: |
+                [('the', 4), ('sat', 2), ('on', 2), ('cat', 1)]
+            - type: code
+              source: |
+                import matplotlib.pyplot as plt
+
+                labels, heights = zip(*top)
+                plt.bar(labels, heights)
+                plt.title("Word counts")
+                plt.ylabel("count")
+                plt.show()
+            - type: chart
+              title: Word counts
+              caption: The same counts as the plot above.
+              spec:
+                type: bar
+                x: word
+                y: count
+                data:
+                  - {word: the, count: 4}
+                  - {word: sat, count: 2}
+                  - {word: "on", count: 2}
+                  - {word: cat, count: 1}
+                  - {word: mat, count: 1}
+                  - {word: and, count: 1}
+                  - {word: dog, count: 1}
+                  - {word: log, count: 1}
+
+        - key: debug
+          label: Debug
+          blocks:
+            - type: debug
+              id: dbg-sort-none
+              title: sort() gave me nothing back
+              prompt: |
+                The goal is the highest score. The code crashes on the second line. Fix it
+                so `best` is the largest score and `scores` itself is left unchanged.
+              setup: |
+                scores = [72, 95, 88, 61]
+              code: |
+                ranked = scores.sort(reverse=True)
+                best = ranked[0]
+                print(best)
+              error: TypeError
+              checks:
+                - id: best
+                  description: best is 95
+                  code: assert best == 95, best
+                - id: unchanged
+                  description: scores keeps its original order
+                  code: assert scores == [72, 95, 88, 61], scores
+              hints:
+                - In-place methods like `list.sort()` return `None`.
+                - "`sorted(scores, reverse=True)` returns a new sorted list and leaves `scores` alone."
+              fix: |
+                ranked = sorted(scores, reverse=True)
+                best = ranked[0]
+                print(best)
+              explanation: list.sort() sorts in place and returns None; sorted() returns a new list.
+            - type: debug
+              id: dbg-list-multiply
+              title: One change, every row changes
+              prompt: |
+                The code builds a 3×3 grid of zeros and marks the top-left cell. But every
+                row gets marked. Fix how `grid` is built.
+              setup: |
+                n = 3
+              code: |
+                grid = [[0] * n] * n
+                grid[0][0] = 1
+                print(grid)
+              checks:
+                - id: one-mark
+                  description: only grid[0][0] is 1
+                  code: |
+                    assert grid == [[1, 0, 0], [0, 0, 0], [0, 0, 0]], grid
+              hints:
+                - "`[row] * n` repeats a reference to the same inner list n times."
+                - Build a new inner list for each row with a comprehension.
+              fix: |
+                grid = [[0] * n for _ in range(n)]
+                grid[0][0] = 1
+                print(grid)
+              explanation: Multiplying a list of lists copies references, not lists. A comprehension creates a fresh row each time.
+
+        - key: practice
+          label: Practice
+          blocks:
+            - type: exercise
+              id: ex-group-lengths
+              title: Group and summarise words
+              prompt: |
+                From `words`, build:
+
+                * `by_length` — a dict mapping word length to the list of words with that length, in first-seen order.
+                * `initials` — the set of distinct first letters (lower-case).
+                * `longest` — a list of `(index, word)` tuples for words longer than 5 letters, using `enumerate`.
+              setup: |
+                words = ["pandas", "numpy", "Python", "data", "frame", "series", "index", "Jupyter"]
+              starter: |
+                by_length = {}
+                for word in words:
+                    pass  # TODO: setdefault(len(word), []).append(word)
+                initials = None  # TODO: set comprehension
+                longest = None   # TODO: list comprehension with enumerate
+                print(by_length, initials, longest, sep="\n")
+              checks:
+                - id: groups
+                  description: by_length groups words by length
+                  code: |
+                    assert by_length == {6: ["pandas", "Python", "series"], 5: ["numpy", "frame", "index"], 4: ["data"], 7: ["Jupyter"]}, by_length
+                - id: initials
+                  description: initials is the set of lower-case first letters
+                  code: assert initials == {"p", "n", "d", "f", "s", "i", "j"}, initials
+                - id: longest
+                  description: longest pairs index and word for words over 5 letters
+                  code: |
+                    assert longest == [(0, "pandas"), (2, "Python"), (5, "series"), (7, "Jupyter")], longest
+              hints:
+                - "`by_length.setdefault(len(word), []).append(word)` inside the loop."
+                - "`{w[0].lower() for w in words}`"
+                - "`[(i, w) for i, w in enumerate(words) if len(w) > 5]`"
+              solution: |
+                by_length = {}
+                for word in words:
+                    by_length.setdefault(len(word), []).append(word)
+                initials = {w[0].lower() for w in words}
+                longest = [(i, w) for i, w in enumerate(words) if len(w) > 5]
+                print(by_length, initials, longest, sep="\n")
+            - type: checklist
+              items:
+                - I can unpack tuples, including with *rest, and swap variables.
+                - I can slice lists and know the end index is excluded.
+                - I can group values with setdefault or defaultdict.
+                - I can write list, set, dict and nested comprehensions.
+      takeaways:
+        - Tuples are fixed and hashable; lists are mutable sequences with in-place methods.
+        - Dicts map hashable keys to values and keep insertion order; sets hold unique items.
+        - enumerate, zip, sorted and reversed cover most looping needs.
+        - Comprehensions build lists, sets and dicts concisely; nested ones read left to right like nested loops.
+      glossary:
+        - term: Hashable
+          definition: An object with a fixed hash value (immutable built-ins such as str, int, tuple) that can be a dict key or set member.
+        - term: Unpacking
+          definition: Assigning the items of a sequence to several names at once, as in a, b = pair.
+        - term: Comprehension
+          definition: A compact expression that builds a list, set or dict from an iterable, optionally filtered.
+
+  - slug: book-functions
+    title: Functions, generators and errors
+    objective: Write functions with positional and keyword arguments, understand scope, treat functions as values, use lambdas and generators, and handle errors with try/except.
+    summary: Book §3.2. Arguments and namespaces, returning several values, functions as objects, lambdas and partial, generators and itertools, and exception handling with try/except/else/finally.
+    estimated_minutes: 30
+    datasets: []
+    exercises: [book-clean-pipeline]
+    notebook_activity:
+      title: Functions, generators and errors
+      intro_markdown: |
+        # Functions, generators and errors
+
+        Companion notebook for *Python for Data Analysis* §3.2.
+      cells:
+        - source: |
+            def my_function(x, y, z=1.5):
+                if z > 1:
+                    return z * (x + y)
+                return z / (x + y)
+
+            print(my_function(5, 6, z=0.7), my_function(10, 20))
+        - source: |
+            strings = ["foo", "card", "bar", "aaaa", "abab"]
+            strings.sort(key=lambda x: len(set(x)))
+            print(strings)
+        - source: |
+            def squares(n=10):
+                for i in range(1, n + 1):
+                    yield i ** 2
+
+            print(list(squares(5)), sum(x ** 2 for x in range(100)))
+        - source: |
+            def attempt_float(x):
+                try:
+                    return float(x)
+                except (TypeError, ValueError):
+                    return x
+
+            print(attempt_float("1.5"), attempt_float("abc"))
+    content:
+      stages:
+        - key: explore
+          label: Explore
+          blocks:
+            - type: book_ref
+              chapter: 3
+              section: "3.2"
+              title: Functions
+              page: 69
+              url: https://wesmckinney.com/book/python-builtin.html
+            - type: markdown
+              text: |
+                As soon as you write the same three lines twice, it's time for a
+                function. Functions name a piece of logic, take inputs, and hand back a
+                result — and in data work they are everywhere: cleaning steps, custom
+                aggregations, the `key=` of a sort, the function you `apply` in pandas.
+            - type: code
+              source: |
+                def my_function(x, y, z=1.5):
+                    if z > 1:
+                        return z * (x + y)
+                    else:
+                        return z / (x + y)
+
+                print(my_function(5, 6, z=0.7))
+                print(my_function(3.14, 7, 3.5))
+                print(my_function(10, 20))
+            - type: output
+              kind: text
+              text: |
+                0.06363636363636363
+                35.49
+                45.0
+
+        - key: understand
+          label: Understand
+          blocks:
+            - type: steps
+              items:
+                - title: Positional, then keyword
+                  text: Arguments match parameters by position, or by name (`z=0.7`). Parameters with defaults are optional; keyword arguments must come after positional ones.
+                - title: Each call gets a local namespace
+                  text: Names assigned inside a function are local and vanish when it returns. Reading an outer (global) name is fine; assigning to it needs `global`.
+                - title: Return several values
+                  text: "`return a, b, c` returns one tuple, which the caller can unpack."
+                - title: Functions are objects
+                  text: Put them in lists, pass them as arguments (`key=`, `map`), return them from other functions.
+                - title: Generators are lazy
+                  text: A function with `yield` produces values one at a time, only when asked. A generator expression `(x**2 for x in xs)` does the same inline.
+                - title: Errors are exceptions
+                  text: "`try`/`except` catches the error types you name; `else` runs if nothing failed; `finally` always runs."
+            - type: callout
+              variant: warning
+              title: Mutable default arguments
+              text: |
+                Defaults are evaluated **once**, when the function is defined. A default of
+                `[]` or `{}` is therefore shared by every call. Use `None` as the default and
+                create the list inside the function.
+            - type: callout
+              variant: info
+              title: Book vs today
+              text: |
+                The code in this section is unchanged in modern Python. Today you will often
+                see optional **type hints** (`def f(x: float) -> float:`); they document intent
+                but are not enforced when the code runs.
+            - type: quiz
+              id: q-generator-once
+              question: |
+                `gen = (x ** 2 for x in range(3))`, then `sum(gen)` returns 5. What does a second `sum(gen)` return?
+              options:
+                - text: "0"
+                  correct: true
+                  explain: A generator is consumed as it is iterated. The second sum sees no values left, so it returns 0.
+                - text: "5"
+                  explain: That would need the generator to restart. Build a new generator (or use a list) to iterate again.
+                - text: It raises StopIteration
+                  explain: sum handles the end of iteration for you; it just sums nothing.
+
+        - key: inspect
+          label: Inspect
+          blocks:
+            - type: markdown
+              text: |
+                Local versus global names. Remove the `global` line in `increment` and
+                run it to see the error you get.
+            - type: code
+              source: |
+                def func():
+                    a = []          # local: created on every call
+                    for i in range(3):
+                        a.append(i)
+                    return a
+
+                print(func(), func())
+
+                counter = 0
+
+                def increment():
+                    global counter
+                    counter += 1
+
+                increment()
+                increment()
+                print(counter)
+            - type: output
+              kind: text
+              text: |
+                [0, 1, 2] [0, 1, 2]
+                2
+            - type: code
+              caption: Several return values travel as one tuple.
+              source: |
+                def f():
+                    a, b, c = 5, 6, 7
+                    return a, b, c
+
+                a, b, c = f()
+                result = f()
+                print(a, c, result, type(result).__name__)
+
+                def g():
+                    return {"a": 5, "b": 6, "c": 7}
+
+                print(g()["b"])
+            - type: output
+              kind: text
+              text: |
+                5 7 (5, 6, 7) tuple
+                6
+
+        - key: execute
+          label: Execute
+          blocks:
+            - type: code
+              caption: Functions as objects — a list of cleaning operations applied in turn.
+              source: |
+                import re
+
+                states = ["   Alabama ", "Georgia!", "Georgia", "georgia", "FlOrIda",
+                          "south   carolina##", "West virginia?"]
+
+                def remove_punctuation(value):
+                    return re.sub("[!#?]", "", value)
+
+                clean_ops = [str.strip, remove_punctuation, str.title]
+
+                def clean_strings(strings, ops):
+                    result = []
+                    for value in strings:
+                        for function in ops:
+                            value = function(value)
+                        result.append(value)
+                    return result
+
+                print(clean_strings(states, clean_ops))
+                print(list(map(remove_punctuation, states))[1])
+            - type: output
+              kind: text
+              text: |
+                ['Alabama', 'Georgia', 'Georgia', 'Georgia', 'Florida', 'South   Carolina', 'West Virginia']
+                Georgia
+            - type: code
+              caption: Lambdas, a small closure, and functools.partial.
+              source: |
+                from functools import partial
+
+                def apply_to_list(some_list, f):
+                    return [f(x) for x in some_list]
+
+                print(apply_to_list([4, 0, 1, 5, 6], lambda x: x * 2))
+
+                strings = ["foo", "card", "bar", "aaaa", "abab"]
+                strings.sort(key=lambda x: len(set(x)))
+                print(strings)
+
+                def make_multiplier(n):
+                    def multiply(x):
+                        return x * n   # n is remembered from the outer call
+                    return multiply
+
+                triple = make_multiplier(3)
+                print(triple(7))
+
+                def add_numbers(x, y):
+                    return x + y
+
+                add_five = partial(add_numbers, 5)
+                print(add_five(10))
+            - type: output
+              kind: text
+              text: |
+                [8, 0, 2, 10, 12]
+                ['aaaa', 'foo', 'abab', 'bar', 'card']
+                21
+                15
+            - type: code
+              caption: Generators produce values on demand; itertools.groupby groups consecutive items.
+              source: |
+                import itertools
+
+                def squares(n=10):
+                    print(f"Generating squares from 1 to {n ** 2}")
+                    for i in range(1, n + 1):
+                        yield i ** 2
+
+                gen = squares(5)
+                print(type(gen).__name__)
+                print(list(gen))
+                print(sum(x ** 2 for x in range(100)))
+                print(dict((i, i ** 2) for i in range(5)))
+
+                names = ["Alan", "Adam", "Wes", "Will", "Albert", "Steven"]
+                for letter, group in itertools.groupby(names, lambda x: x[0]):
+                    print(letter, list(group))
+                print(list(itertools.combinations("abc", 2)))
+            - type: output
+              kind: text
+              text: |
+                generator
+                Generating squares from 1 to 25
+                [1, 4, 9, 16, 25]
+                328350
+                {0: 0, 1: 1, 2: 4, 3: 9, 4: 16}
+                A ['Alan', 'Adam']
+                W ['Wes', 'Will']
+                A ['Albert']
+                S ['Steven']
+                [('a', 'b'), ('a', 'c'), ('b', 'c')]
+            - type: code
+              caption: Handling errors — catch only what you expect; else and finally.
+              source: |
+                def attempt_float(x):
+                    try:
+                        return float(x)
+                    except (TypeError, ValueError):
+                        return x
+
+                print(attempt_float("1.2345"), attempt_float("something"), attempt_float((1, 2)))
+
+                def safe_divide(a, b):
+                    try:
+                        result = a / b
+                    except ZeroDivisionError:
+                        print("cannot divide by zero")
+                        return None
+                    else:
+                        print("succeeded")
+                        return result
+                    finally:
+                        print("cleaning up")
+
+                print(safe_divide(1, 4))
+                print(safe_divide(1, 0))
+            - type: output
+              kind: text
+              text: |
+                1.2345 something (1, 2)
+                succeeded
+                cleaning up
+                0.25
+                cannot divide by zero
+                cleaning up
+                None
+
+        - key: visualize
+          label: Visualize
+          blocks:
+            - type: markdown
+              text: |
+                A generator can model a process step by step. This one yields the position
+                of a random walk; `list()` drains it into values we can plot.
+            - type: code
+              source: |
+                import random
+
+                def random_walk(steps, seed=12345):
+                    rng = random.Random(seed)
+                    position = 0
+                    for _ in range(steps):
+                        position += rng.choice([-1, 1])
+                        yield position
+
+                walk = list(random_walk(200))
+                print(len(walk), all(abs(b - a) == 1 for a, b in zip(walk, walk[1:])))
+            - type: output
+              kind: text
+              text: |
+                200 True
+            - type: code
+              source: |
+                import matplotlib.pyplot as plt
+
+                plt.plot(walk)
+                plt.axhline(0, color="gray", linewidth=0.8)
+                plt.title("Random walk from a generator")
+                plt.xlabel("step")
+                plt.show()
+            - type: chart
+              title: Running total of squares
+              caption: "The running total of squares 1² + 2² + … + n², as list(itertools.accumulate(squares(10))) would produce."
+              spec:
+                type: line
+                x: n
+                y: total
+                data:
+                  - {n: 1, total: 1}
+                  - {n: 2, total: 5}
+                  - {n: 3, total: 14}
+                  - {n: 4, total: 30}
+                  - {n: 5, total: 55}
+                  - {n: 6, total: 91}
+                  - {n: 7, total: 140}
+                  - {n: 8, total: 204}
+                  - {n: 9, total: 285}
+                  - {n: 10, total: 385}
+
+        - key: debug
+          label: Debug
+          blocks:
+            - type: debug
+              id: dbg-mutable-default
+              title: The basket that remembers
+              prompt: |
+                Each call to `add_item` without a basket should start a new, empty basket.
+                Instead the second call returns both items. Fix the function.
+              setup: |
+                pass
+              code: |
+                def add_item(item, basket=[]):
+                    basket.append(item)
+                    return basket
+
+                first = add_item("apple")
+                second = add_item("pear")
+                print(first, second)
+              checks:
+                - id: first
+                  description: first is ["apple"]
+                  code: assert first == ["apple"], first
+                - id: second
+                  description: second is ["pear"]
+                  code: assert second == ["pear"], second
+              hints:
+                - The default `[]` is created once, when `def` runs, and reused by every call.
+                - Default to `None` and create a new list inside the function.
+              fix: |
+                def add_item(item, basket=None):
+                    if basket is None:
+                        basket = []
+                    basket.append(item)
+                    return basket
+
+                first = add_item("apple")
+                second = add_item("pear")
+                print(first, second)
+              explanation: Default values are evaluated once. A None default with a fresh list per call avoids the shared state.
+            - type: debug
+              id: dbg-unbound-local
+              title: Updating a counter from a function
+              prompt: |
+                `record` should add one to `count`. It crashes instead. Fix it without
+                using `global`: make the function return the new value.
+              setup: |
+                count = 0
+              code: |
+                def record():
+                    count += 1
+
+                record()
+                print(count)
+              error: UnboundLocalError
+              checks:
+                - id: count
+                  description: count is 1 after one call
+                  code: assert count == 1, count
+              hints:
+                - Assigning to `count` inside the function makes it a local name for the whole function — so `count += 1` reads a local that doesn't exist yet.
+                - Pass the value in and return the new one; assign the result outside.
+              fix: |
+                def record(n):
+                    return n + 1
+
+                count = record(count)
+                print(count)
+              explanation: Assignment inside a function creates a local variable; reading it before assignment raises UnboundLocalError. Returning the value keeps the function pure.
+
+        - key: practice
+          label: Practice
+          blocks:
+            - type: exercise
+              id: ex-parse-numbers
+              title: Tolerant number parsing
+              prompt: |
+                Write:
+
+                * `parse_numbers(values)` — returns a list of floats for every item that `float()` accepts, skipping the rest (catch only `ValueError` and `TypeError`).
+                * `running_total(numbers)` — a **generator** that yields the cumulative sum after each number.
+
+                Then set `clean = parse_numbers(raw)` and `totals = list(running_total(clean))`.
+              setup: |
+                raw = ["3.5", "n/a", "2", None, "-1.5", "", "4"]
+              starter: |
+                def parse_numbers(values):
+                    result = []
+                    for v in values:
+                        pass  # TODO: try float(v), skip on ValueError/TypeError
+                    return result
+
+                def running_total(numbers):
+                    total = 0
+                    # TODO: yield the running total
+                    return iter(())
+
+                clean = parse_numbers(raw)
+                totals = list(running_total(clean))
+                print(clean, totals)
+              checks:
+                - id: clean
+                  description: clean is [3.5, 2.0, -1.5, 4.0]
+                  code: assert clean == [3.5, 2.0, -1.5, 4.0], clean
+                - id: generator
+                  description: running_total is a generator function
+                  code: |
+                    import types
+                    assert isinstance(running_total([1]), types.GeneratorType)
+                - id: totals
+                  description: totals is [3.5, 5.5, 4.0, 8.0]
+                  code: assert totals == [3.5, 5.5, 4.0, 8.0], totals
+              hints:
+                - "Put `result.append(float(v))` inside `try:` and `continue` (or `pass`) in `except (ValueError, TypeError):`."
+                - A function containing `yield` is a generator; yield `total` after adding each number.
+              solution: |
+                def parse_numbers(values):
+                    result = []
+                    for v in values:
+                        try:
+                            result.append(float(v))
+                        except (ValueError, TypeError):
+                            continue
+                    return result
+
+                def running_total(numbers):
+                    total = 0
+                    for x in numbers:
+                        total += x
+                        yield total
+
+                clean = parse_numbers(raw)
+                totals = list(running_total(clean))
+                print(clean, totals)
+            - type: checklist
+              items:
+                - I can call functions with positional and keyword arguments and set defaults safely.
+                - I know when a name is local or global inside a function.
+                - I can pass functions and lambdas as arguments (key=, map).
+                - I can write a generator and handle specific exceptions with try/except.
+      takeaways:
+        - Parameters match by position or by keyword; defaults are evaluated once, so never use a mutable default.
+        - Assignment inside a function creates a local name; return values instead of mutating globals.
+        - Functions are objects — store them, pass them, return them; lambdas are one-expression functions.
+        - Generators yield values lazily and can be iterated only once.
+        - Catch the specific exceptions you expect; finally always runs.
+      glossary:
+        - term: Namespace
+          definition: The mapping of names to objects in a scope — each function call gets its own local namespace.
+        - term: Generator
+          definition: An iterator produced by a function containing yield, computing each value only when requested.
+        - term: Lambda
+          definition: An anonymous one-expression function, written lambda args — expression.
+        - term: Exception
+          definition: An object signalling an error; raised by failing code and handled with try/except.
+
+  - slug: book-files-and-os
+    title: Files and the operating system
+    objective: Read and write text files safely with with-blocks, understand modes and encodings, and tell bytes from str.
+    summary: Book §3.3. open() and the with statement, read/readlines/seek/tell, text vs binary mode, UTF-8 and other encodings, writing and appending, and pathlib for paths.
+    estimated_minutes: 25
+    datasets: [pydata-book]
+    exercises: [book-file-stats]
+    notebook_activity:
+      title: Files and the operating system
+      intro_markdown: |
+        # Files and the operating system
+
+        Companion notebook for *Python for Data Analysis* §3.3, using the book's
+        `segismundo.txt` (a short Spanish poem, saved as UTF-8).
+      cells:
+        - source: |
+            path = "/opt/opencs/datasets/pydata-book/v1/segismundo.txt"
+            with open(path, encoding="utf-8") as f:
+                lines = [line.rstrip() for line in f]
+            print(lines[:2])
+        - source: |
+            with open(path, "rb") as f:
+                data = f.read(10)
+            print(data, data.decode("utf-8"))
+        - source: |
+            with open("/tmp/opencs_out.txt", "w", encoding="utf-8") as dst:
+                dst.writelines(line + "\n" for line in lines if line)
+            with open("/tmp/opencs_out.txt", encoding="utf-8") as f:
+                print(len(f.readlines()))
+    content:
+      stages:
+        - key: explore
+          label: Explore
+          blocks:
+            - type: book_ref
+              chapter: 3
+              section: "3.3"
+              title: Files and the Operating System
+              page: 80
+              url: https://wesmckinney.com/book/python-builtin.html
+            - type: markdown
+              text: |
+                pandas will usually read files for you, but sooner or later you meet a
+                log, a config or a messy export that needs a closer look. Python's
+                built-in `open` gives you a **file object** you can loop over line by
+                line. Opened in a `with` block, it is closed automatically — even if your
+                code fails halfway.
+            - type: code
+              source: |
+                path = "/opt/opencs/datasets/pydata-book/v1/segismundo.txt"
+
+                with open(path, encoding="utf-8") as f:
+                    lines = [line.rstrip() for line in f]
+
+                print(len(lines))
+                print(lines[:2])
+            - type: output
+              kind: text
+              text: |
+                14
+                ['Sueña el rico en su riqueza,', 'que más cuidados le ofrece;']
+
+        - key: understand
+          label: Understand
+          blocks:
+            - type: steps
+              items:
+                - title: open returns a file object
+                  text: Iterating it yields lines with their trailing newline; `rstrip()` removes it.
+                - title: with closes for you
+                  text: "`with open(...) as f:` closes the file when the block ends, so you never leak open files."
+                - title: Text vs binary
+                  text: Text mode (`r`, `w`) decodes bytes into `str` using an encoding. Binary mode (`rb`, `wb`) gives raw `bytes`.
+                - title: Positions
+                  text: "`read(n)` reads n characters (text) or n bytes (binary). `tell()` reports the byte position, `seek(pos)` moves it."
+                - title: Writing
+                  text: "`w` creates or truncates, `a` appends, `x` refuses to overwrite. `write` and `writelines` don't add newlines for you."
+            - type: table
+              columns: [Mode, Meaning]
+              rows:
+                - ["r", "Read text (default)"]
+                - ["w", "Write text — creates the file or empties an existing one"]
+                - ["a", "Append text to the end, creating the file if needed"]
+                - ["x", "Create and write; fail if the file already exists"]
+                - ["rb / wb", "Read / write raw bytes"]
+                - ["r+", "Read and write the same file"]
+            - type: callout
+              variant: info
+              title: Book vs today
+              text: |
+                The book relies on the platform's default encoding. That default differs
+                between operating systems (Windows has historically not used UTF-8), so
+                today's advice is to **always pass `encoding="utf-8"`** for text files.
+                `pathlib.Path` is also the modern way to build paths and read small files.
+            - type: quiz
+              id: q-read-bytes
+              question: |
+                The file starts with `Sueña`. In which mode does `f.read(5)` return exactly the five characters `Sueña`?
+              options:
+                - text: Text mode with encoding="utf-8"
+                  correct: true
+                  explain: In text mode read(n) counts decoded characters, so you get all five.
+                - text: Binary mode ("rb")
+                  explain: "In binary mode read(5) counts bytes, and ñ takes two bytes in UTF-8 — you get b'Sue\\xc3\\xb1'."
+                - text: Both modes give the same result
+                  explain: Characters and bytes only coincide for plain ASCII text.
+
+        - key: inspect
+          label: Inspect
+          blocks:
+            - type: markdown
+              text: |
+                Read a few characters, then ask where you are. `ñ` is two bytes in UTF-8,
+                so the byte position runs ahead of the character count.
+            - type: code
+              source: |
+                f = open(path, encoding="utf-8")
+                print(f.read(10))
+                print(f.tell())
+                f.seek(3)
+                print(f.read(1))
+                f.close()
+                print(f.closed)
+            - type: output
+              kind: text
+              text: |
+                Sueña el r
+                11
+                ñ
+                True
+            - type: code
+              caption: Binary mode gives bytes; decode turns them into text.
+              source: |
+                with open(path, "rb") as f:
+                    data = f.read(10)
+
+                print(data)
+                print(data.decode("utf-8"))
+                print(len("Sueña"), len("Sueña".encode("utf-8")))
+            - type: output
+              kind: text
+              text: |
+                b'Sue\xc3\xb1a el '
+                Sueña el
+                5 6
+
+        - key: execute
+          label: Execute
+          blocks:
+            - type: code
+              caption: Copy the non-blank lines to a new file in /tmp (it works in the notebook and in the browser's virtual file system).
+              source: |
+                out_path = "/tmp/opencs_out.txt"
+
+                with open(path, encoding="utf-8") as src, open(out_path, "w", encoding="utf-8") as dst:
+                    dst.writelines(line for line in src if len(line) > 1)
+
+                with open(out_path, encoding="utf-8") as f:
+                    kept = f.readlines()
+                print(len(kept))
+                print(repr(kept[-1]))
+            - type: output
+              kind: text
+              text: |
+                10
+                'aunque ninguno lo entiende.\n'
+            - type: code
+              caption: Append mode adds to the end; x mode refuses to overwrite.
+              source: |
+                with open(out_path, "a", encoding="utf-8") as f:
+                    f.write("-- Calderón de la Barca\n")
+
+                with open(out_path, encoding="utf-8") as f:
+                    print(f.read().splitlines()[-2:])
+
+                try:
+                    open(out_path, "x")
+                except FileExistsError:
+                    print("FileExistsError: refusing to overwrite", out_path)
+            - type: output
+              kind: text
+              text: |
+                ['aunque ninguno lo entiende.', '-- Calderón de la Barca']
+                FileExistsError: refusing to overwrite /tmp/opencs_out.txt
+            - type: code
+              caption: The same text costs different numbers of bytes in different encodings — and decoding with the wrong one garbles it.
+              source: |
+                text = "Sueña el rico"
+                for enc in ["utf-8", "latin-1", "utf-16"]:
+                    print(enc, len(text.encode(enc)))
+                print(text.encode("utf-8").decode("latin-1"))
+            - type: output
+              kind: text
+              text: |
+                utf-8 14
+                latin-1 13
+                utf-16 28
+                SueÃ±a el rico
+            - type: code
+              caption: pathlib for paths, sizes, whole-file reads and clean-up.
+              source: |
+                import os
+                from pathlib import Path
+
+                p = Path(out_path)
+                print(p.name, p.suffix, p.parent, p.exists())
+                words = p.read_text(encoding="utf-8").lower().split()
+                print(len(words), sum(w.startswith("sueña") for w in words))
+                print(p.stat().st_size > len(words))
+
+                os.remove(out_path)
+                print(p.exists())
+            - type: output
+              kind: text
+              text: |
+                opencs_out.txt .txt /tmp True
+                59 6
+                True
+                False
+
+        - key: visualize
+          label: Visualize
+          blocks:
+            - type: markdown
+              text: |
+                Which words does the poem repeat? Strip punctuation, count with a dict and
+                plot the most frequent.
+            - type: code
+              source: |
+                with open(path, encoding="utf-8") as f:
+                    poem_words = [w.strip(",;.").lower() for w in f.read().split()]
+
+                freq = {}
+                for w in poem_words:
+                    freq[w] = freq.get(w, 0) + 1
+                top = sorted(freq.items(), key=lambda kv: (-kv[1], kv[0]))[:6]
+                print(top)
+            - type: output
+              kind: text
+              text: |
+                [('el', 6), ('que', 6), ('sueña', 5), ('y', 4), ('en', 3), ('su', 3)]
+            - type: code
+              source: |
+                import matplotlib.pyplot as plt
+
+                labels, counts = zip(*top)
+                plt.barh(labels[::-1], counts[::-1])
+                plt.title("Most frequent words in segismundo.txt")
+                plt.xlabel("count")
+                plt.show()
+            - type: chart
+              title: Most frequent words
+              caption: The counts printed above.
+              spec:
+                type: bar
+                x: word
+                y: count
+                data:
+                  - {word: el, count: 6}
+                  - {word: que, count: 6}
+                  - {word: sueña, count: 5}
+                  - {word: "y", count: 4}
+                  - {word: en, count: 3}
+                  - {word: su, count: 3}
+
+        - key: debug
+          label: Debug
+          blocks:
+            - type: debug
+              id: dbg-wrong-encoding
+              title: A poem that won't open
+              prompt: |
+                Reading the poem fails with a decoding error. Fix the `open` call so `text`
+                holds the whole poem.
+              setup: |
+                path = "/opt/opencs/datasets/pydata-book/v1/segismundo.txt"
+              code: |
+                with open(path, encoding="ascii") as f:
+                    text = f.read()
+                print(text[:20])
+              error: UnicodeDecodeError
+              checks:
+                - id: text
+                  description: text starts with "Sueña"
+                  code: |
+                    assert text.startswith("Sueña"), text[:10]
+                    assert "entiende" in text
+              hints:
+                - ASCII has no `ñ` or `á`; the bytes for those characters are not valid ASCII.
+                - The file is UTF-8 encoded.
+              fix: |
+                with open(path, encoding="utf-8") as f:
+                    text = f.read()
+                print(text[:20])
+              explanation: The file is UTF-8; decoding it as ASCII fails on the first non-ASCII byte.
+            - type: debug
+              id: dbg-write-truncates
+              title: The log that forgets
+              prompt: |
+                Two entries are written to a log, but only the last one survives. Fix the
+                second write so `entries` holds both lines.
+              setup: |
+                log = "/tmp/opencs_log.txt"
+              code: |
+                with open(log, "w", encoding="utf-8") as f:
+                    f.write("first\n")
+                with open(log, "w", encoding="utf-8") as f:
+                    f.write("second\n")
+                with open(log, encoding="utf-8") as f:
+                    entries = f.read().splitlines()
+                print(entries)
+              checks:
+                - id: entries
+                  description: entries is ["first", "second"]
+                  code: assert entries == ["first", "second"], entries
+              hints:
+                - Mode `"w"` empties the file every time it is opened.
+                - Which mode adds to the end of an existing file?
+              fix: |
+                with open(log, "w", encoding="utf-8") as f:
+                    f.write("first\n")
+                with open(log, "a", encoding="utf-8") as f:
+                    f.write("second\n")
+                with open(log, encoding="utf-8") as f:
+                    entries = f.read().splitlines()
+                print(entries)
+              explanation: '"w" truncates the file on open; "a" appends to it.'
+
+        - key: practice
+          label: Practice
+          blocks:
+            - type: exercise
+              id: ex-numbered-copy
+              title: Write a numbered copy
+              prompt: |
+                Read the poem and write `/tmp/opencs_numbered.txt` in which every
+                **non-blank** line is prefixed with its number and a tab, counting from 1
+                (`"1\tSueña el rico en su riqueza,"`). Then read it back into
+                `numbered` (a list of lines without newlines).
+              setup: |
+                path = "/opt/opencs/datasets/pydata-book/v1/segismundo.txt"
+                out = "/tmp/opencs_numbered.txt"
+              starter: |
+                with open(path, encoding="utf-8") as f:
+                    lines = None  # TODO: the non-blank lines, without trailing newlines
+
+                # TODO: write the numbered lines to `out` (mode "w", encoding="utf-8")
+
+                numbered = None  # TODO: read `out` back
+                print(numbered)
+              checks:
+                - id: count
+                  description: numbered has 10 lines
+                  code: assert numbered is not None and len(numbered) == 10, numbered
+                - id: first
+                  description: the first line is numbered 1 with a tab
+                  code: |
+                    assert numbered[0] == "1\tSueña el rico en su riqueza,", numbered[0]
+                - id: last
+                  description: the last line is numbered 10
+                  code: |
+                    assert numbered[-1] == "10\taunque ninguno lo entiende.", numbered[-1]
+              hints:
+                - "`[line.rstrip() for line in f if line.strip()]` keeps the non-blank lines."
+                - "`for i, line in enumerate(lines, start=1): dst.write(f\"{i}\\t{line}\\n\")`"
+                - Read it back with `open(out, encoding="utf-8").read().splitlines()` inside a with block.
+              solution: |
+                with open(path, encoding="utf-8") as f:
+                    lines = [line.rstrip() for line in f if line.strip()]
+
+                with open(out, "w", encoding="utf-8") as dst:
+                    for i, line in enumerate(lines, start=1):
+                        dst.write(f"{i}\t{line}\n")
+
+                with open(out, encoding="utf-8") as f:
+                    numbered = f.read().splitlines()
+                print(numbered)
+            - type: checklist
+              items:
+                - I always open files in a with block and pass encoding="utf-8" for text.
+                - I can explain the difference between str and bytes, and between text and binary mode.
+                - I know which modes create, truncate, append to or protect a file.
+      takeaways:
+        - Use with open(...) so files are always closed.
+        - Text mode decodes bytes into str with an encoding; always state encoding="utf-8".
+        - read(n) counts characters in text mode and bytes in binary mode; tell/seek work in bytes.
+        - '"w" truncates, "a" appends, "x" refuses to overwrite; write never adds newlines for you.'
+      glossary:
+        - term: File object
+          definition: The object returned by open(), with read, write, seek and iteration over lines.
+        - term: Encoding
+          definition: The rule that maps characters to bytes, such as UTF-8 or Latin-1.
+        - term: bytes
+          definition: An immutable sequence of raw 8-bit values, what binary-mode files read and write.

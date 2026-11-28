@@ -1,0 +1,77 @@
+slug: book-walk-statistics
+title: Random Walk Statistics
+topic: "Book Ch 4 · NumPy basics"
+difficulty: Medium
+position: 1044
+estimated_minutes: 15
+datasets: []
+related_lesson: book-random-walks
+objective: Simulate many random walks with one array expression and summarise their crossing behaviour.
+instructions:
+  markdown: |
+    Following *Python for Data Analysis* §4.7, the starter defines a seeded generator,
+    `nwalks = 3000` and `nsteps = 600`. Create:
+
+    * `walks` — a `(3000, 600)` array of ±1 random walks: draw 0/1 coin flips with
+      `rng.integers(0, 2, size=(nwalks, nsteps))`, map them to −1/+1 and take the cumulative sum along each walk.
+    * `hits25` — boolean, True for walks that ever reach a distance of 25 from 0.
+    * `crossing_times` — for the walks in `hits25` only, the first step index at which they reach 25.
+    * `mean_crossing` — the mean of `crossing_times` (a float).
+    * `final_std` — the standard deviation of the walks' final positions (a float).
+starter_notebook:
+  intro_markdown: |
+    # Random walk statistics
+
+    Thousands of walks, zero loops.
+  cells:
+    - source: |
+        import numpy as np
+
+        rng = np.random.default_rng(12345)
+        nwalks, nsteps = 3000, 600
+    - source: |
+        walks = None           # TODO
+        hits25 = None          # TODO
+        crossing_times = None  # TODO
+        mean_crossing = None   # TODO
+        final_std = None       # TODO
+        print(walks.shape, hits25.sum(), mean_crossing, final_std)
+hints:
+  - "`np.where(draws > 0, 1, -1).cumsum(axis=1)` turns flips into walks."
+  - "`(np.abs(walks) >= 25).any(axis=1)` marks walks that cross."
+  - "Use argmax(axis=1) only on the crossing walks — an all-False row would give 0."
+solution_code: |
+  draws = rng.integers(0, 2, size=(nwalks, nsteps))
+  walks = np.where(draws > 0, 1, -1).cumsum(axis=1)
+  hits25 = (np.abs(walks) >= 25).any(axis=1)
+  crossing_times = (np.abs(walks[hits25]) >= 25).argmax(axis=1)
+  mean_crossing = float(crossing_times.mean())
+  final_std = float(walks[:, -1].std())
+evaluation:
+  type: python_assertions
+  timeout_seconds: 60
+  tests:
+    - id: walks
+      description: walks has shape (3000, 600) and moves by exactly 1 each step
+      sample: true
+      code: |
+        assert walks.shape == (3000, 600), walks.shape
+        assert set(np.unique(np.abs(np.diff(walks, axis=1))).tolist()) == {1}
+        assert set(np.unique(np.abs(walks[:, 0])).tolist()) == {1}
+    - id: hits
+      description: hits25 matches the walks
+      code: |
+        assert hits25.dtype == bool and hits25.shape == (3000,)
+        assert np.array_equal(hits25, np.abs(walks).max(axis=1) >= 25)
+    - id: crossing
+      description: crossing_times only covers walks that cross
+      code: |
+        assert len(crossing_times) == hits25.sum()
+        sub = np.abs(walks[hits25])
+        assert np.all(sub[np.arange(len(sub)), crossing_times] >= 25)
+        assert abs(mean_crossing - crossing_times.mean()) < 1e-9
+    - id: final_std
+      description: final_std is the spread of final positions (about sqrt(600))
+      code: |
+        assert abs(final_std - walks[:, -1].std()) < 1e-9
+        assert 20 < final_std < 29, final_std

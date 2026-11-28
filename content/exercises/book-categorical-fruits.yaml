@@ -1,0 +1,81 @@
+slug: book-categorical-fruits
+title: Categorical Fruit Baskets
+topic: "Book Ch 12 · Advanced pandas"
+difficulty: Easy
+position: 1121
+estimated_minutes: 15
+datasets: []
+related_lesson: book-categorical-data
+objective: Convert a repetitive text column to a categorical, read its categories and codes, order a size column and measure the memory saved.
+instructions:
+  markdown: |
+    The starter builds `baskets`, a table of fruit baskets (adapted from *Python for Data Analysis* §12.1). Produce:
+
+    * `baskets["fruit"]` — converted to the `category` dtype.
+    * `fruit_codes` — a list of the integer codes of `baskets["fruit"]`.
+    * `baskets["size"]` — an **ordered** categorical with categories `small < medium < large`.
+    * `n_large_or_medium` — the number of baskets with size above `small` (an int).
+    * `saved` — `True` if the categorical fruit column uses less memory (`memory_usage(deep=True)`)
+      than the original `str` column `fruit_text`.
+starter_notebook:
+  intro_markdown: |
+    # Categorical fruit baskets
+
+    Categories, codes, order — and the memory they save.
+  cells:
+    - source: |
+        import numpy as np
+        import pandas as pd
+
+        rng = np.random.default_rng(7)
+        fruit_text = pd.Series(rng.choice(["apple", "orange", "banana"], size=3000))
+        baskets = pd.DataFrame({
+            "fruit": fruit_text,
+            "size": rng.choice(["small", "medium", "large"], size=3000),
+            "weight": rng.uniform(0.5, 4.0, size=3000).round(2),
+        })
+    - source: |
+        # TODO: convert baskets["fruit"] to category
+        fruit_codes = None        # TODO
+        # TODO: make baskets["size"] an ordered categorical
+        n_large_or_medium = None  # TODO
+        saved = None              # TODO
+        print(baskets.dtypes, fruit_codes[:10], n_large_or_medium, saved, sep="\n\n")
+hints:
+  - "`baskets[\"fruit\"].astype(\"category\")`; codes are in `.cat.codes`."
+  - "`pd.Categorical(baskets[\"size\"], categories=[\"small\", \"medium\", \"large\"], ordered=True)`."
+  - "Compare `baskets[\"fruit\"].memory_usage(deep=True)` with `fruit_text.memory_usage(deep=True)`."
+solution_code: |
+  baskets["fruit"] = baskets["fruit"].astype("category")
+  fruit_codes = baskets["fruit"].cat.codes.tolist()
+  baskets["size"] = pd.Categorical(baskets["size"], categories=["small", "medium", "large"], ordered=True)
+  n_large_or_medium = int((baskets["size"] > "small").sum())
+  saved = bool(baskets["fruit"].memory_usage(deep=True) < fruit_text.memory_usage(deep=True))
+evaluation:
+  type: python_assertions
+  timeout_seconds: 30
+  tests:
+    - id: fruit-dtype
+      description: baskets["fruit"] is categorical
+      sample: true
+      code: |
+        assert isinstance(baskets["fruit"].dtype, pd.CategoricalDtype), baskets["fruit"].dtype
+    - id: codes
+      description: fruit_codes index into sorted categories
+      code: |
+        cats = ["apple", "banana", "orange"]
+        assert len(fruit_codes) == 3000
+        assert [cats[c] for c in fruit_codes[:50]] == fruit_text.iloc[:50].tolist()
+    - id: size
+      description: size is ordered small < medium < large
+      code: |
+        assert baskets["size"].cat.ordered
+        assert list(baskets["size"].cat.categories) == ["small", "medium", "large"]
+    - id: count
+      description: n_large_or_medium counts sizes above small
+      code: |
+        assert n_large_or_medium == int((baskets["size"].astype(str) != "small").sum()), n_large_or_medium
+    - id: saved
+      description: the categorical column is smaller
+      code: |
+        assert saved is True, saved

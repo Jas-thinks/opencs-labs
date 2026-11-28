@@ -1,0 +1,1420 @@
+slug: book-ch04-numpy
+title: "Ch 4 · NumPy Basics: Arrays and Vectorized Computation"
+description: The ndarray, universal functions, array-oriented programming, linear algebra, random numbers and a random-walk simulation — following chapter 4 of Python for Data Analysis.
+
+lessons:
+  - slug: book-ndarray
+    title: The NumPy ndarray
+    objective: Create arrays of the right shape and dtype, do element-wise arithmetic, and select data with slices, boolean masks and integer index arrays — knowing when you get a view and when you get a copy.
+    summary: Book §4.1. Build ndarrays, convert dtypes with astype, index and slice them (views vs copies), filter with boolean masks, pick rows with fancy indexing and transpose.
+    estimated_minutes: 25
+    datasets: []
+    exercises: [book-ndarray-indexing]
+    notebook_activity:
+      title: The NumPy ndarray
+      intro_markdown: |
+        # The NumPy ndarray
+
+        Companion notebook for *Python for Data Analysis* §4.1. Run each cell, then
+        change a shape, dtype or index and predict the output before re-running.
+      cells:
+        - source: |
+            import numpy as np
+
+            data = np.array([[1.5, -0.1, 3.0], [0.0, -3.0, 6.5]])
+            print(data * 10, data.shape, data.dtype)
+        - source: |
+            arr = np.arange(10)
+            arr_slice = arr[5:8]
+            arr_slice[:] = 64
+            print(arr)          # the slice was a view
+        - source: |
+            names = np.array(["Bob", "Joe", "Will", "Bob", "Will", "Joe", "Joe"])
+            rng = np.random.default_rng(0)
+            data = rng.standard_normal((7, 4)).round(2)
+            print(data[names == "Bob"])
+            print(data[(names == "Bob") | (names == "Will"), 2:])
+        - source: |
+            arr = np.arange(32).reshape((8, 4))
+            print(arr[[1, 5, 7, 2]][:, [0, 3, 1, 2]])
+            print(arr.T.shape)
+    content:
+      stages:
+        - key: explore
+          label: Explore
+          blocks:
+            - type: book_ref
+              chapter: 4
+              section: "4.1"
+              title: "The NumPy ndarray: A Multidimensional Array Object"
+              page: 87
+              url: https://wesmckinney.com/book/numpy-basics.html
+            - type: markdown
+              text: |
+                Almost every numerical tool in Python — pandas included — stores its data
+                in a NumPy **ndarray**: a fixed-size block of memory holding values of a
+                single type, arranged in one or more dimensions.
+
+                Because every element has the same type, NumPy can apply an operation to
+                the whole block at once in compiled code. You write `data * 10` instead
+                of a loop, and it runs orders of magnitude faster.
+            - type: code
+              source: |
+                import numpy as np
+
+                data = np.array([[1.5, -0.1, 3.0], [0.0, -3.0, 6.5]])
+                print(data * 10)
+                print(data + data)
+                print(data.shape, data.dtype, data.ndim)
+            - type: output
+              kind: text
+              text: |
+                [[ 15.  -1.  30.]
+                 [  0. -30.  65.]]
+                [[ 3.  -0.2  6. ]
+                 [ 0.  -6.  13. ]]
+                (2, 3) float64 2
+
+        - key: understand
+          label: Understand
+          blocks:
+            - type: steps
+              items:
+                - title: One type, many dimensions
+                  text: "Every array has a `shape` (a tuple of axis lengths) and a `dtype` shared by all elements."
+                - title: Creation helpers
+                  text: "`np.array` converts sequences; `np.zeros`, `np.ones`, `np.full`, `np.arange` and `np.eye` build arrays from a shape."
+                - title: astype always copies
+                  text: "`arr.astype(np.float64)` returns a new array; float→int truncates toward zero."
+                - title: Slices are views
+                  text: "`arr[2:5]` shares memory with `arr`. Writing to the slice writes to the original. Call `.copy()` when you need independence."
+                - title: Masks and index arrays copy
+                  text: "Boolean indexing (`arr[arr > 0]`) and fancy indexing (`arr[[0, 2]]`) always return new arrays."
+            - type: callout
+              variant: info
+              title: Book vs today
+              text: |
+                The book creates random data with `np.random.randn(...)`. Modern NumPy
+                recommends a generator object: `rng = np.random.default_rng(seed)` then
+                `rng.standard_normal(shape)`. NumPy 2 also removed the old aliases
+                `np.float_`, `np.string_` and `np.unicode_`; use `np.float64`,
+                `np.bytes_` and `np.str_` instead.
+            - type: quiz
+              id: q-view
+              question: |
+                `arr = np.arange(10)`, then `s = arr[5:8]` and `s[:] = 64`.
+                What is `arr[6]` afterwards?
+              options:
+                - text: "64"
+                  correct: true
+                  explain: A basic slice is a view on the same memory, so writing through `s` changes `arr`.
+                - text: "6"
+                  explain: That would be true only if the slice were a copy, e.g. `arr[5:8].copy()`.
+                - text: An error, because slices are read-only
+                  explain: Slices are writable views; NumPy does not protect the original.
+
+        - key: inspect
+          label: Inspect
+          blocks:
+            - type: markdown
+              text: |
+                Arrays from creation helpers, and what `astype` does to their values.
+                Try changing a shape or dtype and re-run.
+            - type: code
+              source: |
+                print(np.zeros((2, 3)))
+                print(np.arange(6).reshape((2, 3)))
+                print(np.full(4, 7, dtype=np.int8), np.eye(2).dtype)
+            - type: output
+              kind: text
+              text: |
+                [[0. 0. 0.]
+                 [0. 0. 0.]]
+                [[0 1 2]
+                 [3 4 5]]
+                [7 7 7 7] float64
+            - type: code
+              caption: Casting with astype — floats are truncated, numeric strings are parsed.
+              source: |
+                arr = np.array([3.7, -1.2, -2.6, 0.5, 12.9, 10.1])
+                print(arr.astype(np.int32))
+                numeric_strings = np.array(["1.25", "-9.6", "42"])
+                print(numeric_strings.dtype, numeric_strings.astype(float))
+            - type: output
+              kind: text
+              text: |
+                [ 3 -1 -2  0 12 10]
+                <U4 [ 1.25 -9.6  42.  ]
+
+        - key: execute
+          label: Execute
+          blocks:
+            - type: code
+              caption: Slicing a 1-D array gives a view; copy() breaks the link.
+              source: |
+                arr = np.arange(10)
+                arr_slice = arr[5:8]
+                arr_slice[1] = 12345
+                print(arr)
+                safe = arr[5:8].copy()
+                safe[:] = 0
+                print(arr[5:8], safe)
+            - type: output
+              kind: text
+              text: |
+                [    0     1     2     3     4     5 12345     7     8     9]
+                [    5 12345     7] [0 0 0]
+            - type: code
+              caption: In 2-D, index rows then columns; slices along both axes keep the dimension.
+              source: |
+                arr2d = np.array([[1, 2, 3], [4, 5, 6], [7, 8, 9]])
+                print(arr2d[2], arr2d[0, 2])
+                print(arr2d[:2, 1:])
+                print(arr2d[1, :2].shape, arr2d[1:2, :2].shape)
+            - type: output
+              kind: text
+              text: |
+                [7 8 9] 3
+                [[2 3]
+                 [5 6]]
+                (2,) (1, 2)
+            - type: code
+              caption: Boolean masks select rows; combine conditions with & and |, never and/or.
+              source: |
+                names = np.array(["Bob", "Joe", "Will", "Bob", "Will", "Joe", "Joe"])
+                rng = np.random.default_rng(0)
+                data = rng.standard_normal((7, 4)).round(2)
+                print(names == "Bob")
+                print(data[names == "Bob", 2:])
+                mask = (names == "Bob") | (names == "Will")
+                print(mask.sum(), "rows match")
+                data[data < 0] = 0
+                print(data[:2])
+            - type: output
+              kind: text
+              text: |
+                [ True False False  True False False False]
+                [[ 0.64  0.1 ]
+                 [-1.25 -0.73]]
+                4 rows match
+                [[0.13 0.   0.64 0.1 ]
+                 [0.   0.36 1.3  0.95]]
+            - type: code
+              caption: Fancy indexing picks rows in any order; transpose swaps axes (a view).
+              source: |
+                arr = np.arange(32).reshape((8, 4))
+                print(arr[[4, 3, 0, 6]])
+                print(arr[[1, 5, 7, 2], [0, 3, 1, 2]])
+                print(arr[[1, 5, 7, 2]][:, [0, 3, 1, 2]])
+                cube = np.arange(24).reshape((2, 3, 4))
+                print(arr.T.shape, cube.swapaxes(1, 2).shape, cube.transpose((1, 0, 2)).shape)
+            - type: output
+              kind: text
+              text: |
+                [[16 17 18 19]
+                 [12 13 14 15]
+                 [ 0  1  2  3]
+                 [24 25 26 27]]
+                [ 4 23 29 10]
+                [[ 4  7  5  6]
+                 [20 23 21 22]
+                 [28 31 29 30]
+                 [ 8 11  9 10]]
+                (4, 8) (2, 4, 3) (3, 2, 4)
+
+        - key: visualize
+          label: Visualize
+          blocks:
+            - type: code
+              caption: Draw an 8x4 array as an image and outline the rows chosen by fancy indexing.
+              source: |
+                import matplotlib.pyplot as plt
+
+                grid = np.arange(32).reshape((8, 4))
+                picked = [4, 3, 0, 6]
+                fig, ax = plt.subplots(figsize=(3, 5))
+                ax.imshow(grid, cmap="Blues")
+                for r in picked:
+                    ax.add_patch(plt.Rectangle((-0.5, r - 0.5), 4, 1, fill=False, edgecolor="red", lw=2))
+                ax.set_title("grid[[4, 3, 0, 6]]")
+                ax.set_xlabel("column")
+                ax.set_ylabel("row")
+                plt.show()
+            - type: chart
+              title: Row sums of grid
+              caption: The sum of each row of np.arange(32).reshape((8, 4)) — values rise by 16 per row.
+              spec:
+                type: bar
+                x: row
+                y: total
+                data:
+                  - {row: "0", total: 6}
+                  - {row: "1", total: 22}
+                  - {row: "2", total: 38}
+                  - {row: "3", total: 54}
+                  - {row: "4", total: 70}
+                  - {row: "5", total: 86}
+                  - {row: "6", total: 102}
+                  - {row: "7", total: 118}
+
+        - key: debug
+          label: Debug
+          blocks:
+            - type: debug
+              id: dbg-slice-backup
+              title: A "backup" that changes behind your back
+              prompt: |
+                The author keeps a backup of four readings before zeroing them in the
+                original array, but the backup ends up all zeros too. Fix the line that
+                makes `backup` so it keeps the old values.
+              setup: |
+                import numpy as np
+                original = np.arange(10)
+              code: |
+                backup = original[2:6]
+                original[2:6] = 0
+                print(backup)
+              checks:
+                - id: backup
+                  description: backup keeps the values 2, 3, 4, 5
+                  code: assert backup.tolist() == [2, 3, 4, 5], backup
+                - id: original
+                  description: original has zeros in positions 2-5
+                  code: assert original[2:6].tolist() == [0, 0, 0, 0], original
+              hints:
+                - "A basic slice is a view: it shares memory with the array it came from."
+                - Ask for an independent array explicitly.
+              fix: |
+                backup = original[2:6].copy()
+                original[2:6] = 0
+                print(backup)
+              explanation: Slicing returns a view, so zeroing the original also zeroed the backup; .copy() makes an independent array.
+            - type: debug
+              id: dbg-mask-and
+              title: Combining two conditions
+              prompt: |
+                This should select the rows for Bob **or** Will, but it crashes. Read the
+                error, then fix the mask.
+              setup: |
+                import numpy as np
+                names = np.array(["Bob", "Joe", "Will", "Bob", "Will", "Joe", "Joe"])
+                data = np.arange(28).reshape((7, 4))
+              code: |
+                mask = (names == "Bob") or (names == "Will")
+                selected = data[mask]
+                print(selected)
+              error: ValueError
+              checks:
+                - id: rows
+                  description: selected holds rows 0, 2, 3 and 4
+                  code: assert selected[:, 0].tolist() == [0, 8, 12, 16], selected
+              hints:
+                - Python's `and`/`or` need a single True/False; an array of many booleans is ambiguous.
+                - NumPy's element-wise operators are `&` (and) and `|` (or). Keep the parentheses.
+              fix: |
+                mask = (names == "Bob") | (names == "Will")
+                selected = data[mask]
+                print(selected)
+              explanation: "`or` asks for the truth value of a whole array, which raises ValueError; `|` combines the masks element by element."
+
+        - key: practice
+          label: Practice
+          blocks:
+            - type: exercise
+              id: ex-clip-negatives
+              title: Clean and pick rows
+              prompt: |
+                Using `names` and `data`, build:
+
+                * `cleaned` — a **copy** of `data` where every negative value is replaced by 0
+                  (leave `data` itself unchanged).
+                * `joe_rows` — the rows of `cleaned` whose name is `"Joe"`.
+                * `corners` — a 1-D array with `cleaned[0, 0]`, `cleaned[6, 3]` using one fancy-index expression.
+              setup: |
+                import numpy as np
+                names = np.array(["Bob", "Joe", "Will", "Bob", "Will", "Joe", "Joe"])
+                rng = np.random.default_rng(7)
+                data = rng.standard_normal((7, 4)).round(2)
+              starter: |
+                cleaned = None   # TODO: copy data, then set negatives to 0
+                joe_rows = None  # TODO: boolean mask on names
+                corners = None   # TODO: cleaned[[rows], [cols]]
+                print(cleaned, joe_rows, corners, sep="\n\n")
+              checks:
+                - id: cleaned
+                  description: cleaned has no negatives and data is untouched
+                  code: |
+                    import numpy as np
+                    assert isinstance(cleaned, np.ndarray) and cleaned.shape == (7, 4)
+                    assert (cleaned >= 0).all()
+                    assert (data < 0).any(), "data itself was modified"
+                    assert np.array_equal(cleaned, np.where(data < 0, 0, data))
+                - id: joe
+                  description: joe_rows holds the 3 Joe rows
+                  code: |
+                    import numpy as np
+                    assert joe_rows.shape == (3, 4), joe_rows.shape
+                    assert np.array_equal(joe_rows, cleaned[[1, 5, 6]])
+                - id: corners
+                  description: corners holds the two corner values
+                  code: |
+                    import numpy as np
+                    assert np.array_equal(corners, np.array([cleaned[0, 0], cleaned[6, 3]]))
+              hints:
+                - "`cleaned = data.copy()` then `cleaned[cleaned < 0] = 0`."
+                - "`cleaned[names == \"Joe\"]` selects rows with a mask."
+                - "`cleaned[[0, 6], [0, 3]]` pairs row and column indexes."
+              solution: |
+                cleaned = data.copy()
+                cleaned[cleaned < 0] = 0
+                joe_rows = cleaned[names == "Joe"]
+                corners = cleaned[[0, 6], [0, 3]]
+                print(cleaned, joe_rows, corners, sep="\n\n")
+            - type: checklist
+              items:
+                - I can create arrays with a chosen shape and dtype and cast them with astype.
+                - I know that basic slices are views and masks/fancy indexes are copies.
+                - I can combine boolean conditions with & and | and assign through a mask.
+                - I can transpose and swap axes and predict the resulting shape.
+      takeaways:
+        - An ndarray is a typed, fixed-size, n-dimensional block of values; arithmetic applies element-wise.
+        - astype always returns a new array; float→int truncates.
+        - Basic slices are views on the original data — use .copy() when you need independence.
+        - Boolean and fancy indexing always produce copies; combine masks with & and |.
+      glossary:
+        - term: dtype
+          definition: The data type shared by every element of an array, such as int64, float64 or bool.
+        - term: View
+          definition: An array that shares memory with another array; changes through one are visible in the other.
+        - term: Fancy indexing
+          definition: Indexing with an integer array or list to select elements in any order; always returns a copy.
+
+  - slug: book-ufuncs-array-programming
+    title: Universal Functions and Array-Oriented Programming
+    objective: Replace Python loops with ufuncs, np.where, axis-aware aggregations, boolean reductions, sorting and set operations.
+    summary: Book §4.2–4.3. Apply unary and binary ufuncs (with out=), evaluate a function on a grid with meshgrid, express conditional logic with np.where, aggregate along axes, and use sort, unique and set logic.
+    estimated_minutes: 25
+    datasets: []
+    exercises: [book-ufunc-aggregates]
+    notebook_activity:
+      title: Ufuncs and array-oriented programming
+      intro_markdown: |
+        # Universal functions and array-oriented programming
+
+        Companion notebook for *Python for Data Analysis* §4.2–4.3. Each cell replaces
+        a loop with a single array expression.
+      cells:
+        - source: |
+            import numpy as np
+
+            arr = np.arange(10)
+            print(np.sqrt(arr).round(3))
+            rng = np.random.default_rng(1)
+            x, y = rng.standard_normal(5).round(2), rng.standard_normal(5).round(2)
+            print(np.maximum(x, y))
+        - source: |
+            points = np.arange(-5, 5, 0.02)
+            xs, ys = np.meshgrid(points, points)
+            z = np.sqrt(xs ** 2 + ys ** 2)
+            print(z.shape, z.max().round(3))
+        - source: |
+            arr = np.random.default_rng(2).standard_normal((4, 4)).round(2)
+            print(np.where(arr > 0, 2, arr))
+            print(arr.mean(axis=1), arr.sum(axis=0))
+        - source: |
+            names = np.array(["Bob", "Joe", "Will", "Bob", "Will", "Joe", "Joe"])
+            print(np.unique(names), np.isin(names, ["Bob", "Will"]))
+    content:
+      stages:
+        - key: explore
+          label: Explore
+          blocks:
+            - type: book_ref
+              chapter: 4
+              section: "4.2"
+              title: "Universal Functions: Fast Element-Wise Array Functions"
+              page: 105
+              url: https://wesmckinney.com/book/numpy-basics.html
+            - type: markdown
+              text: |
+                A **universal function** (ufunc) is a function that NumPy applies to every
+                element of an array in compiled code: `np.sqrt`, `np.exp`, `np.maximum`,
+                `np.add` and dozens more.
+
+                Once you think in ufuncs, a whole style follows — *array-oriented
+                programming*: conditions become masks, loops become reductions along an
+                axis, and code gets both shorter and faster.
+            - type: code
+              source: |
+                import numpy as np
+
+                arr = np.arange(10)
+                print(np.sqrt(arr).round(3))
+                print(np.exp(arr[:4]).round(2))
+                rng = np.random.default_rng(1)
+                x = rng.standard_normal(5).round(2)
+                y = rng.standard_normal(5).round(2)
+                print(x, y)
+                print(np.maximum(x, y))
+            - type: output
+              kind: text
+              text: |
+                [0.    1.    1.414 1.732 2.    2.236 2.449 2.646 2.828 3.   ]
+                [ 1.    2.72  7.39 20.09]
+                [ 0.35  0.82  0.33 -1.3   0.91] [ 0.45 -0.54  0.58  0.36  0.29]
+                [0.45 0.82 0.58 0.36 0.91]
+
+        - key: understand
+          label: Understand
+          blocks:
+            - type: steps
+              items:
+                - title: Unary ufuncs
+                  text: "Take one array: `np.abs`, `np.sqrt`, `np.exp`, `np.log`, `np.isnan`, `np.floor`... `np.modf` even returns two arrays."
+                - title: Binary ufuncs
+                  text: "Take two arrays of compatible shape: `np.add`, `np.maximum`, `np.power`, `np.greater`..."
+                - title: out= writes in place
+                  text: "`np.sqrt(arr, out=arr)` stores the result in an existing array instead of allocating a new one."
+                - title: np.where is a vectorised if/else
+                  text: "`np.where(cond, a, b)` takes from `a` where `cond` is True, else from `b`; either can be a scalar."
+                - title: Reductions take an axis
+                  text: "`arr.mean(axis=0)` collapses the rows (one result per column); `axis=1` collapses the columns."
+            - type: callout
+              variant: info
+              title: Book vs today
+              text: |
+                The book draws data with `np.random.randn` and tests membership with
+                `np.in1d`. `np.in1d` is deprecated in NumPy 2 — use `np.isin`, which also
+                works on arrays of any shape. Random data here comes from
+                `np.random.default_rng(seed)`.
+            - type: quiz
+              id: q-axis
+              question: |
+                `arr` has shape `(3, 4)`. What is the shape of `arr.sum(axis=0)`?
+              options:
+                - text: "(4,)"
+                  correct: true
+                  explain: "axis=0 is the row axis; summing over it leaves one value per column."
+                - text: "(3,)"
+                  explain: That is `arr.sum(axis=1)`, one value per row.
+                - text: "(1, 4)"
+                  explain: Reductions drop the axis unless you pass `keepdims=True`.
+
+        - key: inspect
+          label: Inspect
+          blocks:
+            - type: markdown
+              text: |
+                Some ufuncs return more than one array, and every ufunc can write into
+                an array you provide.
+            - type: code
+              source: |
+                vals = np.array([3.75, -2.5, 0.25, 7.0])
+                frac, whole = np.modf(vals)
+                print(frac, whole)
+                print(np.sign(vals), np.ceil(vals))
+            - type: output
+              kind: text
+              text: |
+                [ 0.75 -0.5   0.25  0.  ] [ 3. -2.  0.  7.]
+                [ 1. -1.  1.  1.] [ 4. -2.  1.  7.]
+            - type: code
+              caption: out= reuses an existing array — handy for big arrays.
+              source: |
+                buf = np.zeros(4)
+                np.add(vals, 1, out=buf)
+                print(buf)
+                np.sqrt(np.abs(vals), out=buf)
+                print(buf.round(3))
+            - type: output
+              kind: text
+              text: |
+                [ 4.75 -1.5   1.25  8.  ]
+                [1.936 1.581 0.5   2.646]
+
+        - key: execute
+          label: Execute
+          blocks:
+            - type: code
+              caption: "§4.3: evaluate sqrt(x² + y²) on a grid with meshgrid — no loops."
+              source: |
+                points = np.arange(-5, 5, 0.02)
+                xs, ys = np.meshgrid(points, points)
+                z = np.sqrt(xs ** 2 + ys ** 2)
+                print(points.shape, xs.shape, z.shape)
+                print(z[0, 0].round(4), z.min().round(4))
+            - type: output
+              kind: text
+              text: |
+                (500,) (500, 500) (500, 500)
+                7.0711 0.0
+            - type: code
+              caption: np.where replaces an if/else list comprehension.
+              source: |
+                xarr = np.array([1.1, 1.2, 1.3, 1.4, 1.5])
+                yarr = np.array([2.1, 2.2, 2.3, 2.4, 2.5])
+                cond = np.array([True, False, True, True, False])
+                print(np.where(cond, xarr, yarr))
+                arr = np.random.default_rng(2).standard_normal((4, 4)).round(2)
+                print(np.where(arr > 0, 2, -2))
+                print(np.where(arr > 0, 2, arr))
+            - type: output
+              kind: text
+              text: |
+                [1.1 2.2 1.3 1.4 2.5]
+                [[ 2 -2 -2 -2]
+                 [ 2  2 -2  2]
+                 [ 2 -2  2 -2]
+                 [-2 -2  2 -2]]
+                [[ 2.   -0.52 -0.41 -2.44]
+                 [ 2.    2.   -0.33  2.  ]
+                 [ 2.   -0.55  2.   -0.31]
+                 [-0.33 -0.79  2.   -0.1 ]]
+            - type: code
+              caption: Aggregations over the whole array or along an axis; cumulative versions keep the shape.
+              source: |
+                arr = np.arange(12).reshape((3, 4))
+                print(arr.mean(), arr.sum())
+                print(arr.mean(axis=1), arr.sum(axis=0))
+                print(arr.cumsum(axis=0))
+                print(arr.argmax(), arr.std().round(3))
+            - type: output
+              kind: text
+              text: |
+                5.5 66
+                [1.5 5.5 9.5] [12 15 18 21]
+                [[ 0  1  2  3]
+                 [ 4  6  8 10]
+                 [12 15 18 21]]
+                11 3.452
+            - type: code
+              caption: Boolean reductions, sorting, unique values and set logic.
+              source: |
+                draws = np.random.default_rng(3).standard_normal(100)
+                print((draws > 0).sum(), "positive")
+                bools = np.array([False, False, True, False])
+                print(bools.any(), bools.all())
+                arr = np.array([5, -1, 3, 0, 2])
+                arr.sort()
+                print(arr)
+                names = np.array(["Bob", "Joe", "Will", "Bob", "Will", "Joe", "Joe"])
+                print(np.unique(names))
+                print(np.isin(np.array([6, 0, 0, 3, 2, 5, 6]), [2, 3, 6]))
+                print(np.intersect1d([1, 2, 3, 4], [3, 4, 5]), np.union1d([1, 2], [2, 9]))
+            - type: output
+              kind: text
+              text: |
+                48 positive
+                True False
+                [-1  0  2  3  5]
+                ['Bob' 'Joe' 'Will']
+                [ True False False  True  True False  True]
+                [3 4] [1 2 9]
+
+        - key: visualize
+          label: Visualize
+          blocks:
+            - type: code
+              caption: The grid z = sqrt(x² + y²) drawn as an image — concentric rings of equal distance.
+              source: |
+                import matplotlib.pyplot as plt
+
+                points = np.arange(-5, 5, 0.02)
+                xs, ys = np.meshgrid(points, points)
+                z = np.sqrt(xs ** 2 + ys ** 2)
+                plt.imshow(z, cmap="gray", extent=[-5, 5, -5, 5])
+                plt.colorbar()
+                plt.title(r"$\sqrt{x^2 + y^2}$ on a grid")
+                plt.show()
+
+        - key: debug
+          label: Debug
+          blocks:
+            - type: debug
+              id: dbg-builtin-max
+              title: Python's max on two arrays
+              prompt: |
+                The goal is the element-wise larger of `x` and `y`, but the code crashes.
+                Replace the call with the right NumPy function.
+              setup: |
+                import numpy as np
+                x = np.array([0.5, -1.0, 2.0, 3.5])
+                y = np.array([1.0, -2.0, 2.5, 0.0])
+              code: |
+                larger = max(x, y)
+                print(larger)
+              error: ValueError
+              checks:
+                - id: values
+                  description: larger is the element-wise maximum
+                  code: assert larger.tolist() == [1.0, -1.0, 2.5, 3.5], larger
+              hints:
+                - Built-in `max` compares whole objects, which needs a single True/False.
+                - NumPy has a binary ufunc for exactly this.
+              fix: |
+                larger = np.maximum(x, y)
+                print(larger)
+              explanation: Built-in max asks whether one array is greater than the other, which is ambiguous; np.maximum compares element by element.
+            - type: debug
+              id: dbg-wrong-axis
+              title: Column means that come out the wrong length
+              prompt: |
+                `scores` has one row per student and one column per test. The author wants
+                the **average of each test** (one number per column), but gets one number
+                per student. Fix the reduction.
+              setup: |
+                import numpy as np
+                scores = np.array([[70, 80, 90], [60, 85, 75], [90, 95, 100], [50, 60, 70]])
+              code: |
+                test_means = scores.mean(axis=1)
+                print(test_means)
+              checks:
+                - id: shape
+                  description: one mean per test (3 values)
+                  code: assert test_means.shape == (3,), test_means.shape
+                - id: values
+                  description: means are 67.5, 80, 83.75
+                  code: |
+                    import numpy as np
+                    assert np.allclose(test_means, [67.5, 80.0, 83.75]), test_means
+              hints:
+                - The axis you pass is the one that disappears.
+                - To collapse the students (rows), reduce over axis 0.
+              fix: |
+                test_means = scores.mean(axis=0)
+                print(test_means)
+              explanation: axis=1 averages across each row (per student); axis=0 averages down each column (per test).
+
+        - key: practice
+          label: Practice
+          blocks:
+            - type: exercise
+              id: ex-temperature
+              title: Daily temperatures without loops
+              prompt: |
+                `temps` holds 4 weeks × 7 days of temperatures. Without any Python loop, build:
+
+                * `weekly_max` — the maximum of each week (shape `(4,)`).
+                * `capped` — `temps` with every value above 30 replaced by 30 (use `np.where`).
+                * `hot_days` — the number of days above 25 (an int).
+                * `any_freezing` — True if any day is below 0.
+              setup: |
+                import numpy as np
+                rng = np.random.default_rng(11)
+                temps = rng.normal(20, 8, size=(4, 7)).round(1)
+              starter: |
+                weekly_max = None    # TODO
+                capped = None        # TODO
+                hot_days = None      # TODO
+                any_freezing = None  # TODO
+                print(weekly_max, capped, hot_days, any_freezing, sep="\n")
+              checks:
+                - id: weekly
+                  description: weekly_max is the row maximum
+                  code: |
+                    import numpy as np
+                    assert np.array_equal(weekly_max, temps.max(axis=1)), weekly_max
+                - id: capped
+                  description: capped clips values above 30
+                  code: |
+                    import numpy as np
+                    assert capped.shape == (4, 7) and capped.max() <= 30
+                    assert np.array_equal(capped, np.minimum(temps, 30))
+                - id: counts
+                  description: hot_days and any_freezing are correct
+                  code: |
+                    assert int(hot_days) == int((temps > 25).sum()), hot_days
+                    assert bool(any_freezing) == bool((temps < 0).any())
+                    assert any_freezing is not None
+              hints:
+                - "Reduce across days with `temps.max(axis=1)`."
+                - "`np.where(temps > 30, 30, temps)` keeps everything else."
+                - "Summing a boolean array counts the Trues; `.any()` asks if at least one is True."
+              solution: |
+                weekly_max = temps.max(axis=1)
+                capped = np.where(temps > 30, 30, temps)
+                hot_days = int((temps > 25).sum())
+                any_freezing = bool((temps < 0).any())
+                print(weekly_max, capped, hot_days, any_freezing, sep="\n")
+            - type: checklist
+              items:
+                - I can apply unary and binary ufuncs and write the result with out=.
+                - I can evaluate a function over a grid with meshgrid.
+                - I can use np.where, axis-aware reductions and boolean any/all/sum.
+                - I can sort arrays and use unique, isin and the other set functions.
+      takeaways:
+        - Ufuncs apply element-wise in compiled code; binary ufuncs like np.maximum compare two arrays.
+        - np.where(cond, a, b) is the vectorised form of a conditional expression.
+        - Aggregations accept axis=; the axis you pass is the one that disappears.
+        - Summing a boolean array counts Trues; any/all test for at least one or every True.
+        - np.unique, np.isin, np.intersect1d and np.union1d cover set logic on arrays.
+      glossary:
+        - term: ufunc
+          definition: A universal function that operates element by element on arrays, e.g. np.sqrt or np.add.
+        - term: Vectorization
+          definition: Expressing a computation as whole-array operations instead of explicit Python loops.
+        - term: Axis
+          definition: One dimension of an array; axis 0 runs down the rows, axis 1 across the columns.
+
+  - slug: book-linear-algebra-random
+    title: Array Files, Linear Algebra and Random Numbers
+    objective: Save and load arrays, multiply matrices, use numpy.linalg to invert and solve, and draw reproducible random numbers with a Generator.
+    summary: Book §4.4–4.6. Persist arrays with np.save/np.savez, multiply matrices with dot and @, solve systems with numpy.linalg, and generate pseudorandom data with np.random.default_rng.
+    estimated_minutes: 20
+    datasets: []
+    exercises: [book-linear-system]
+    notebook_activity:
+      title: Files, linear algebra and random numbers
+      intro_markdown: |
+        # Array files, linear algebra and random numbers
+
+        Companion notebook for *Python for Data Analysis* §4.4–4.6.
+      cells:
+        - source: |
+            import numpy as np
+
+            arr = np.arange(10)
+            np.save("/tmp/some_array.npy", arr)
+            print(np.load("/tmp/some_array.npy"))
+        - source: |
+            x = np.array([[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]])
+            y = np.array([[6.0, 23.0], [-1.0, 7.0], [8.0, 9.0]])
+            print(x @ y)
+        - source: |
+            A = np.array([[3.0, 1.0], [1.0, 2.0]])
+            b = np.array([9.0, 8.0])
+            print(np.linalg.solve(A, b), np.linalg.det(A).round(6))
+        - source: |
+            rng = np.random.default_rng(12345)
+            print(rng.standard_normal((2, 3)).round(3))
+            print(rng.integers(0, 10, size=5))
+    content:
+      stages:
+        - key: explore
+          label: Explore
+          blocks:
+            - type: book_ref
+              chapter: 4
+              section: "4.4"
+              title: File Input and Output with Arrays; Linear Algebra; Pseudorandom Number Generation
+              page: 115
+              url: https://wesmckinney.com/book/numpy-basics.html
+            - type: markdown
+              text: |
+                Three practical tools round out NumPy basics. Arrays can be written to disk
+                in NumPy's own binary `.npy` format and read back exactly. Matrix
+                multiplication, inverses and equation solving live in `numpy.linalg` —
+                the same machinery behind regression and many machine-learning methods.
+                And simulations need random numbers you can **reproduce**, which is what
+                a seeded generator gives you.
+            - type: code
+              source: |
+                import numpy as np
+
+                x = np.array([[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]])
+                y = np.array([[6.0, 23.0], [-1.0, 7.0], [8.0, 9.0]])
+                print(x.dot(y))
+                print(x @ np.ones(3))
+            - type: output
+              kind: text
+              text: |
+                [[ 28.  64.]
+                 [ 67. 181.]]
+                [ 6. 15.]
+
+        - key: understand
+          label: Understand
+          blocks:
+            - type: steps
+              items:
+                - title: "* is element-wise, @ is matrix product"
+                  text: "`x * y` multiplies matching elements; `x @ y` (or `x.dot(y)`) is the matrix product and needs inner dimensions to agree."
+                - title: numpy.linalg
+                  text: "`inv`, `det`, `solve`, `qr`, `eig`, `svd` and `lstsq` cover the standard decompositions."
+                - title: Prefer solve to inv
+                  text: "To find `x` in `A @ x = b`, call `np.linalg.solve(A, b)` — faster and more accurate than `inv(A) @ b`."
+                - title: Binary files
+                  text: "`np.save` writes one array to `.npy`; `np.savez` bundles several into a `.npz` you index like a dict."
+                - title: A Generator per experiment
+                  text: "`rng = np.random.default_rng(seed)` returns an object with `standard_normal`, `normal`, `integers`, `uniform`, `permutation`..."
+            - type: callout
+              variant: info
+              title: Book vs today
+              text: |
+                The book uses the global functions `np.random.seed(1234)` and
+                `np.random.normal(size=...)`, plus `RandomState`. Those still exist but are
+                legacy. Today create a `Generator` with `np.random.default_rng(seed)` and
+                call methods on it: it has better statistical properties, and passing an
+                `rng` around makes it clear which code depends on which random stream.
+            - type: quiz
+              id: q-matmul-shape
+              question: |
+                `x` has shape `(2, 3)` and `y` has shape `(3, 2)`. What is the shape of `x @ y`?
+              options:
+                - text: "(2, 2)"
+                  correct: true
+                  explain: The inner dimensions (3 and 3) match and disappear; the outer ones remain.
+                - text: "(3, 3)"
+                  explain: "That would be `y @ x`."
+                - text: An error
+                  explain: "`x * y` would fail (shapes don't broadcast), but the matrix product is defined."
+
+        - key: inspect
+          label: Inspect
+          blocks:
+            - type: markdown
+              text: |
+                Save arrays to `/tmp` and load them back. In the browser this is an
+                in-memory file system, so nothing touches your disk.
+            - type: code
+              source: |
+                arr = np.arange(10)
+                np.save("/tmp/some_array.npy", arr)
+                print(np.load("/tmp/some_array.npy"))
+            - type: output
+              kind: text
+              text: |
+                [0 1 2 3 4 5 6 7 8 9]
+            - type: code
+              caption: np.savez stores several named arrays in one archive.
+              source: |
+                np.savez("/tmp/array_archive.npz", a=arr, b=arr ** 2)
+                archive = np.load("/tmp/array_archive.npz")
+                print(sorted(archive.files))
+                print(archive["b"][:5])
+            - type: output
+              kind: text
+              text: |
+                ['a', 'b']
+                [ 0  1  4  9 16]
+
+        - key: execute
+          label: Execute
+          blocks:
+            - type: code
+              caption: Inverse and QR decomposition of a symmetric matrix X.T @ X.
+              source: |
+                from numpy.linalg import inv, qr
+
+                rng = np.random.default_rng(42)
+                X = rng.standard_normal((5, 5))
+                mat = X.T @ X
+                identity = mat @ inv(mat)
+                print(identity.shape, np.allclose(identity, np.eye(5)))
+                q, r = qr(mat)
+                print(np.allclose(q @ r, mat), np.allclose(np.tril(r, -1), 0))
+            - type: output
+              kind: text
+              text: |
+                (5, 5) True
+                True True
+            - type: code
+              caption: "Solve 3a + b = 9 and a + 2b = 8, and check the determinant."
+              source: |
+                A = np.array([[3.0, 1.0], [1.0, 2.0]])
+                b = np.array([9.0, 8.0])
+                solution = np.linalg.solve(A, b)
+                print(solution)
+                print(np.allclose(A @ solution, b), round(np.linalg.det(A), 6))
+            - type: output
+              kind: text
+              text: |
+                [2. 3.]
+                True 5.0
+            - type: code
+              caption: A seeded Generator gives the same numbers every run.
+              source: |
+                rng = np.random.default_rng(12345)
+                print(rng.standard_normal((2, 3)).round(3))
+                print(rng.integers(0, 10, size=8))
+                print(rng.normal(loc=100, scale=15, size=3).round(1))
+                again = np.random.default_rng(12345)
+                print(again.standard_normal(3).round(3))
+            - type: output
+              kind: text
+              text: |
+                [[-1.424  1.264 -0.871]
+                 [-0.259 -0.075 -0.741]]
+                [5 5 2 1 2 6 6 9]
+                [135.2 114.5  88.6]
+                [-1.424  1.264 -0.871]
+
+        - key: visualize
+          label: Visualize
+          blocks:
+            - type: code
+              caption: 10,000 normal draws from a seeded Generator, with the theoretical curve on top.
+              source: |
+                import matplotlib.pyplot as plt
+
+                rng = np.random.default_rng(0)
+                samples = rng.normal(loc=0, scale=1, size=10_000)
+                plt.hist(samples, bins=50, density=True, alpha=0.6)
+                grid = np.linspace(-4, 4, 200)
+                plt.plot(grid, np.exp(-grid ** 2 / 2) / np.sqrt(2 * np.pi))
+                plt.title("rng.normal(size=10_000)")
+                plt.show()
+
+        - key: debug
+          label: Debug
+          blocks:
+            - type: debug
+              id: dbg-star-matmul
+              title: "* is not matrix multiplication"
+              prompt: |
+                The author wants the matrix product of `x` (2×3) and `y` (3×2), a 2×2
+                result, but the code crashes. Fix the operator.
+              setup: |
+                import numpy as np
+                x = np.array([[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]])
+                y = np.array([[6.0, 23.0], [-1.0, 7.0], [8.0, 9.0]])
+              code: |
+                product = x * y
+                print(product)
+              error: ValueError
+              checks:
+                - id: product
+                  description: product is the 2x2 matrix product
+                  code: assert product.tolist() == [[28.0, 64.0], [67.0, 181.0]], product
+              hints:
+                - "`*` multiplies matching elements, so the shapes must broadcast."
+                - Use the matrix-multiplication operator.
+              fix: |
+                product = x @ y
+                print(product)
+              explanation: "`*` is element-wise and (2, 3) cannot broadcast with (3, 2); `@` computes the matrix product."
+            - type: debug
+              id: dbg-reseed-loop
+              title: Five "random" samples that are all the same
+              prompt: |
+                The loop should produce five different simulated means, but they are all
+                identical. Fix it so the experiment is still reproducible but each
+                iteration draws new numbers.
+              setup: |
+                import numpy as np
+              code: |
+                means = []
+                for trial in range(5):
+                    rng = np.random.default_rng(2024)
+                    means.append(rng.normal(size=100).mean())
+                print(means)
+              checks:
+                - id: distinct
+                  description: the five means are all different
+                  code: assert len(set(means)) == 5, means
+                - id: count
+                  description: there are five means
+                  code: assert len(means) == 5
+              hints:
+                - Creating a generator with the same seed restarts the same stream.
+                - Create the generator once, before the loop.
+              fix: |
+                means = []
+                rng = np.random.default_rng(2024)
+                for trial in range(5):
+                    means.append(rng.normal(size=100).mean())
+                print(means)
+              explanation: Re-creating the generator with the same seed each iteration replays the same numbers; make one generator and keep drawing from it.
+
+        - key: practice
+          label: Practice
+          blocks:
+            - type: exercise
+              id: ex-solve-check
+              title: Solve and verify
+              prompt: |
+                Solve the system `A @ x = b` and check your work:
+
+                * `x` — the solution from `np.linalg.solve`.
+                * `residual` — the largest absolute value of `A @ x - b` (a float).
+                * `det` — the determinant of `A`, rounded to 6 decimals.
+              setup: |
+                import numpy as np
+                A = np.array([[4.0, -2.0, 1.0], [-2.0, 4.0, -2.0], [1.0, -2.0, 4.0]])
+                b = np.array([11.0, -16.0, 17.0])
+              starter: |
+                x = None         # TODO
+                residual = None  # TODO
+                det = None       # TODO
+                print(x, residual, det)
+              checks:
+                - id: x
+                  description: x solves the system
+                  code: |
+                    import numpy as np
+                    assert np.allclose(x, [1.0, -2.0, 3.0]), x
+                - id: residual
+                  description: residual is (almost) zero
+                  code: |
+                    assert residual is not None and float(residual) < 1e-9, residual
+                - id: det
+                  description: det is 36
+                  code: |
+                    assert det is not None and abs(det - 36.0) < 1e-6, det
+              hints:
+                - "`np.linalg.solve(A, b)` returns x directly."
+                - "`np.abs(A @ x - b).max()` measures how far off it is."
+              solution: |
+                x = np.linalg.solve(A, b)
+                residual = float(np.abs(A @ x - b).max())
+                det = round(float(np.linalg.det(A)), 6)
+                print(x, residual, det)
+            - type: checklist
+              items:
+                - I can save and load arrays with np.save, np.savez and np.load.
+                - I know the difference between * and @ and can predict matrix-product shapes.
+                - I can solve linear systems with numpy.linalg.solve instead of inverting.
+                - I create one seeded Generator and draw everything from it.
+      takeaways:
+        - np.save/np.load round-trip a single array; np.savez stores several by name.
+        - "@ (or dot) is the matrix product; * is element-wise."
+        - numpy.linalg provides inv, det, qr, solve and more; prefer solve over inv.
+        - Use rng = np.random.default_rng(seed) and its methods for reproducible random data.
+      glossary:
+        - term: Matrix product
+          definition: The row-by-column sum of products of two 2-D arrays; inner dimensions must match.
+        - term: Generator
+          definition: NumPy's modern random-number object returned by np.random.default_rng.
+        - term: Seed
+          definition: The starting value that makes a pseudorandom sequence reproducible.
+
+  - slug: book-random-walks
+    title: "Example: Random Walks"
+    objective: Simulate a random walk with a loop, then vectorise it with cumsum, find first-crossing times with argmax, and simulate thousands of walks at once.
+    summary: Book §4.7. Turn a step-by-step Python simulation into array operations, then scale it to many walks and summarise when they cross a threshold.
+    estimated_minutes: 20
+    datasets: []
+    exercises: [book-walk-statistics]
+    notebook_activity:
+      title: Random walks
+      intro_markdown: |
+        # Random walks
+
+        Companion notebook for *Python for Data Analysis* §4.7. Change the seed, the
+        number of steps or the threshold and see how the statistics move.
+      cells:
+        - source: |
+            import numpy as np
+
+            rng = np.random.default_rng(12345)
+            nsteps = 1000
+            steps = np.where(rng.integers(0, 2, size=nsteps) > 0, 1, -1)
+            walk = steps.cumsum()
+            print(walk.min(), walk.max())
+        - source: |
+            print((np.abs(walk) >= 10).argmax())
+        - source: |
+            walks = np.where(rng.integers(0, 2, size=(5000, nsteps)) > 0, 1, -1).cumsum(axis=1)
+            hits30 = (np.abs(walks) >= 30).any(axis=1)
+            print(hits30.sum())
+        - source: |
+            crossing_times = (np.abs(walks[hits30]) >= 30).argmax(axis=1)
+            print(crossing_times.mean())
+    content:
+      stages:
+        - key: explore
+          label: Explore
+          blocks:
+            - type: book_ref
+              chapter: 4
+              section: "4.7"
+              title: "Example: Random Walks"
+              page: 119
+              url: https://wesmckinney.com/book/numpy-basics.html
+            - type: markdown
+              text: |
+                Start at 0 and flip a coin: heads, step up one; tails, step down one.
+                Repeat. That is a **random walk** — a toy model for stock prices,
+                diffusing particles and gamblers' fortunes.
+
+                It is also the perfect exercise in array thinking: first we write it as a
+                plain loop, then express the same idea as two array operations, then run
+                five thousand walks in one go.
+            - type: code
+              caption: The pure-Python version, using the standard random module.
+              source: |
+                import random
+
+                random.seed(12345)
+                position = 0
+                walk = [position]
+                for _ in range(1000):
+                    step = 1 if random.randint(0, 1) else -1
+                    position += step
+                    walk.append(position)
+                print(len(walk), walk[:10])
+                print(min(walk), max(walk))
+            - type: output
+              kind: text
+              text: |
+                1001 [0, 1, 0, 1, 2, 1, 2, 3, 2, 3]
+                -44 4
+
+        - key: understand
+          label: Understand
+          blocks:
+            - type: steps
+              items:
+                - title: Draw all steps at once
+                  text: "`rng.integers(0, 2, size=n)` gives n coin flips; `np.where(flips > 0, 1, -1)` maps them to ±1 steps."
+                - title: A walk is a running sum
+                  text: "`steps.cumsum()` turns steps into positions — the loop disappears."
+                - title: First crossing with argmax
+                  text: "`(np.abs(walk) >= 10).argmax()` returns the first index where the mask is True, because True is the maximum."
+                - title: Many walks = a 2-D array
+                  text: "Draw a `(nwalks, nsteps)` array and `cumsum(axis=1)`: each row is one walk."
+                - title: Beware walks that never cross
+                  text: "argmax of an all-False row is 0, so filter to walks that actually crossed before averaging."
+            - type: callout
+              variant: info
+              title: Book vs today
+              text: |
+                The book draws steps with `np.random.randint(0, 2, size=nsteps)`. Here we
+                use `rng.integers(0, 2, size=nsteps)` from a seeded `Generator`. Note that
+                both upper bounds are **exclusive**: `integers(0, 2)` returns only 0 and 1.
+            - type: quiz
+              id: q-argmax
+              question: |
+                `mask = np.array([False, False, True, True, False])`. What is `mask.argmax()`?
+              options:
+                - text: "2"
+                  correct: true
+                  explain: argmax returns the index of the first maximum; True (1) first appears at index 2.
+                - text: "3"
+                  explain: argmax stops at the first occurrence of the maximum, not the last.
+                - text: "1"
+                  explain: There is only one maximum value, True, and it first appears at index 2.
+
+        - key: inspect
+          label: Inspect
+          blocks:
+            - type: markdown
+              text: |
+                The vectorised version: draw every step, then take a cumulative sum.
+            - type: code
+              source: |
+                import numpy as np
+
+                rng = np.random.default_rng(12345)
+                nsteps = 1000
+                draws = rng.integers(0, 2, size=nsteps)
+                steps = np.where(draws > 0, 1, -1)
+                walk = steps.cumsum()
+                print(steps[:10])
+                print(walk[:10])
+                print(walk.min(), walk.max())
+            - type: output
+              kind: text
+              text: |
+                [ 1 -1  1 -1 -1  1  1  1  1 -1]
+                [ 1  0  1  0 -1  0  1  2  3  2]
+                -50 8
+            - type: code
+              caption: When does the walk first get 10 steps away from 0?
+              source: |
+                far = np.abs(walk) >= 10
+                first = far.argmax()
+                print(first, walk[first])
+                print(far.any(), far.sum(), "steps spent 10+ away")
+            - type: output
+              kind: text
+              text: |
+                155 -10
+                True 799 steps spent 10+ away
+
+        - key: execute
+          label: Execute
+          blocks:
+            - type: code
+              caption: 5,000 walks of 1,000 steps each in a single 2-D array.
+              source: |
+                nwalks = 5000
+                draws = rng.integers(0, 2, size=(nwalks, nsteps))
+                walks = np.where(draws > 0, 1, -1).cumsum(axis=1)
+                print(walks.shape)
+                print(walks.max(), walks.min())
+            - type: output
+              kind: text
+              text: |
+                (5000, 1000)
+                114 -120
+            - type: code
+              caption: Which walks ever reach ±30, and how quickly?
+              source: |
+                hits30 = (np.abs(walks) >= 30).any(axis=1)
+                print(hits30.sum(), "of", nwalks, "walks reach 30")
+                crossing_times = (np.abs(walks[hits30]) >= 30).argmax(axis=1)
+                print(crossing_times.min(), crossing_times.max())
+                print(round(crossing_times.mean(), 1))
+            - type: output
+              kind: text
+              text: |
+                3395 of 5000 walks reach 30
+                55 999
+                500.6
+            - type: code
+              caption: Other step distributions work the same way — here normally distributed steps.
+              source: |
+                steps = rng.normal(loc=0, scale=0.25, size=(nwalks, nsteps))
+                walks_n = steps.cumsum(axis=1)
+                final = walks_n[:, -1]
+                print(final.shape, round(final.mean(), 3), round(final.std(), 3))
+            - type: output
+              kind: text
+              text: |
+                (5000,) -0.206 7.817
+
+        - key: visualize
+          label: Visualize
+          blocks:
+            - type: code
+              caption: The first walk, and the spread of all 5,000 walks over time.
+              source: |
+                import matplotlib.pyplot as plt
+
+                fig, axes = plt.subplots(1, 2, figsize=(10, 3.5))
+                axes[0].plot(walk[:200])
+                axes[0].set_title("One random walk, first 200 steps")
+                for row in walks[:20]:
+                    axes[1].plot(row, lw=0.6, alpha=0.7)
+                axes[1].plot(walks.std(axis=0), color="black", lw=2, label="std over walks")
+                axes[1].plot(-walks.std(axis=0), color="black", lw=2)
+                axes[1].legend()
+                axes[1].set_title("20 walks; spread grows like sqrt(steps)")
+                plt.show()
+
+        - key: debug
+          label: Debug
+          blocks:
+            - type: debug
+              id: dbg-integers-bounds
+              title: Steps that stand still
+              prompt: |
+                The author wanted steps of −1 or +1 and wrote `rng.integers(-1, 1)`, then
+                "fixed" it to `rng.integers(-1, 2)`. Now some steps are 0. Make every step
+                exactly −1 or +1 (keep the generator and the size).
+              setup: |
+                import numpy as np
+                rng = np.random.default_rng(5)
+              code: |
+                steps = rng.integers(-1, 2, size=1000)
+                walk = steps.cumsum()
+                print(np.unique(steps))
+              checks:
+                - id: values
+                  description: steps contain only -1 and 1
+                  code: |
+                    import numpy as np
+                    assert set(np.unique(steps).tolist()) == {-1, 1}, np.unique(steps)
+                - id: walk
+                  description: walk is the cumulative sum of 1000 steps
+                  code: |
+                    import numpy as np
+                    assert walk.shape == (1000,) and np.array_equal(walk, steps.cumsum())
+              hints:
+                - "`integers(low, high)` excludes `high`, so `integers(-1, 2)` can return -1, 0 or 1."
+                - Draw 0/1 coin flips and map them to ±1 with np.where.
+              fix: |
+                steps = np.where(rng.integers(0, 2, size=1000) > 0, 1, -1)
+                walk = steps.cumsum()
+                print(np.unique(steps))
+              explanation: integers(-1, 2) draws from {-1, 0, 1}; drawing 0/1 flips and mapping them with np.where gives only ±1.
+            - type: debug
+              id: dbg-argmax-never
+              title: Crossing times that are suspiciously fast
+              prompt: |
+                The mean first-crossing time of ±40 comes out far too small. Walks that
+                never reach 40 report time 0. Average only over walks that cross.
+              setup: |
+                import numpy as np
+                rng = np.random.default_rng(8)
+                walks = np.where(rng.integers(0, 2, size=(500, 1000)) > 0, 1, -1).cumsum(axis=1)
+              code: |
+                crossing = np.abs(walks) >= 40
+                mean_time = crossing.argmax(axis=1).mean()
+                print(mean_time)
+              checks:
+                - id: mean
+                  description: mean_time averages only walks that reach 40
+                  code: |
+                    import numpy as np
+                    hit = (np.abs(walks) >= 40).any(axis=1)
+                    expected = (np.abs(walks[hit]) >= 40).argmax(axis=1).mean()
+                    assert abs(mean_time - expected) < 1e-9, (mean_time, expected)
+              hints:
+                - For a row that is all False, argmax returns 0.
+                - "Build `hit = crossing.any(axis=1)` and select `crossing[hit]` first."
+              fix: |
+                crossing = np.abs(walks) >= 40
+                hit = crossing.any(axis=1)
+                mean_time = crossing[hit].argmax(axis=1).mean()
+                print(mean_time)
+              explanation: argmax of an all-False row is 0, which drags the mean down; filter to rows where any() is True first.
+
+        - key: practice
+          label: Practice
+          blocks:
+            - type: exercise
+              id: ex-walk-summary
+              title: Summarise a batch of walks
+              prompt: |
+                `walks` holds 2,000 walks of 500 steps. Build:
+
+                * `final` — the final position of every walk (shape `(2000,)`).
+                * `frac_up` — the fraction of walks that **end** above 0 (a float).
+                * `max_reach` — for each walk, the largest distance from 0 it ever reached.
+                * `hits20` — boolean array, True for walks that ever reach ±20.
+              setup: |
+                import numpy as np
+                rng = np.random.default_rng(99)
+                walks = np.where(rng.integers(0, 2, size=(2000, 500)) > 0, 1, -1).cumsum(axis=1)
+              starter: |
+                final = None      # TODO: last column
+                frac_up = None    # TODO
+                max_reach = None  # TODO: abs, then max along each walk
+                hits20 = None     # TODO
+                print(final[:5], frac_up, max_reach[:5], hits20.sum())
+              checks:
+                - id: final
+                  description: final is the last column
+                  code: |
+                    import numpy as np
+                    assert final.shape == (2000,) and np.array_equal(final, walks[:, -1])
+                - id: frac
+                  description: frac_up is the share of walks ending above 0
+                  code: |
+                    assert abs(frac_up - (walks[:, -1] > 0).mean()) < 1e-12, frac_up
+                - id: reach
+                  description: max_reach and hits20 are correct
+                  code: |
+                    import numpy as np
+                    assert np.array_equal(max_reach, np.abs(walks).max(axis=1))
+                    assert hits20.dtype == bool and np.array_equal(hits20, max_reach >= 20)
+              hints:
+                - "`walks[:, -1]` is the last column."
+                - "The mean of a boolean array is the fraction of Trues."
+                - "`np.abs(walks).max(axis=1)` reduces along each walk."
+              solution: |
+                final = walks[:, -1]
+                frac_up = float((final > 0).mean())
+                max_reach = np.abs(walks).max(axis=1)
+                hits20 = (np.abs(walks) >= 20).any(axis=1)
+                print(final[:5], frac_up, max_reach[:5], hits20.sum())
+            - type: checklist
+              items:
+                - I can turn a loop-based simulation into cumsum over an array of steps.
+                - I can find the first index where a condition holds with argmax.
+                - I can simulate many walks as a 2-D array and reduce along axis=1.
+                - I filter out rows that never meet a condition before using argmax.
+      takeaways:
+        - A random walk is the cumulative sum of random steps — cumsum replaces the loop.
+        - argmax on a boolean array finds the first True, but returns 0 when there is none.
+        - Simulating many walks is just a 2-D array with one walk per row.
+        - "Generator.integers excludes the upper bound: integers(0, 2) gives 0 or 1."
+      glossary:
+        - term: Random walk
+          definition: A path formed by adding up a sequence of random steps.
+        - term: cumsum
+          definition: The running total of an array's elements, optionally along one axis.
+        - term: First-crossing time
+          definition: The first step at which a walk reaches a given distance from its start.

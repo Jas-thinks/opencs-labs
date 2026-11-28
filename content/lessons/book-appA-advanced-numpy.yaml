@@ -1,0 +1,768 @@
+slug: book-appA-advanced-numpy
+title: "Appendix A · Advanced NumPy"
+description: How ndarrays are laid out in memory, reshaping, joining and repeating arrays, broadcasting, ufunc methods, structured arrays, sorting and performance — following appendix A of Python for Data Analysis.
+
+lessons:
+  - slug: book-array-manipulation-broadcasting
+    title: Array Internals, Manipulation and Broadcasting
+    objective: Read an array's strides and dtype family, reshape in C or Fortran order, join, split, repeat and take from arrays, and apply broadcasting rules to demean rows and columns.
+    summary: Book §A.1–A.3. Look inside the ndarray (shape, strides, dtype hierarchy), reshape/ravel/concatenate/split/tile/take arrays, and use broadcasting with np.newaxis.
+    estimated_minutes: 25
+    datasets: []
+    exercises: [book-broadcast-standardize]
+    notebook_activity:
+      title: Array manipulation and broadcasting
+      intro_markdown: |
+        # Array internals, manipulation and broadcasting
+
+        Companion notebook for *Python for Data Analysis* appendix A.1–A.3. Predict
+        each shape before you run the cell.
+      cells:
+        - source: |
+            import numpy as np
+
+            arr = np.ones((3, 4, 5))
+            print(arr.strides, np.issubdtype(arr.dtype, np.floating))
+        - source: |
+            arr = np.arange(12)
+            print(arr.reshape((3, 4)))
+            print(arr.reshape((3, 4), order="F"))
+        - source: |
+            a = np.arange(6).reshape((2, 3))
+            print(np.concatenate([a, a * 10], axis=1))
+            print(np.repeat(a, 2, axis=0), np.tile(a, (1, 2)), sep="\n")
+        - source: |
+            rng = np.random.default_rng(0)
+            data = rng.standard_normal((4, 3))
+            print((data - data.mean(axis=0)).mean(axis=0).round(12))
+            print((data - data.mean(axis=1)[:, np.newaxis]).mean(axis=1).round(12))
+    content:
+      stages:
+        - key: explore
+          label: Explore
+          blocks:
+            - type: book_ref
+              chapter: A
+              section: "A.1"
+              title: ndarray Object Internals
+              page: 449
+              url: https://wesmckinney.com/book/advanced-numpy.html
+            - type: markdown
+              text: |
+                An ndarray is a pointer to a block of memory plus a little metadata: the
+                **dtype**, the **shape**, and the **strides** — how many bytes to jump
+                to move one step along each axis.
+
+                That metadata is why so many operations are cheap. A transpose or a
+                slice just builds new strides over the same memory. Understanding it
+                explains views, C vs Fortran order, and why broadcasting needs no copies.
+            - type: code
+              source: |
+                import numpy as np
+
+                arr = np.ones((3, 4, 5))
+                print(arr.shape, arr.dtype, arr.itemsize)
+                print(arr.strides)
+                print(arr.T.strides, arr[:, ::2].strides)
+            - type: output
+              kind: text
+              text: |
+                (3, 4, 5) float64 8
+                (160, 40, 8)
+                (8, 40, 160) (160, 80, 8)
+
+        - key: understand
+          label: Understand
+          blocks:
+            - type: steps
+              items:
+                - title: Strides describe the layout
+                  text: "In C (row-major) order the last axis is contiguous: its stride equals the item size in bytes."
+                - title: dtype families
+                  text: "`np.issubdtype(dtype, np.integer)` or `np.floating` checks a whole family; `np.number` covers both."
+                - title: Reshape, ravel, flatten
+                  text: "`reshape` and `ravel` return views when they can; `flatten` always copies. `-1` lets NumPy infer one dimension."
+                - title: Joining and repeating
+                  text: "`np.concatenate`/`np.stack` join arrays, `np.split` cuts them, `np.repeat` repeats elements and `np.tile` repeats the whole array."
+                - title: Broadcasting rule
+                  text: "Compare shapes from the right: each pair of dimensions must be equal or one of them must be 1. Missing leading dimensions count as 1."
+            - type: callout
+              variant: info
+              title: Book vs today
+              text: |
+                The book's `np.random.randn` calls are replaced by a seeded
+                `np.random.default_rng`. NumPy 2 removed the aliases `np.float`, `np.int`
+                and `np.object` long ago and also `np.float_`/`np.string_`; spell out
+                `np.float64`, `np.int64`, `np.bytes_`. The `np.r_`/`np.c_` helpers shown in
+                the book still work.
+            - type: quiz
+              id: q-broadcast
+              question: |
+                `arr` has shape `(4, 3)`. Which expression subtracts each **row's** mean from that row?
+              options:
+                - text: "arr - arr.mean(axis=1)[:, np.newaxis]"
+                  correct: true
+                  explain: "The row means have shape (4,); adding an axis makes (4, 1), which broadcasts across the 3 columns."
+                - text: "arr - arr.mean(axis=1)"
+                  explain: "(4, 3) and (4,) are compared from the right: 3 vs 4 don't match, so this raises ValueError."
+                - text: "arr - arr.mean(axis=0)"
+                  explain: That subtracts the column means — a valid broadcast, but it demeans columns, not rows.
+
+        - key: inspect
+          label: Inspect
+          blocks:
+            - type: markdown
+              text: |
+                The dtype hierarchy, and how C vs Fortran order changes what reshape does.
+            - type: code
+              source: |
+                ints = np.ones(10, dtype=np.uint16)
+                floats = np.ones(10, dtype=np.float32)
+                print(np.issubdtype(ints.dtype, np.integer), np.issubdtype(floats.dtype, np.floating))
+                print(np.issubdtype(ints.dtype, np.number), np.issubdtype(floats.dtype, np.integer))
+                print([t.__name__ for t in np.float64.mro()[:4]])
+            - type: output
+              kind: text
+              text: |
+                True True
+                True False
+                ['float64', 'floating', 'inexact', 'number']
+            - type: code
+              caption: Row-major (C) fills rows first; column-major (F) fills columns first.
+              source: |
+                arr = np.arange(12)
+                print(arr.reshape((3, 4)))
+                print(arr.reshape((3, 4), order="F"))
+                m = arr.reshape((3, -1))
+                print(m.ravel()[:6], m.ravel("F")[:6])
+                flat = m.flatten()
+                flat[0] = 99
+                print(m[0, 0], np.shares_memory(m, m.ravel()))
+            - type: output
+              kind: text
+              text: |
+                [[ 0  1  2  3]
+                 [ 4  5  6  7]
+                 [ 8  9 10 11]]
+                [[ 0  3  6  9]
+                 [ 1  4  7 10]
+                 [ 2  5  8 11]]
+                [0 1 2 3 4 5] [0 4 8 1 5 9]
+                0 True
+
+        - key: execute
+          label: Execute
+          blocks:
+            - type: code
+              caption: Concatenate, stack and split along different axes.
+              source: |
+                arr1 = np.array([[1, 2, 3], [4, 5, 6]])
+                arr2 = np.array([[7, 8, 9], [10, 11, 12]])
+                print(np.concatenate([arr1, arr2], axis=0).shape, np.concatenate([arr1, arr2], axis=1).shape)
+                print(np.vstack((arr1, arr2))[-1], np.stack([arr1, arr2]).shape)
+                first, second, third = np.split(np.arange(10), [1, 3])
+                print(first, second, third)
+            - type: output
+              kind: text
+              text: |
+                (4, 3) (2, 6)
+                [10 11 12] (2, 2, 3)
+                [0] [1 2] [3 4 5 6 7 8 9]
+            - type: code
+              caption: repeat duplicates elements; tile duplicates the whole array.
+              source: |
+                arr = np.arange(3)
+                print(arr.repeat(3), arr.repeat([2, 3, 4]))
+                grid = np.array([[1, 2], [3, 4]])
+                print(grid.repeat(2, axis=0))
+                print(np.tile(grid, (2, 3)))
+            - type: output
+              kind: text
+              text: |
+                [0 0 0 1 1 1 2 2 2] [0 0 1 1 1 2 2 2 2]
+                [[1 2]
+                 [1 2]
+                 [3 4]
+                 [3 4]]
+                [[1 2 1 2 1 2]
+                 [3 4 3 4 3 4]
+                 [1 2 1 2 1 2]
+                 [3 4 3 4 3 4]]
+            - type: code
+              caption: take and put are the method forms of fancy indexing.
+              source: |
+                arr = np.arange(10) * 100
+                inds = [7, 1, 2, 6]
+                print(arr.take(inds), arr[inds])
+                arr.put(inds, 42)
+                print(arr)
+                grid = np.arange(8).reshape((2, 4))
+                print(grid.take([0, 3], axis=1))
+            - type: output
+              kind: text
+              text: |
+                [700 100 200 600] [700 100 200 600]
+                [  0  42  42 300 400 500  42  42 800 900]
+                [[0 3]
+                 [4 7]]
+            - type: code
+              caption: "§A.3: demean columns (no reshape needed) and rows (add an axis)."
+              source: |
+                rng = np.random.default_rng(0)
+                data = rng.standard_normal((4, 3)).round(2)
+                col_demeaned = data - data.mean(axis=0)
+                print(np.allclose(col_demeaned.mean(axis=0), 0))
+                row_means = data.mean(axis=1)
+                print(row_means.shape, row_means[:, np.newaxis].shape)
+                row_demeaned = data - row_means[:, np.newaxis]
+                print(np.allclose(row_demeaned.mean(axis=1), 0))
+                print((np.arange(3)[:, np.newaxis] * np.arange(4)))
+            - type: output
+              kind: text
+              text: |
+                True
+                (4,) (4, 1)
+                True
+                [[0 0 0 0]
+                 [0 1 2 3]
+                 [0 2 4 6]]
+
+        - key: visualize
+          label: Visualize
+          blocks:
+            - type: code
+              caption: Broadcasting a column (4, 1) against a row (1, 5) builds a full 4×5 table without copying either input.
+              source: |
+                import matplotlib.pyplot as plt
+
+                col = np.arange(1, 5)[:, np.newaxis]
+                row = np.arange(1, 6)[np.newaxis, :]
+                table = col * row
+                fig, ax = plt.subplots(figsize=(5, 4))
+                ax.imshow(table, cmap="viridis")
+                for (i, j), v in np.ndenumerate(table):
+                    ax.text(j, i, v, ha="center", va="center", color="white")
+                ax.set_title("(4, 1) * (1, 5) -> (4, 5)")
+                plt.show()
+            - type: table
+              columns: [Left shape, Right shape, Result]
+              rows:
+                - ["(4, 3)", "(3,)", "(4, 3)"]
+                - ["(4, 3)", "(4, 1)", "(4, 3)"]
+                - ["(4, 1)", "(1, 5)", "(4, 5)"]
+                - ["(4, 3)", "(4,)", "error: 3 vs 4"]
+                - ["(2, 1, 3)", "(4, 1)", "(2, 4, 3)"]
+
+        - key: debug
+          label: Debug
+          blocks:
+            - type: debug
+              id: dbg-row-demean
+              title: Row means that won't broadcast
+              prompt: |
+                The author wants to subtract each row's mean from that row, but the
+                subtraction raises an error. Fix the shapes so it broadcasts correctly.
+              setup: |
+                import numpy as np
+                data = np.arange(12, dtype=float).reshape((4, 3)) ** 2
+              code: |
+                row_means = data.mean(axis=1)
+                demeaned = data - row_means
+                print(demeaned)
+              error: ValueError
+              checks:
+                - id: shape
+                  description: demeaned has the shape of data
+                  code: assert demeaned.shape == (4, 3), demeaned.shape
+                - id: rows
+                  description: every row of demeaned averages to 0
+                  code: |
+                    import numpy as np
+                    assert np.allclose(demeaned.mean(axis=1), 0), demeaned.mean(axis=1)
+              hints:
+                - "Shapes are compared from the right: (4, 3) against (4,) compares 3 with 4."
+                - Give the means a trailing axis of length 1 with `[:, np.newaxis]` or `keepdims=True`.
+              fix: |
+                row_means = data.mean(axis=1, keepdims=True)
+                demeaned = data - row_means
+                print(demeaned)
+              explanation: "A (4,) array lines up with the last axis (length 3) and fails; shape (4, 1) broadcasts across the columns."
+            - type: debug
+              id: dbg-concat-axis
+              title: Gluing on the wrong side
+              prompt: |
+                `features` (5 rows × 3 columns) and `extra` (5 rows × 2 columns) describe
+                the same 5 samples. The author wants one 5×5 array, but concatenation fails.
+              setup: |
+                import numpy as np
+                features = np.arange(15).reshape((5, 3))
+                extra = np.arange(10).reshape((5, 2)) * -1
+              code: |
+                combined = np.concatenate([features, extra])
+                print(combined)
+              error: ValueError
+              checks:
+                - id: shape
+                  description: combined is 5x5
+                  code: assert combined.shape == (5, 5), combined.shape
+                - id: order
+                  description: the extra columns come last
+                  code: |
+                    import numpy as np
+                    assert np.array_equal(combined[:, 3:], extra)
+              hints:
+                - "`np.concatenate` joins along axis 0 by default, which needs equal column counts."
+                - You want to add columns, so join along axis 1 (or use `np.hstack`).
+              fix: |
+                combined = np.concatenate([features, extra], axis=1)
+                print(combined)
+              explanation: The default axis=0 stacks rows and requires matching column counts; axis=1 places the arrays side by side.
+
+        - key: practice
+          label: Practice
+          blocks:
+            - type: exercise
+              id: ex-zscore-rows
+              title: Standardise every row
+              prompt: |
+                `scores` has one row per student. Using broadcasting only (no loops), build:
+
+                * `z` — each row standardised: subtract the row mean and divide by the row
+                  standard deviation (shape stays `(6, 4)`).
+                * `tiled` — the first row of `scores` repeated as 3 identical rows (shape `(3, 4)`) using `np.tile`.
+              setup: |
+                import numpy as np
+                rng = np.random.default_rng(21)
+                scores = rng.integers(40, 100, size=(6, 4)).astype(float)
+              starter: |
+                z = None      # TODO: (scores - row mean) / row std, keep the shapes broadcastable
+                tiled = None  # TODO
+                print(z, tiled, sep="\n\n")
+              checks:
+                - id: z
+                  description: z rows have mean 0 and std 1
+                  code: |
+                    import numpy as np
+                    assert z.shape == (6, 4), z.shape
+                    assert np.allclose(z.mean(axis=1), 0) and np.allclose(z.std(axis=1), 1)
+                - id: zvalues
+                  description: z matches the reference
+                  code: |
+                    import numpy as np
+                    ref = (scores - scores.mean(axis=1, keepdims=True)) / scores.std(axis=1, keepdims=True)
+                    assert np.allclose(z, ref)
+                - id: tiled
+                  description: tiled repeats the first row 3 times
+                  code: |
+                    import numpy as np
+                    assert tiled.shape == (3, 4) and (tiled == scores[0]).all()
+              hints:
+                - "`scores.mean(axis=1, keepdims=True)` has shape (6, 1)."
+                - "`np.tile(scores[0], (3, 1))` repeats a row downwards."
+              solution: |
+                z = (scores - scores.mean(axis=1, keepdims=True)) / scores.std(axis=1, keepdims=True)
+                tiled = np.tile(scores[0], (3, 1))
+                print(z, tiled, sep="\n\n")
+            - type: checklist
+              items:
+                - I can read shape, strides and itemsize and check dtype families with np.issubdtype.
+                - I can reshape in C or F order and know when ravel gives a view and flatten a copy.
+                - I can concatenate, stack, split, repeat, tile, take and put arrays.
+                - I can apply the broadcasting rule and add axes with np.newaxis or keepdims.
+      takeaways:
+        - An ndarray is memory plus dtype, shape and strides; views just change the metadata.
+        - reshape and ravel prefer views; flatten always copies; order="F" fills columns first.
+        - concatenate/stack join, split cuts, repeat repeats elements and tile repeats arrays.
+        - "Broadcasting compares shapes from the right: dimensions must match or be 1."
+      glossary:
+        - term: Strides
+          definition: The number of bytes to skip in memory to move one position along each axis.
+        - term: Broadcasting
+          definition: NumPy's rule for combining arrays of different shapes by virtually stretching length-1 dimensions.
+        - term: C order
+          definition: Row-major layout in which the last axis is contiguous in memory (Fortran order is column-major).
+
+  - slug: book-ufunc-methods-sorting
+    title: ufunc Methods, Structured Arrays and Sorting
+    objective: Use reduce, accumulate, outer and reduceat, build structured arrays, sort indirectly with argsort and lexsort, bin data with searchsorted and digitize, and keep array code fast.
+    summary: Book §A.4–A.6 and A.9. Advanced ufunc methods, structured arrays, indirect and partial sorts, binary search for binning, plus performance tips (numba §A.7 noted only).
+    estimated_minutes: 25
+    datasets: []
+    exercises: [book-binning-searchsorted]
+    notebook_activity:
+      title: ufunc methods and sorting
+      intro_markdown: |
+        # ufunc methods, structured arrays and sorting
+
+        Companion notebook for *Python for Data Analysis* appendix A.4–A.6 and A.9.
+      cells:
+        - source: |
+            import numpy as np
+
+            arr = np.arange(10)
+            print(np.add.reduce(arr), np.add.accumulate(arr))
+            print(np.multiply.outer(np.arange(3), np.arange(4)))
+        - source: |
+            dtype = [("x", np.float64), ("y", np.int32)]
+            sarr = np.array([(1.5, 6), (np.pi, -2)], dtype=dtype)
+            print(sarr["x"], sarr[1])
+        - source: |
+            first = np.array(["Bob", "Jane", "Steve", "Bill", "Barbara"])
+            last = np.array(["Jones", "Arnold", "Arnold", "Jones", "Walters"])
+            order = np.lexsort((first, last))
+            print(list(zip(last[order], first[order])))
+        - source: |
+            data = np.random.default_rng(0).integers(0, 10000, size=20)
+            bins = np.array([0, 100, 1000, 5000, 10000])
+            print(np.digitize(data, bins), np.searchsorted(bins, 3000))
+    content:
+      stages:
+        - key: explore
+          label: Explore
+          blocks:
+            - type: book_ref
+              chapter: A
+              section: "A.4"
+              title: Advanced ufunc Usage
+              page: 466
+              url: https://wesmckinney.com/book/advanced-numpy.html
+            - type: markdown
+              text: |
+                Every binary ufunc carries a set of **methods** that reuse the same
+                compiled operation in new patterns: fold an array into one value
+                (`reduce`), keep the running result (`accumulate`), combine every pair
+                (`outer`) or fold separate segments (`reduceat`).
+
+                Together with sorting tools such as `argsort` and `searchsorted`, they let
+                you express grouping, ranking and binning without leaving NumPy.
+            - type: code
+              source: |
+                import numpy as np
+
+                arr = np.arange(10)
+                print(np.add.reduce(arr), arr.sum())
+                print(np.add.accumulate(arr))
+                print(np.multiply.accumulate(np.arange(1, 6)))
+                print(np.logical_and.reduce(arr[1:] > arr[:-1]))
+            - type: output
+              kind: text
+              text: |
+                45 45
+                [ 0  1  3  6 10 15 21 28 36 45]
+                [  1   2   6  24 120]
+                True
+
+        - key: understand
+          label: Understand
+          blocks:
+            - type: steps
+              items:
+                - title: reduce and accumulate
+                  text: "`np.add.reduce(a)` is `a.sum()`; `np.add.accumulate(a)` is `a.cumsum()`. Any binary ufunc works, e.g. `np.maximum.accumulate`."
+                - title: outer and reduceat
+                  text: "`ufunc.outer(x, y)` applies to every pair (result shape `x.shape + y.shape`); `reduceat(a, starts)` reduces each slice `a[starts[i]:starts[i+1]]`."
+                - title: Structured arrays
+                  text: "A compound dtype like `[(\"x\", float), (\"y\", int)]` gives each element named fields, accessed as `arr[\"x\"]`."
+                - title: Indirect sorts
+                  text: "`argsort` returns the order, not the values; `lexsort` sorts by several keys — the **last** key is the primary one."
+                - title: Binary search
+                  text: "`np.searchsorted(sorted_arr, values)` finds insertion positions; with bin edges it labels each value with its bin, like `np.digitize`."
+            - type: callout
+              variant: info
+              title: Book vs today
+              text: |
+                The book selects a stable sort with `kind="mergesort"`. Today write
+                `kind="stable"` (or `stable=True` in `np.sort`), which states the intent
+                rather than the algorithm. Custom ufuncs via `np.frompyfunc` and
+                `np.vectorize` still exist, but they run at Python speed — they add
+                convenience, not performance.
+            - type: quiz
+              id: q-searchsorted
+              question: |
+                `bins = np.array([0, 10, 20, 30])`. What does `np.searchsorted(bins, [5, 20, 25])` return?
+              options:
+                - text: "[1, 2, 3]"
+                  correct: true
+                  explain: "5 goes after 0 (index 1); 20 equals bins[2] and side='left' inserts before it (2); 25 goes before 30 (3)."
+                - text: "[0, 2, 2]"
+                  explain: Those are the indexes of the bin edge to the left of each value, i.e. the result minus 1 (except for exact matches).
+                - text: "[1, 3, 3]"
+                  explain: That is the result with side="right", which inserts after equal values.
+
+        - key: inspect
+          label: Inspect
+          blocks:
+            - type: markdown
+              text: |
+                `outer` and `reduceat` in action, then a structured array.
+            - type: code
+              source: |
+                arr = np.arange(3).repeat([1, 2, 2])
+                print(arr)
+                print(np.multiply.outer(arr, np.arange(5)))
+                print(np.subtract.outer(np.arange(3), np.arange(2)).shape)
+                print(np.add.reduceat(np.arange(10), [0, 5, 8]))
+            - type: output
+              kind: text
+              text: |
+                [0 1 1 2 2]
+                [[0 0 0 0 0]
+                 [0 1 2 3 4]
+                 [0 1 2 3 4]
+                 [0 2 4 6 8]
+                 [0 2 4 6 8]]
+                (3, 2)
+                [10 18 17]
+            - type: code
+              caption: A structured dtype gives every element named, typed fields.
+              source: |
+                dtype = [("x", np.float64), ("y", np.int32)]
+                sarr = np.array([(1.5, 6), (np.pi, -2)], dtype=dtype)
+                print(sarr.dtype.names, sarr.itemsize)
+                print(sarr[0], sarr["x"].round(4))
+                nested = np.zeros(3, dtype=[("x", np.int64, 3), ("y", np.int32)])
+                print(nested["x"].shape)
+            - type: output
+              kind: text
+              text: |
+                ('x', 'y') 12
+                (1.5, 6) [1.5    3.1416]
+                (3, 3)
+
+        - key: execute
+          label: Execute
+          blocks:
+            - type: code
+              caption: argsort reorders other arrays; lexsort sorts by last name, then first name.
+              source: |
+                values = np.array([5, 0, 1, 3, 2])
+                indexer = values.argsort()
+                print(indexer, values[indexer])
+                first_name = np.array(["Bob", "Jane", "Steve", "Bill", "Barbara"])
+                last_name = np.array(["Jones", "Arnold", "Arnold", "Jones", "Walters"])
+                sorter = np.lexsort((first_name, last_name))
+                for last, first in zip(last_name[sorter], first_name[sorter]):
+                    print(last, first)
+            - type: output
+              kind: text
+              text: |
+                [1 2 4 3 0] [0 1 2 3 5]
+                Arnold Jane
+                Arnold Steve
+                Jones Bill
+                Jones Bob
+                Walters Barbara
+            - type: code
+              caption: A stable sort keeps the original order of ties; partition only places the k smallest.
+              source: |
+                keys = np.array(["2:first", "2:second", "1:first", "1:second", "1:third"])
+                ranks = np.array([2, 2, 1, 1, 1])
+                print(keys[ranks.argsort(kind="stable")])
+                rng = np.random.default_rng(12345)
+                arr = rng.standard_normal(20).round(2)
+                part = np.partition(arr, 3)
+                print(np.sort(part[:3]), np.sort(arr)[:3])
+                print(np.sort(arr[np.argpartition(arr, 3)[:3]]))
+            - type: output
+              kind: text
+              text: |
+                ['1:first' '1:second' '1:third' '2:first' '2:second']
+                [-1.95 -1.42 -1.37] [-1.95 -1.42 -1.37]
+                [-1.95 -1.42 -1.37]
+            - type: code
+              caption: searchsorted and digitize label each value with its bin; bincount counts them.
+              source: |
+                rng = np.random.default_rng(1)
+                data = np.floor(rng.uniform(0, 10000, size=50))
+                bins = np.array([0, 100, 1000, 5000, 10000])
+                labels = bins.searchsorted(data)
+                print(labels[:10])
+                print(np.digitize(data[:10], bins))
+                print(np.bincount(np.digitize(data, bins), minlength=5))
+            - type: output
+              kind: text
+              text: |
+                [4 4 3 4 3 3 4 3 4 2]
+                [4 4 3 4 3 3 4 3 4 2]
+                [ 0  0  3 19 28]
+            - type: code
+              caption: "§A.9: contiguous memory matters — C-ordered rows are contiguous, F-ordered rows are not."
+              source: |
+                arr_c = np.ones((1000, 1000), order="C")
+                arr_f = np.ones((1000, 1000), order="F")
+                print(arr_c.flags.c_contiguous, arr_f.flags.f_contiguous)
+                print(arr_f.flags.c_contiguous, arr_c[:50].flags.c_contiguous, arr_c[:, :50].flags.c_contiguous)
+                fixed = np.ascontiguousarray(arr_f)
+                print(fixed.flags.c_contiguous, arr_c.sum(axis=1)[:3])
+            - type: output
+              kind: text
+              text: |
+                True True
+                False True False
+                True [1000. 1000. 1000.]
+            - type: callout
+              variant: warning
+              title: "§A.7 numba is not available here"
+              text: |
+                The book's §A.7 compiles plain Python loops to machine code with numba's
+                `@jit` decorator. numba cannot run in the browser, so the cell below is for
+                reading only — try it in a local Python environment with numba installed.
+            - type: code
+              runnable: false
+              caption: Not runnable in the browser — numba is a native compiler and is not available in Pyodide.
+              source: |
+                import numba as nb
+
+                @nb.jit(nopython=True)
+                def mean_distance(x, y):
+                    total = 0.0
+                    for i in range(len(x)):
+                        total += x[i] - y[i]
+                    return total / len(x)
+
+        - key: visualize
+          label: Visualize
+          blocks:
+            - type: code
+              caption: Bin 2,000 lognormal values with digitize and plot the counts per bin.
+              source: |
+                import matplotlib.pyplot as plt
+
+                rng = np.random.default_rng(7)
+                amounts = rng.lognormal(mean=5, sigma=1.5, size=2000)
+                edges = np.array([0, 10, 100, 1000, 10000, np.inf])
+                counts = np.bincount(np.digitize(amounts, edges), minlength=len(edges))[1:]
+                labels = ["<10", "10-100", "100-1k", "1k-10k", "10k+"]
+                plt.bar(labels, counts)
+                plt.title("Values per bin (np.digitize + np.bincount)")
+                plt.show()
+            - type: chart
+              title: Values per bin
+              caption: The counts from the cell above (seed 7) — 71, 748, 994, 184 and 3.
+              spec:
+                type: bar
+                x: bin
+                y: count
+                data:
+                  - {bin: "<10", count: 71}
+                  - {bin: "10-100", count: 748}
+                  - {bin: "100-1k", count: 994}
+                  - {bin: "1k-10k", count: 184}
+                  - {bin: "10k+", count: 3}
+
+        - key: debug
+          label: Debug
+          blocks:
+            - type: debug
+              id: dbg-lexsort-order
+              title: Sorted by the wrong key
+              prompt: |
+                The roster should be sorted by **team**, and within a team by **name**.
+                The code sorts by name first instead. Fix the key order.
+              setup: |
+                import numpy as np
+                name = np.array(["Zoe", "Adam", "Mia", "Ben", "Liam"])
+                team = np.array(["blue", "red", "red", "blue", "green"])
+              code: |
+                order = np.lexsort((team, name))
+                roster = list(zip(team[order], name[order]))
+                print(roster)
+              checks:
+                - id: roster
+                  description: sorted by team, then name
+                  code: |
+                    assert roster == [("blue", "Ben"), ("blue", "Zoe"), ("green", "Liam"), ("red", "Adam"), ("red", "Mia")], roster
+              hints:
+                - "`np.lexsort` treats the **last** key in the tuple as the primary sort key."
+                - Put the secondary key first and the primary key last.
+              fix: |
+                order = np.lexsort((name, team))
+                roster = list(zip(team[order], name[order]))
+                print(roster)
+              explanation: lexsort sorts by the last key first, so (name, team) means "by team, then by name".
+            - type: debug
+              id: dbg-field-name
+              title: A field that doesn't exist
+              prompt: |
+                The structured array stores `price` and `qty`. The total value of stock
+                should be the sum of price × quantity, but the code crashes. Fix the field access.
+              setup: |
+                import numpy as np
+                stock = np.array([(2.5, 10), (4.0, 3), (1.25, 8)], dtype=[("price", np.float64), ("qty", np.int32)])
+              code: |
+                total = (stock["price"] * stock["quantity"]).sum()
+                print(total)
+              error: ValueError
+              checks:
+                - id: total
+                  description: total is 2.5*10 + 4*3 + 1.25*8
+                  code: assert abs(total - 47.0) < 1e-9, total
+              hints:
+                - Print `stock.dtype.names` to see the real field names.
+                - Structured-array fields are looked up by their exact names.
+              fix: |
+                total = (stock["price"] * stock["qty"]).sum()
+                print(total)
+              explanation: The field is called qty; asking a structured array for an unknown field name raises ValueError.
+
+        - key: practice
+          label: Practice
+          blocks:
+            - type: exercise
+              id: ex-group-sums
+              title: Segment sums and rankings
+              prompt: |
+                `sales` is already sorted by store, and `starts` gives the index where each
+                store's block begins. Build:
+
+                * `store_totals` — the sum of each store's block using `np.add.reduceat`.
+                * `ranking` — store numbers (0, 1, 2, …) ordered from **highest** to lowest total.
+                * `running_max` — the running maximum of `sales` (`np.maximum.accumulate`).
+              setup: |
+                import numpy as np
+                sales = np.array([5, 3, 8, 1, 1, 9, 4, 2, 7, 6, 3])
+                starts = np.array([0, 3, 5, 9])
+              starter: |
+                store_totals = None  # TODO
+                ranking = None       # TODO: argsort, then reverse
+                running_max = None   # TODO
+                print(store_totals, ranking, running_max)
+              checks:
+                - id: totals
+                  description: store_totals are 16, 2, 22, 9
+                  code: assert list(store_totals) == [16, 2, 22, 9], store_totals
+                - id: ranking
+                  description: ranking is 2, 0, 3, 1
+                  code: assert list(ranking) == [2, 0, 3, 1], ranking
+                - id: running
+                  description: running_max is the running maximum
+                  code: |
+                    import numpy as np
+                    assert list(running_max) == [5, 5, 8, 8, 8, 9, 9, 9, 9, 9, 9], running_max
+              hints:
+                - "`np.add.reduceat(sales, starts)` sums `sales[starts[i]:starts[i+1]]`."
+                - "`store_totals.argsort()[::-1]` gives highest first."
+              solution: |
+                store_totals = np.add.reduceat(sales, starts)
+                ranking = store_totals.argsort()[::-1]
+                running_max = np.maximum.accumulate(sales)
+                print(store_totals, ranking, running_max)
+            - type: checklist
+              items:
+                - I can use reduce, accumulate, outer and reduceat on binary ufuncs.
+                - I can build a structured array and access its fields by name.
+                - I can sort indirectly with argsort/lexsort and choose a stable sort.
+                - I can bin values with searchsorted or digitize and count them with bincount.
+      takeaways:
+        - Binary ufuncs have reduce, accumulate, outer and reduceat methods built on the same fast loop.
+        - Structured arrays give each element named, typed fields.
+        - argsort returns an ordering; lexsort's last key is primary; kind="stable" keeps tie order.
+        - searchsorted/digitize map values to bins; partition finds the k smallest without a full sort.
+        - Contiguous memory (C order for row operations) keeps array code fast.
+      glossary:
+        - term: Structured array
+          definition: An ndarray whose dtype has named fields, so each element is like a small record.
+        - term: Indirect sort
+          definition: Computing the order that would sort data (argsort, lexsort) instead of sorting the data itself.
+        - term: Stable sort
+          definition: A sort that keeps equal elements in their original relative order.

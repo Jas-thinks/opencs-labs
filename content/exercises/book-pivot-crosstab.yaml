@@ -1,0 +1,73 @@
+slug: book-pivot-crosstab
+title: Pivot Tables on Tips
+topic: "Book Ch 10 · Group operations"
+difficulty: Medium
+position: 1103
+estimated_minutes: 20
+datasets: [pydata-book]
+related_lesson: book-pivot-tables-crosstab
+objective: Summarise the tips data in two dimensions with pivot_table and pd.crosstab, using margins, fill values and normalisation.
+instructions:
+  markdown: |
+    `tips` (with `tip_pct`) is loaded for you, as in *Python for Data Analysis* §10.4. Produce:
+
+    * `pct_table` — a pivot table of the **median** `tip_pct` with `smoker` down the rows and `day` across the columns, including `All` margins.
+    * `party_counts` — a pivot table counting parties (use `aggfunc="count"` on `tip`) with `size` down the rows and `day` across the columns; empty cells must be `0`.
+    * `time_mix` — `pd.crosstab` of `day` (rows) by `time` (columns) with `margins=True`.
+    * `smoker_share` — `pd.crosstab` of `day` by `smoker`, normalised so that each **column** sums to 1.
+starter_notebook:
+  intro_markdown: |
+    # Pivot tables on tips
+
+    Build two-dimensional summaries with pivot_table and crosstab.
+  cells:
+    - source: |
+        import pandas as pd
+
+        tips = pd.read_csv("/opt/opencs/datasets/pydata-book/v1/tips.csv")
+        tips["tip_pct"] = tips["tip"] / tips["total_bill"]
+    - source: |
+        pct_table = None     # TODO: median tip_pct, smoker × day, margins
+        party_counts = None  # TODO: count of tip, size × day, fill_value=0
+        time_mix = None      # TODO: crosstab day × time with margins
+        smoker_share = None  # TODO: crosstab day × smoker, normalize="columns"
+        print(pct_table, party_counts, time_mix, smoker_share, sep="\n\n")
+hints:
+  - "`tips.pivot_table(values=\"tip_pct\", index=\"smoker\", columns=\"day\", aggfunc=\"median\", margins=True)`"
+  - "`fill_value=0` replaces the missing size/day combinations."
+  - "`pd.crosstab(tips[\"day\"], tips[\"smoker\"], normalize=\"columns\")` divides by each column's total."
+solution_code: |
+  pct_table = tips.pivot_table(values="tip_pct", index="smoker", columns="day", aggfunc="median", margins=True)
+  party_counts = tips.pivot_table(values="tip", index="size", columns="day", aggfunc="count", fill_value=0)
+  time_mix = pd.crosstab(tips["day"], tips["time"], margins=True)
+  smoker_share = pd.crosstab(tips["day"], tips["smoker"], normalize="columns")
+evaluation:
+  type: python_assertions
+  timeout_seconds: 30
+  tests:
+    - id: pct_margins
+      description: pct_table has All in its rows and columns
+      sample: true
+      code: |
+        assert "All" in pct_table.index and "All" in pct_table.columns, pct_table
+    - id: pct_median
+      description: the All/All cell is the overall median tip_pct
+      code: |
+        assert abs(pct_table.loc["All", "All"] - tips["tip_pct"].median()) < 1e-12
+    - id: counts
+      description: party_counts is 6 sizes × 4 days with no NaN, summing to 244
+      code: |
+        assert party_counts.shape == (6, 4), party_counts.shape
+        assert party_counts.isna().sum().sum() == 0
+        assert party_counts.to_numpy().sum() == 244
+        assert party_counts.loc[1, "Sun"] == 0
+    - id: time_mix
+      description: time_mix has 244 in the All/All cell and 61 Thursday lunches
+      code: |
+        assert time_mix.loc["All", "All"] == 244
+        assert time_mix.loc["Thur", "Lunch"] == 61
+    - id: share
+      description: smoker_share columns each sum to 1
+      code: |
+        assert ((smoker_share.sum(axis=0) - 1).abs() < 1e-9).all(), smoker_share
+        assert abs(smoker_share.loc["Fri", "Yes"] - 15 / 93) < 1e-9

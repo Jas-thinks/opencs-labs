@@ -1,0 +1,72 @@
+slug: book-macro-long-wide
+title: Macro Data Long and Wide
+topic: "Book Ch 8 · Data wrangling"
+difficulty: Medium
+position: 1083
+estimated_minutes: 20
+datasets: [pydata-book]
+related_lesson: book-reshaping-pivoting
+objective: Turn the quarterly macrodata table into long format and back, and aggregate the long table into a wide yearly summary.
+instructions:
+  markdown: |
+    `macro` is the book's `macrodata.csv` (§8.3), loaded for you. Produce:
+
+    * `macro_q` — a DataFrame with columns `realgdp`, `infl`, `unemp` only, indexed by a quarterly `PeriodIndex` named `date` built from `year` and `quarter`.
+    * `long` — `macro_q` in long format with exactly the columns `date`, `item`, `value` (use `pd.melt` or `stack`).
+    * `yearly` — a wide DataFrame from `long`: one row per calendar year (an integer index named `year`), one column per item, holding the **mean** value over that year's quarters. Use `pivot_table`.
+starter_notebook:
+  intro_markdown: |
+    # Macro data long and wide
+
+    Reshape the quarterly macroeconomic data set used in the book.
+  cells:
+    - source: |
+        import pandas as pd
+
+        macro = pd.read_csv("/opt/opencs/datasets/pydata-book/v1/macrodata.csv")
+    - source: |
+        macro_q = None  # TODO: three columns, PeriodIndex named date
+        long = None     # TODO: columns date, item, value
+        yearly = None   # TODO: pivot_table of yearly means
+        print(macro_q, long, yearly, sep="\n\n")
+hints:
+  - "`pd.PeriodIndex.from_fields(year=..., quarter=..., freq=\"Q\")` builds the quarters; cast year and quarter to int first."
+  - "After naming the columns axis `item`, `macro_q.stack().reset_index(name=\"value\")` gives the long table."
+  - "Add `long[\"year\"] = long[\"date\"].dt.year` (or use a copy) and call `pivot_table(index=\"year\", columns=\"item\", values=\"value\", aggfunc=\"mean\")`."
+solution_code: |
+  periods = pd.PeriodIndex.from_fields(
+      year=macro["year"].astype(int), quarter=macro["quarter"].astype(int), freq="Q"
+  )
+  macro_q = macro[["realgdp", "infl", "unemp"]].set_axis(periods.rename("date"))
+  macro_q.columns.name = "item"
+  long = macro_q.stack().reset_index(name="value")
+  yearly = long.assign(year=long["date"].dt.year).pivot_table(
+      index="year", columns="item", values="value", aggfunc="mean"
+  )
+evaluation:
+  type: python_assertions
+  timeout_seconds: 60
+  tests:
+    - id: macro_q
+      description: macro_q has 203 quarters and three columns
+      sample: true
+      code: |
+        assert macro_q.shape == (203, 3), macro_q.shape
+        assert sorted(macro_q.columns) == ["infl", "realgdp", "unemp"]
+    - id: period_index
+      description: macro_q is indexed by a quarterly PeriodIndex named date
+      code: |
+        import pandas as pd
+        assert isinstance(macro_q.index, pd.PeriodIndex), type(macro_q.index)
+        assert macro_q.index.name == "date" and str(macro_q.index[0]) == "1959Q1"
+    - id: long
+      description: long has 609 rows and columns date, item, value
+      code: |
+        assert list(long.columns) == ["date", "item", "value"], list(long.columns)
+        assert len(long) == 609, len(long)
+    - id: yearly
+      description: yearly has one row per year 1959-2009 and the 1960 mean unemployment is 5.575
+      code: |
+        assert yearly.shape == (51, 3), yearly.shape
+        assert yearly.index.name == "year"
+        assert abs(yearly.loc[1960, "unemp"] - 5.575) < 1e-9, yearly.loc[1960, "unemp"]

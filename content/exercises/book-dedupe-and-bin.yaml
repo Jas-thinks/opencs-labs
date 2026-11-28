@@ -1,0 +1,80 @@
+slug: book-dedupe-and-bin
+title: Deduplicate, Map, Bin and Encode
+topic: "Book Ch 7 · Data cleaning"
+difficulty: Medium
+position: 1072
+estimated_minutes: 20
+datasets: [movielens-1m]
+related_lesson: book-data-transformation
+objective: Remove duplicate records, map codes through a lookup table, bin a numeric column and build genre indicator columns from MovieLens.
+instructions:
+  markdown: |
+    The starter loads `orders` (a small table with repeated rows) and the first 300 rows of the
+    MovieLens `movies` table (ideas from *Python for Data Analysis* §7.2). Produce:
+
+    * `orders_clean` — `orders` without duplicates on `order_id`, keeping the **last** record.
+    * `orders_clean["region"]` — a new column mapping `store` (case-insensitive) through `store_to_region`.
+    * `size_band` — `pd.cut` of `orders_clean["amount"]` with edges `[0, 20, 100, 1000]`
+      and labels `small`, `medium`, `large`.
+    * `genre_counts` — the number of movies per genre in `movies` (use `str.get_dummies("|")`),
+      sorted from most to least common.
+starter_notebook:
+  intro_markdown: |
+    # Deduplicate, map, bin and encode
+
+    Four classic transformations, one line each.
+  cells:
+    - source: |
+        import pandas as pd
+
+        orders = pd.DataFrame({
+            "order_id": [101, 102, 103, 102, 104, 105, 103],
+            "store": ["North", "south", "EAST", "South", "north", "west", "east"],
+            "amount": [15.0, 42.5, 250.0, 45.0, 8.0, 99.0, 260.0],
+        })
+        store_to_region = {"north": "N", "south": "S", "east": "E", "west": "W"}
+        movies = pd.read_csv("/opt/opencs/datasets/movielens-1m/v1/movies.csv", nrows=300)
+    - source: |
+        orders_clean = None  # TODO: drop duplicate order_id, keep last
+        # TODO: add the region column
+        size_band = None     # TODO: pd.cut
+        genre_counts = None  # TODO
+        print(orders_clean, size_band, genre_counts.head(), sep="\n\n")
+hints:
+  - "`orders.drop_duplicates(subset=[\"order_id\"], keep=\"last\")`."
+  - "Lower-case before mapping: `orders_clean[\"store\"].str.lower().map(store_to_region)`."
+  - "`movies[\"genres\"].str.get_dummies(\"|\").sum().sort_values(ascending=False)`."
+solution_code: |
+  orders_clean = orders.drop_duplicates(subset=["order_id"], keep="last")
+  orders_clean["region"] = orders_clean["store"].str.lower().map(store_to_region)
+  size_band = pd.cut(orders_clean["amount"], [0, 20, 100, 1000], labels=["small", "medium", "large"])
+  genre_counts = movies["genres"].str.get_dummies("|").sum().sort_values(ascending=False)
+evaluation:
+  type: python_assertions
+  timeout_seconds: 30
+  tests:
+    - id: dedupe
+      description: orders_clean has 5 unique orders
+      sample: true
+      code: |
+        assert len(orders_clean) == 5, len(orders_clean)
+        assert orders_clean["order_id"].is_unique
+    - id: keep-last
+      description: the last record is kept for repeated orders
+      code: |
+        by_id = orders_clean.set_index("order_id")
+        assert by_id.loc[102, "amount"] == 45.0 and by_id.loc[103, "amount"] == 260.0
+    - id: region
+      description: every order has a region
+      code: |
+        assert orders_clean["region"].tolist() == ["N", "S", "N", "W", "E"], orders_clean["region"].tolist()
+    - id: bands
+      description: size_band labels the amounts
+      code: |
+        assert [str(x) for x in size_band] == ["small", "medium", "small", "medium", "large"], list(size_band)
+    - id: genres
+      description: genre_counts is sorted and Drama leads
+      code: |
+        assert genre_counts.index[0] == "Drama", genre_counts.head()
+        assert genre_counts.is_monotonic_decreasing
+        assert int(genre_counts["Drama"]) == int(movies["genres"].str.contains("Drama").sum())

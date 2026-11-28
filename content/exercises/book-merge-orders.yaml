@@ -1,0 +1,82 @@
+slug: book-merge-orders
+title: Joining Orders, Customers and Returns
+topic: "Book Ch 8 · Data wrangling"
+difficulty: Medium
+position: 1082
+estimated_minutes: 20
+datasets: []
+related_lesson: book-combining-merging
+objective: Combine three small tables with merge, concat and combine_first while keeping row counts under control.
+instructions:
+  markdown: |
+    Three tables are loaded for you (inspired by the joins in *Python for Data Analysis* §8.2). Produce:
+
+    * `orders_full` — every row of `orders` (left join) with the customer's `name` and `country` added from `customers` (key: `cust_id`). It must have exactly as many rows as `orders`; use `validate="many_to_one"`.
+    * `revenue_by_country` — a Series of total `amount` per `country`, sorted by index.
+    * `all_orders` — `orders` and `late_orders` stacked into one DataFrame with a fresh `0…n-1` index.
+    * `phone` — the `phone` Series from `crm` with its missing values filled from `backup` (align on the index).
+starter_notebook:
+  intro_markdown: |
+    # Joining orders, customers and returns
+
+    Count the rows you expect before every merge.
+  cells:
+    - source: |
+        import numpy as np
+        import pandas as pd
+
+        orders = pd.DataFrame({
+            "order_id": [1, 2, 3, 4, 5, 6],
+            "cust_id": [10, 11, 10, 12, 13, 11],
+            "amount": [250.0, 80.0, 40.0, 310.0, 55.0, 120.0],
+        })
+        customers = pd.DataFrame({
+            "cust_id": [10, 11, 12],
+            "name": ["Ana", "Ben", "Chi"],
+            "country": ["PT", "NO", "PE"],
+        })
+        late_orders = pd.DataFrame({"order_id": [7, 8], "cust_id": [12, 10], "amount": [99.0, 15.0]})
+        crm = pd.Series(["555-01", np.nan, np.nan, "555-04"], index=[10, 11, 12, 13], name="phone")
+        backup = pd.Series(["999-00", "555-02", "555-03"], index=[10, 11, 12], name="phone")
+    - source: |
+        orders_full = None         # TODO: left merge with validate
+        revenue_by_country = None  # TODO
+        all_orders = None          # TODO: concat with a fresh index
+        phone = None               # TODO: combine_first
+        print(orders_full, revenue_by_country, all_orders, phone, sep="\n\n")
+hints:
+  - "`pd.merge(orders, customers, on=\"cust_id\", how=\"left\", validate=\"many_to_one\")` keeps all 6 orders (customer 13 gets NaN)."
+  - "`groupby(\"country\")[\"amount\"].sum()` ignores the order whose country is missing."
+  - "`pd.concat([...], ignore_index=True)` renumbers rows; `crm.combine_first(backup)` keeps crm's values where present."
+solution_code: |
+  orders_full = pd.merge(orders, customers, on="cust_id", how="left", validate="many_to_one")
+  revenue_by_country = orders_full.groupby("country")["amount"].sum().sort_index()
+  all_orders = pd.concat([orders, late_orders], ignore_index=True)
+  phone = crm.combine_first(backup)
+evaluation:
+  type: python_assertions
+  timeout_seconds: 30
+  tests:
+    - id: rows
+      description: orders_full keeps all 6 orders and adds name and country
+      sample: true
+      code: |
+        assert len(orders_full) == 6, len(orders_full)
+        assert {"name", "country"} <= set(orders_full.columns), list(orders_full.columns)
+    - id: unmatched
+      description: customer 13 has no name (NaN) in orders_full
+      code: |
+        assert orders_full.loc[orders_full["cust_id"] == 13, "name"].isna().all()
+    - id: revenue
+      description: revenue per country is NO 200, PE 310, PT 290
+      code: |
+        assert revenue_by_country.to_dict() == {"NO": 200.0, "PE": 310.0, "PT": 290.0}, revenue_by_country.to_dict()
+    - id: concat
+      description: all_orders has 8 rows indexed 0..7
+      code: |
+        assert list(all_orders.index) == list(range(8)), list(all_orders.index)
+        assert all_orders["order_id"].tolist() == [1, 2, 3, 4, 5, 6, 7, 8]
+    - id: phone
+      description: phone keeps crm values and fills 11 and 12 from backup
+      code: |
+        assert phone.to_dict() == {10: "555-01", 11: "555-02", 12: "555-03", 13: "555-04"}, phone.to_dict()

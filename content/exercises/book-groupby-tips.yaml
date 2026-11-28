@@ -1,0 +1,73 @@
+slug: book-groupby-tips
+title: Grouping the Tips Data
+topic: "Book Ch 10 · Group operations"
+difficulty: Easy
+position: 1101
+estimated_minutes: 15
+datasets: [pydata-book]
+related_lesson: book-groupby-mechanics
+objective: Group a real table by columns, by a mapping and by a function, and tell row counts from value counts.
+instructions:
+  markdown: |
+    `tips` is the restaurant tips data from *Python for Data Analysis* §10.1, loaded for you
+    (one tip was blanked out to make counting interesting). Produce:
+
+    * `parties_per_day` — a Series with the number of rows (parties) per `day`.
+    * `tips_recorded` — a Series with the number of **non-missing** `tip` values per `day`.
+    * `mean_by_day_time` — a DataFrame of the mean `total_bill` with one row per `day` and one column per `time`.
+    * `bill_by_party` — a Series of the mean `total_bill` per party type, where `size` 1–2 maps to `"small"`, 3–4 to `"medium"` and 5–6 to `"large"`. Group by the `size` column mapped through the `party_type` dict.
+starter_notebook:
+  intro_markdown: |
+    # Grouping the tips data
+
+    Practise grouping by columns and by mappings.
+  cells:
+    - source: |
+        import numpy as np
+        import pandas as pd
+
+        tips = pd.read_csv("/opt/opencs/datasets/pydata-book/v1/tips.csv")
+        tips.loc[0, "tip"] = np.nan
+        party_type = {1: "small", 2: "small", 3: "medium", 4: "medium", 5: "large", 6: "large"}
+    - source: |
+        parties_per_day = None   # TODO: rows per day
+        tips_recorded = None     # TODO: non-missing tips per day
+        mean_by_day_time = None  # TODO: mean bill, days × times
+        bill_by_party = None     # TODO: group by tips["size"].map(party_type)
+        print(parties_per_day, tips_recorded, mean_by_day_time, bill_by_party, sep="\n\n")
+hints:
+  - "`size()` counts rows; `[\"tip\"].count()` counts non-missing tips."
+  - "`tips.groupby([\"day\", \"time\"])[\"total_bill\"].mean().unstack()` gives the day × time table."
+  - "`tips.groupby(tips[\"size\"].map(party_type))[\"total_bill\"].mean()`"
+solution_code: |
+  parties_per_day = tips.groupby("day").size()
+  tips_recorded = tips.groupby("day")["tip"].count()
+  mean_by_day_time = tips.groupby(["day", "time"])["total_bill"].mean().unstack()
+  bill_by_party = tips.groupby(tips["size"].map(party_type))["total_bill"].mean()
+evaluation:
+  type: python_assertions
+  timeout_seconds: 30
+  tests:
+    - id: parties
+      description: parties_per_day has 76 Sunday parties
+      sample: true
+      code: |
+        assert parties_per_day["Sun"] == 76, parties_per_day
+        assert parties_per_day.sum() == 244
+    - id: recorded
+      description: tips_recorded has 75 Sunday tips (one is missing)
+      code: |
+        assert tips_recorded["Sun"] == 75, tips_recorded
+        assert tips_recorded["Sat"] == 87
+    - id: day_time
+      description: mean_by_day_time is 4 days × 2 times with NaN for Saturday lunch
+      code: |
+        import math
+        assert mean_by_day_time.shape == (4, 2), mean_by_day_time.shape
+        assert math.isnan(mean_by_day_time.loc["Sat", "Lunch"])
+        assert abs(mean_by_day_time.loc["Fri", "Dinner"] - 19.663333) < 1e-4
+    - id: party
+      description: bill_by_party has small, medium and large groups
+      code: |
+        assert sorted(bill_by_party.index) == ["large", "medium", "small"], list(bill_by_party.index)
+        assert bill_by_party["large"] > bill_by_party["medium"] > bill_by_party["small"]

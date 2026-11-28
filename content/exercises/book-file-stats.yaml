@@ -1,0 +1,71 @@
+slug: book-file-stats
+title: Poem File Statistics
+topic: "Book Ch 3 · Data structures, functions, files"
+difficulty: Easy
+position: 1033
+estimated_minutes: 15
+datasets: [pydata-book]
+related_lesson: book-files-and-os
+objective: Read a UTF-8 text file with a with-block, compare characters and bytes, split it into stanzas and write a transformed copy.
+instructions:
+  markdown: |
+    Using the book's `segismundo.txt` (path defined in the first cell), produce:
+
+    * `n_chars` — the number of characters in the whole file read as UTF-8 text.
+    * `n_bytes` — the size of the file in bytes (read it in binary mode, or use `os.path.getsize`).
+    * `stanzas` — a list of stanzas, each a list of its lines (no newlines); stanzas are separated by blank lines and empty stanzas are dropped.
+    * Write an upper-cased copy of the file to `out_path`, then set `upper_first` to the first line read back from it (without the newline).
+starter_notebook:
+  intro_markdown: |
+    # Poem file statistics
+
+    Characters vs bytes, stanzas, and writing a copy.
+  cells:
+    - source: |
+        import os
+
+        path = "/opt/opencs/datasets/pydata-book/v1/segismundo.txt"
+        out_path = "/tmp/opencs_upper.txt"
+    - source: |
+        n_chars = None  # TODO: len of the text read with encoding="utf-8"
+        n_bytes = None  # TODO: number of bytes
+        stanzas = None  # TODO: list of lists of lines
+        # TODO: write the upper-cased text to out_path
+        upper_first = None  # TODO: first line of out_path
+        print(n_chars, n_bytes, stanzas, upper_first, sep="\n")
+hints:
+  - "`with open(path, encoding=\"utf-8\") as f: text = f.read()`; with `\"rb\"` instead, `len(f.read())` counts bytes."
+  - "`[block.splitlines() for block in text.split(\"\\n\\n\") if block.strip()]` gives the stanzas."
+  - "Write with `open(out_path, \"w\", encoding=\"utf-8\")`, then read it back and use `.splitlines()[0]`."
+solution_code: |
+  with open(path, encoding="utf-8") as f:
+      text = f.read()
+  n_chars = len(text)
+  with open(path, "rb") as f:
+      n_bytes = len(f.read())
+  stanzas = [block.splitlines() for block in text.split("\n\n") if block.strip()]
+  with open(out_path, "w", encoding="utf-8") as f:
+      f.write(text.upper())
+  with open(out_path, encoding="utf-8") as f:
+      upper_first = f.read().splitlines()[0]
+evaluation:
+  type: python_assertions
+  timeout_seconds: 30
+  tests:
+    - id: chars-bytes
+      description: n_chars is 288 and n_bytes is 296 (accented letters take two bytes)
+      sample: true
+      code: |
+        assert n_chars == 288, n_chars
+        assert n_bytes == 296, n_bytes
+    - id: stanzas
+      description: four stanzas of 2, 2, 3 and 3 lines
+      code: |
+        assert [len(s) for s in stanzas] == [2, 2, 3, 3], stanzas
+        assert stanzas[3][-1] == "aunque ninguno lo entiende.", stanzas[3]
+    - id: written
+      description: the upper-case copy exists and its first line is correct
+      code: |
+        import os
+        assert os.path.exists(out_path)
+        assert upper_first == "SUEÑA EL RICO EN SU RIQUEZA,", upper_first

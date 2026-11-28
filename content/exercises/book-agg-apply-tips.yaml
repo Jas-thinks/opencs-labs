@@ -1,0 +1,80 @@
+slug: book-agg-apply-tips
+title: Aggregating and Applying on Tips
+topic: "Book Ch 10 · Group operations"
+difficulty: Medium
+position: 1102
+estimated_minutes: 25
+datasets: [pydata-book]
+related_lesson: book-data-aggregation-apply
+objective: Summarise groups with named aggregation, pick the top row per group, analyse buckets and fill gaps with group-specific values.
+instructions:
+  markdown: |
+    `tips` (with a `tip_pct` column) is loaded for you, as in *Python for Data Analysis* §10.2–10.3. Produce:
+
+    * `stats` — one row per (`day`, `smoker`) with columns `mean_pct`, `max_pct` and `n` (mean, max and number of rows of `tip_pct`).
+    * `best_per_day` — the single row with the highest `tip_pct` for each `day`, indexed by `day` (one row per day; keep the `tip_pct` column).
+    * `bucket_pct` — the mean `tip_pct` for each of 4 equal-width `total_bill` buckets made with `pd.cut(tips["total_bill"], 4)`.
+    * `filled_bill` — a copy of the `total_bill` column (a Series) where missing values are replaced by the mean bill of that row's `day`.
+starter_notebook:
+  intro_markdown: |
+    # Aggregating and applying on tips
+
+    Use agg, apply and transform on the restaurant tips data.
+  cells:
+    - source: |
+        import numpy as np
+        import pandas as pd
+
+        tips = pd.read_csv("/opt/opencs/datasets/pydata-book/v1/tips.csv")
+        tips["tip_pct"] = tips["tip"] / tips["total_bill"]
+        tips_gaps = tips.copy()
+        tips_gaps.loc[[0, 5, 100], "total_bill"] = np.nan
+    - source: |
+        stats = None         # TODO: named aggregation by day and smoker
+        best_per_day = None  # TODO: top tip_pct row per day, indexed by day
+        bucket_pct = None    # TODO: mean tip_pct per total_bill bucket
+        filled_bill = None   # TODO: fill tips_gaps["total_bill"] with the day's mean
+        print(stats, best_per_day, bucket_pct, filled_bill, sep="\n\n")
+hints:
+  - "`tips.groupby([\"day\", \"smoker\"]).agg(mean_pct=(\"tip_pct\", \"mean\"), max_pct=(\"tip_pct\", \"max\"), n=(\"tip_pct\", \"size\"))`"
+  - "Sort by `tip_pct` descending, `groupby(\"day\").head(1)`, then `set_index(\"day\")` — or `tips.loc[tips.groupby(\"day\")[\"tip_pct\"].idxmax()]`."
+  - "Fill gaps with `tips_gaps[\"total_bill\"].fillna(tips_gaps.groupby(\"day\")[\"total_bill\"].transform(\"mean\"))`."
+solution_code: |
+  stats = tips.groupby(["day", "smoker"]).agg(
+      mean_pct=("tip_pct", "mean"), max_pct=("tip_pct", "max"), n=("tip_pct", "size")
+  )
+  best_per_day = tips.loc[tips.groupby("day")["tip_pct"].idxmax()].set_index("day")
+  bucket_pct = tips.groupby(pd.cut(tips["total_bill"], 4))["tip_pct"].mean()
+  filled_bill = tips_gaps["total_bill"].fillna(tips_gaps.groupby("day")["total_bill"].transform("mean"))
+evaluation:
+  type: python_assertions
+  timeout_seconds: 30
+  tests:
+    - id: stats_columns
+      description: stats has columns mean_pct, max_pct, n and 8 rows
+      sample: true
+      code: |
+        assert list(stats.columns) == ["mean_pct", "max_pct", "n"], list(stats.columns)
+        assert len(stats) == 8, len(stats)
+    - id: stats_values
+      description: Sunday smokers have 19 parties and a max tip_pct around 0.710
+      code: |
+        assert stats.loc[("Sun", "Yes"), "n"] == 19
+        assert abs(stats.loc[("Sun", "Yes"), "max_pct"] - 0.710345) < 1e-5
+    - id: best
+      description: best_per_day has one row per day indexed by day
+      code: |
+        assert sorted(best_per_day.index) == ["Fri", "Sat", "Sun", "Thur"], list(best_per_day.index)
+        assert abs(best_per_day.loc["Sat", "tip_pct"] - 0.325733) < 1e-5
+    - id: buckets
+      description: bucket_pct has 4 buckets and tipping share falls as bills grow
+      code: |
+        assert len(bucket_pct) == 4, len(bucket_pct)
+        assert bucket_pct.iloc[0] > bucket_pct.iloc[-1]
+    - id: filled
+      description: filled_bill has no gaps and row 0 holds the Sunday mean of the remaining bills
+      code: |
+        assert filled_bill.isna().sum() == 0
+        sun_mean = tips_gaps.loc[tips_gaps["day"] == "Sun", "total_bill"].mean()
+        assert abs(filled_bill.loc[0] - sun_mean) < 1e-9
+        assert filled_bill.loc[1] == tips.loc[1, "total_bill"]

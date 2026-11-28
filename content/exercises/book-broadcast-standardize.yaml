@@ -1,0 +1,75 @@
+slug: book-broadcast-standardize
+title: Reshape, Stack and Broadcast
+topic: "Book App A · Advanced NumPy"
+difficulty: Medium
+position: 1151
+estimated_minutes: 15
+datasets: []
+related_lesson: book-array-manipulation-broadcasting
+objective: Reshape and join arrays, then use broadcasting to centre and scale a table along either axis.
+instructions:
+  markdown: |
+    Using the starter's `readings` (12 values) and `weights` (ideas from *Python for Data
+    Analysis* appendix A.2–A.3), create:
+
+    * `grid` — `readings` reshaped to 3 rows × 4 columns in **Fortran (column-major)** order.
+    * `col_centered` — `grid` minus each column's mean.
+    * `row_scaled` — each row of `grid` divided by that row's maximum (use `keepdims=True` or `np.newaxis`).
+    * `weighted` — `grid` multiplied by `weights` (shape `(3,)`, one weight per **row**).
+    * `stacked` — `grid` and `col_centered` joined side by side (shape `(3, 8)`).
+starter_notebook:
+  intro_markdown: |
+    # Reshape, stack and broadcast
+
+    Watch the shapes: every step should broadcast without loops.
+  cells:
+    - source: |
+        import numpy as np
+
+        readings = np.arange(1, 13, dtype=float) ** 1.5
+        weights = np.array([0.5, 1.0, 2.0])
+    - source: |
+        grid = None          # TODO: order="F"
+        col_centered = None  # TODO
+        row_scaled = None    # TODO
+        weighted = None      # TODO: weights per row
+        stacked = None       # TODO
+        print(grid, col_centered, row_scaled, weighted, stacked, sep="\n\n")
+hints:
+  - "`readings.reshape((3, 4), order=\"F\")` fills columns first."
+  - "Column statistics broadcast directly; row statistics need shape (3, 1)."
+  - "`weights[:, np.newaxis]` turns (3,) into (3, 1); `np.hstack` or `np.concatenate(..., axis=1)` joins side by side."
+solution_code: |
+  grid = readings.reshape((3, 4), order="F")
+  col_centered = grid - grid.mean(axis=0)
+  row_scaled = grid / grid.max(axis=1, keepdims=True)
+  weighted = grid * weights[:, np.newaxis]
+  stacked = np.concatenate([grid, col_centered], axis=1)
+evaluation:
+  type: python_assertions
+  timeout_seconds: 30
+  tests:
+    - id: grid
+      description: grid is 3x4 in Fortran order
+      sample: true
+      code: |
+        assert grid.shape == (3, 4), grid.shape
+        assert np.allclose(grid[:, 0], readings[:3]) and np.allclose(grid[0], readings[[0, 3, 6, 9]])
+    - id: centered
+      description: col_centered columns average to 0
+      code: |
+        assert col_centered.shape == (3, 4)
+        assert np.allclose(col_centered.mean(axis=0), 0)
+        assert np.allclose(col_centered, grid - grid.mean(axis=0))
+    - id: scaled
+      description: row_scaled has a maximum of 1 in every row
+      code: |
+        assert row_scaled.shape == (3, 4)
+        assert np.allclose(row_scaled.max(axis=1), 1)
+        assert np.allclose(row_scaled * grid.max(axis=1)[:, None], grid)
+    - id: weighted_stacked
+      description: weighted scales rows; stacked is (3, 8)
+      code: |
+        assert np.allclose(weighted[1], grid[1]) and np.allclose(weighted[2], 2 * grid[2])
+        assert np.allclose(weighted[0], 0.5 * grid[0])
+        assert stacked.shape == (3, 8) and np.allclose(stacked[:, 4:], col_centered)

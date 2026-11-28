@@ -1,0 +1,776 @@
+slug: book-ch09-plotting
+title: "Ch 9 · Plotting and Visualization"
+description: The matplotlib figure/axes model, styling, annotation and saving, then fast exploratory plots straight from pandas objects — following chapter 9 of Python for Data Analysis.
+
+lessons:
+  - slug: book-matplotlib-primer
+    title: A matplotlib primer
+    objective: Build figures with plt.subplots, style lines, set ticks, labels and legends, annotate a real price chart and save the result to a file.
+    summary: Book §9.1. Learn the Figure/Axes object model, control colours, markers, ticks and legends, annotate the 2008 crisis on the S&P 500 and save figures with savefig.
+    estimated_minutes: 25
+    datasets: [pydata-book]
+    exercises: [book-spx-crisis-figure]
+    notebook_activity:
+      title: matplotlib primer
+      intro_markdown: |
+        # A matplotlib primer
+
+        Companion notebook for *Python for Data Analysis* §9.1. Every plot is built
+        on an explicit `fig, ax` pair — change one argument at a time and re-run.
+      cells:
+        - source: |
+            import numpy as np
+            import pandas as pd
+            import matplotlib.pyplot as plt
+
+            fig, axes = plt.subplots(2, 2, sharex=True, sharey=True)
+            rng = np.random.default_rng(12345)
+            for ax in axes.flat:
+                ax.hist(rng.standard_normal(500), bins=50, color="0.4", alpha=0.6)
+            fig.subplots_adjust(wspace=0, hspace=0)
+        - source: |
+            fig, ax = plt.subplots()
+            ax.plot(rng.standard_normal(30).cumsum(), color="C0", linestyle="--", marker="o", label="walk")
+            ax.set_title("A random walk")
+            ax.set_xlabel("step")
+            ax.legend(loc="best")
+        - source: |
+            spx = pd.read_csv("/opt/opencs/datasets/pydata-book/v1/spx.csv", index_col=0, parse_dates=True)["SPX"]
+            fig, ax = plt.subplots()
+            ax.plot(spx.index, spx.to_numpy(), "k-")
+            ax.annotate("Lehman Bankruptcy", xy=(pd.Timestamp("2008-09-15"), 1300),
+                        xytext=(pd.Timestamp("2008-09-15"), 1500), arrowprops={"arrowstyle": "->"})
+            ax.set_xlim(pd.Timestamp("2007-01-01"), pd.Timestamp("2011-01-01"))
+            ax.set_ylim(600, 1800)
+        - source: |
+            fig.savefig("/tmp/spx_crisis.png", dpi=100)
+    content:
+      stages:
+        - key: explore
+          label: Explore
+          blocks:
+            - type: book_ref
+              chapter: 9
+              section: "9.1"
+              title: A Brief matplotlib API Primer
+              page: 253
+              url: https://wesmckinney.com/book/plotting-and-visualization.html
+            - type: markdown
+              text: |
+                Every matplotlib picture is a **Figure** (the canvas) holding one or more
+                **Axes** (individual plotting areas with their own x and y axes). Almost
+                everything you draw — lines, bars, text, arrows — is attached to one Axes.
+
+                If you keep a handle on both objects (`fig, ax = plt.subplots()`), you can
+                always say exactly *where* something should go. That habit is what makes
+                multi-panel figures and pandas plotting painless later on.
+            - type: code
+              caption: The image appears below the cell; the print gives a checkable fact.
+              source: |
+                import numpy as np
+                import matplotlib.pyplot as plt
+
+                data = np.arange(10)
+                fig, ax = plt.subplots()
+                ax.plot(data)
+                print(type(fig).__name__, type(ax).__name__, len(fig.axes), len(ax.lines))
+            - type: output
+              kind: text
+              text: |
+                Figure Axes 1 1
+
+        - key: understand
+          label: Understand
+          blocks:
+            - type: steps
+              items:
+                - title: Figure holds Axes
+                  text: "`plt.subplots(nrows, ncols)` returns the figure and a NumPy array of Axes (a single Axes when the grid is 1×1)."
+                - title: Draw on an Axes
+                  text: "`ax.plot`, `ax.bar`, `ax.hist`, `ax.scatter` add artists to that panel; `ax.lines` and `ax.patches` list them."
+                - title: Share axes when panels compare
+                  text: "`sharex=True` / `sharey=True` give every panel the same limits, so differences are visual, not scale tricks."
+                - title: Decorate with set_* methods
+                  text: "`set_title`, `set_xlabel`, `set_xticks`, `set_xlim` — or all at once with `ax.set(...)`."
+                - title: Save, then show
+                  text: "`fig.savefig(path, dpi=...)` writes PNG, SVG or PDF depending on the extension."
+            - type: callout
+              variant: info
+              title: Book vs today
+              text: |
+                The book builds grids with `fig.add_subplot(2, 2, 1)` and relies on IPython's
+                `%matplotlib` magic. `plt.subplots` is now the standard entry point, and magics
+                do not exist in the browser runtime — figures are captured and shown for you.
+                Axes objects print as `Axes` (older versions said `AxesSubplot`), and
+                `set_xticklabels` should come with matching `set_xticks` (or pass `labels=`
+                directly to `set_xticks`).
+            - type: quiz
+              id: q-subplots-shape
+              question: "What is `axes.shape` after `fig, axes = plt.subplots(2, 3)`?"
+              options:
+                - text: "(2, 3)"
+                  correct: true
+                  explain: Rows first, then columns — index a panel with `axes[row, col]`.
+                - text: "(6,)"
+                  explain: The array is two-dimensional; use `axes.flat` or `axes.ravel()` for a flat view.
+                - text: "(3, 2)"
+                  explain: The first argument is the number of rows.
+
+        - key: inspect
+          label: Inspect
+          blocks:
+            - type: markdown
+              text: |
+                A 2×2 grid with shared axes and no gaps between panels. Change `sharey=True`
+                to `False` and compare the printed y-limits.
+            - type: code
+              source: |
+                rng = np.random.default_rng(12345)
+                fig, axes = plt.subplots(2, 2, sharex=True, sharey=True)
+                for ax in axes.flat:
+                    ax.hist(rng.standard_normal(500), bins=50, color="0.4", alpha=0.6)
+                fig.subplots_adjust(wspace=0, hspace=0)
+                print(axes.shape, len(axes[0, 0].patches))
+                print(axes[0, 0].get_ylim() == axes[1, 1].get_ylim())
+            - type: output
+              kind: text
+              text: |
+                (2, 2) 50
+                True
+            - type: code
+              caption: Colours, markers and line styles — keyword arguments are clearer than the 'ko--' shorthand.
+              source: |
+                walk = rng.standard_normal(30).cumsum()
+                fig, ax = plt.subplots()
+                (line1,) = ax.plot(walk, color="k", linestyle="--", marker="o", label="default")
+                (line2,) = ax.plot(walk, color="C1", drawstyle="steps-post", label="steps-post")
+                print(line1.get_linestyle(), line1.get_marker(), line1.get_color())
+                print(line2.get_drawstyle())
+                ax.legend(loc="best")
+            - type: output
+              kind: text
+              text: |
+                -- o k
+                steps-post
+
+        - key: execute
+          label: Execute
+          blocks:
+            - type: code
+              caption: Ticks, tick labels, title and axis label on one Axes.
+              source: |
+                fig, ax = plt.subplots()
+                ax.plot(rng.standard_normal(1000).cumsum())
+                ax.set_xticks([0, 250, 500, 750, 1000], labels=["one", "two", "three", "four", "five"],
+                              rotation=30, fontsize="small")
+                ax.set(title="My first matplotlib plot", xlabel="Stages")
+                print([t.get_text() for t in ax.get_xticklabels()])
+                print(ax.get_title(), "|", ax.get_xlabel())
+            - type: output
+              kind: text
+              text: |
+                ['one', 'two', 'three', 'four', 'five']
+                My first matplotlib plot | Stages
+            - type: code
+              caption: Pass label= to each plot call; ax.legend() collects them.
+              source: |
+                fig, ax = plt.subplots()
+                ax.plot(rng.standard_normal(1000).cumsum(), color="k", label="one")
+                ax.plot(rng.standard_normal(1000).cumsum(), color="k", linestyle="--", label="two")
+                ax.plot(rng.standard_normal(1000).cumsum(), color="k", linestyle=":", label="_nolegend_")
+                leg = ax.legend(loc="best")
+                print([t.get_text() for t in leg.get_texts()], len(ax.lines))
+            - type: output
+              kind: text
+              text: |
+                ['one', 'two'] 3
+            - type: code
+              caption: Annotate the 2008 financial crisis on the S&P 500 closing price.
+              datasets: [pydata-book]
+              source: |
+                import pandas as pd
+                import matplotlib.dates as mdates
+
+                spx = pd.read_csv("/opt/opencs/datasets/pydata-book/v1/spx.csv",
+                                  index_col=0, parse_dates=True)["SPX"]
+                crisis_data = [
+                    (pd.Timestamp("2007-10-11"), "Peak of bull market"),
+                    (pd.Timestamp("2008-03-12"), "Bear Stearns fails"),
+                    (pd.Timestamp("2008-09-15"), "Lehman bankruptcy"),
+                ]
+                fig, ax = plt.subplots()
+                ax.plot(spx.index, spx.to_numpy(), "k-")
+                for date, label in crisis_data:
+                    price = spx.asof(date)
+                    ax.annotate(label, xy=(date, price + 75), xytext=(date, price + 225),
+                                arrowprops={"facecolor": "black", "headwidth": 4, "width": 2, "headlength": 4},
+                                horizontalalignment="left", verticalalignment="top")
+                ax.set_xlim(pd.Timestamp("2007-01-01"), pd.Timestamp("2011-01-01"))
+                ax.set_ylim(600, 1800)
+                ax.set_title("Important dates in the 2008-2009 financial crisis")
+                print([t.get_text() for t in ax.texts])
+                print([str(mdates.num2date(x).date()) for x in ax.get_xlim()], [float(v) for v in ax.get_ylim()])
+            - type: output
+              kind: text
+              text: |
+                ['Peak of bull market', 'Bear Stearns fails', 'Lehman bankruptcy']
+                ['2007-01-01', '2011-01-01'] [600.0, 1800.0]
+            - type: code
+              caption: Save the current figure, then read it back to prove the file exists.
+              source: |
+                import os
+
+                fig, ax = plt.subplots(figsize=(4, 3))
+                ax.plot(data, "o-")
+                fig.savefig("/tmp/figpath.png", dpi=100)
+                img = plt.imread("/tmp/figpath.png")
+                print(os.path.exists("/tmp/figpath.png"), img.shape)
+
+                with plt.rc_context({"lines.linewidth": 3, "font.size": 8}):
+                    fig2, ax2 = plt.subplots()
+                    (thick,) = ax2.plot(data)
+                print(thick.get_linewidth(), plt.rcParams["lines.linewidth"])
+            - type: output
+              kind: text
+              text: |
+                True (300, 400, 4)
+                3.0 1.5
+            - type: callout
+              variant: tip
+              title: rc_context vs plt.rc
+              text: |
+                `plt.rc("figure", figsize=(10, 10))` changes defaults for the rest of the
+                session. `with plt.rc_context({...}):` applies settings only inside the block,
+                which keeps one experiment from silently restyling every later figure.
+
+        - key: visualize
+          label: Visualize
+          blocks:
+            - type: code
+              caption: Shapes ("patches") are added to an Axes with add_patch.
+              source: |
+                fig, ax = plt.subplots()
+                rect = plt.Rectangle((0.2, 0.75), 0.4, 0.15, color="k", alpha=0.3)
+                circ = plt.Circle((0.7, 0.2), 0.15, color="b", alpha=0.3)
+                pgon = plt.Polygon([[0.15, 0.15], [0.35, 0.4], [0.2, 0.6]], color="g", alpha=0.5)
+                for patch in (rect, circ, pgon):
+                    ax.add_patch(patch)
+                ax.set_aspect("equal")
+                print([type(p).__name__ for p in ax.patches])
+            - type: output
+              kind: text
+              text: |
+                ['Rectangle', 'Circle', 'Polygon']
+
+        - key: debug
+          label: Debug
+          blocks:
+            - type: debug
+              id: dbg-axes-array
+              title: Plotting on the array instead of a panel
+              prompt: |
+                The goal is two side-by-side panels with the cumulative sum on the left.
+                The code crashes. Read the error, then plot on the right Axes object.
+              setup: |
+                import numpy as np
+                import matplotlib.pyplot as plt
+                values = np.arange(10)
+              code: |
+                fig, axes = plt.subplots(1, 2)
+                axes.plot(values.cumsum())
+              error: AttributeError
+              checks:
+                - id: left
+                  description: the left panel has exactly one line
+                  code: assert len(axes[0].lines) == 1, len(axes[0].lines)
+                - id: right
+                  description: the right panel is empty
+                  code: assert len(axes[1].lines) == 0
+              hints:
+                - With more than one panel, `plt.subplots` returns a NumPy array of Axes.
+                - Index the array to get one Axes, e.g. `axes[0]`.
+              fix: |
+                fig, axes = plt.subplots(1, 2)
+                axes[0].plot(values.cumsum())
+              explanation: "`axes` is an ndarray of Axes objects; only an individual Axes such as axes[0] has a plot method."
+            - type: debug
+              id: dbg-tick-labels
+              title: Five ticks, three labels
+              prompt: |
+                The author wants labels at 0, 500 and 1000 only, but the call fails.
+                Make the number of tick positions match the number of labels.
+              setup: |
+                import numpy as np
+                import matplotlib.pyplot as plt
+                rng = np.random.default_rng(0)
+              code: |
+                fig, ax = plt.subplots()
+                ax.plot(rng.standard_normal(1000).cumsum())
+                ax.set_xticks([0, 250, 500, 750, 1000])
+                ax.set_xticklabels(["start", "middle", "end"])
+              error: ValueError
+              checks:
+                - id: labels
+                  description: tick labels are start, middle, end
+                  code: |
+                    assert [t.get_text() for t in ax.get_xticklabels()] == ["start", "middle", "end"]
+                - id: ticks
+                  description: ticks are at 0, 500, 1000
+                  code: assert list(ax.get_xticks()) == [0, 500, 1000], list(ax.get_xticks())
+              hints:
+                - Each label needs exactly one tick position.
+                - "`ax.set_xticks(positions, labels=...)` sets both in one call."
+              fix: |
+                fig, ax = plt.subplots()
+                ax.plot(rng.standard_normal(1000).cumsum())
+                ax.set_xticks([0, 500, 1000], labels=["start", "middle", "end"])
+              explanation: matplotlib refuses to pair 5 fixed tick locations with 3 labels; give positions and labels of equal length.
+
+        - key: practice
+          label: Practice
+          blocks:
+            - type: exercise
+              id: ex-two-panels
+              title: Two styled panels
+              prompt: |
+                Create `fig, axes` with **1 row and 2 columns** sharing the y-axis. On the left
+                panel plot `walk` as a black dashed line labelled `"walk"` and show a legend;
+                on the right draw a histogram of `walk` with 10 bins. Give the left panel the
+                title `"Random walk"`.
+              setup: |
+                import numpy as np
+                import matplotlib.pyplot as plt
+                walk = np.random.default_rng(7).standard_normal(200).cumsum()
+              starter: |
+                fig, axes = None, None  # TODO: plt.subplots(1, 2, sharey=True)
+                # TODO: left panel line + legend + title, right panel histogram
+              checks:
+                - id: grid
+                  description: two Axes in one row
+                  code: assert axes.shape == (2,), getattr(axes, "shape", None)
+                - id: left
+                  description: left panel has one dashed black line labelled walk and a title
+                  code: |
+                    line = axes[0].lines[0]
+                    assert line.get_linestyle() == "--" and line.get_label() == "walk"
+                    assert axes[0].get_legend() is not None
+                    assert axes[0].get_title() == "Random walk"
+                - id: right
+                  description: right panel has 10 histogram bars
+                  code: assert len(axes[1].patches) == 10, len(axes[1].patches)
+              hints:
+                - "`plt.subplots(1, 2, sharey=True)` returns a 1-D array of two Axes."
+                - "`axes[0].plot(walk, color=\"k\", linestyle=\"--\", label=\"walk\")` then `axes[0].legend()`."
+                - "`axes[1].hist(walk, bins=10)`"
+              solution: |
+                fig, axes = plt.subplots(1, 2, sharey=True)
+                axes[0].plot(walk, color="k", linestyle="--", label="walk")
+                axes[0].legend()
+                axes[0].set_title("Random walk")
+                axes[1].hist(walk, bins=10)
+            - type: checklist
+              items:
+                - I create figures with plt.subplots and index the returned Axes array.
+                - I can set colours, markers, line styles, ticks, labels and legends.
+                - I can annotate points with arrows and add shapes to a plot.
+                - I can save a figure to disk with savefig and scope style changes with rc_context.
+      takeaways:
+        - A Figure contains Axes; draw on an explicit Axes so you always know where output goes.
+        - plt.subplots(n, m) returns an ndarray of Axes; sharex/sharey keep panels comparable.
+        - Style with keyword arguments (color, linestyle, marker) and label lines for the legend.
+        - annotate, text and add_patch draw on top of data; savefig writes the figure to a file.
+      glossary:
+        - term: Figure
+          definition: The top-level matplotlib container — the whole image that holds one or more Axes.
+        - term: Axes
+          definition: A single plotting area with its own x/y axes, ticks, title and artists.
+        - term: rcParams
+          definition: matplotlib's dictionary of default style settings (line width, font size, figure size...).
+
+  - slug: book-plotting-with-pandas
+    title: Plotting with pandas
+    objective: Make line, bar, stacked bar, histogram, density and scatter plots directly from Series and DataFrames, and reproduce seaborn-style facets with pandas and matplotlib.
+    summary: Book §9.2–9.3. Use Series/DataFrame .plot for quick exploratory charts on the tips and macrodata datasets, and see what seaborn adds.
+    estimated_minutes: 30
+    datasets: [pydata-book]
+    exercises: [book-tip-plots]
+    notebook_activity:
+      title: Plotting with pandas
+      intro_markdown: |
+        # Plotting with pandas
+
+        Companion notebook for *Python for Data Analysis* §9.2. pandas objects know how
+        to plot themselves — the index becomes the x-axis and each column a series.
+      cells:
+        - source: |
+            import numpy as np
+            import pandas as pd
+            import matplotlib.pyplot as plt
+
+            rng = np.random.default_rng(0)
+            df = pd.DataFrame(rng.standard_normal((10, 4)).cumsum(0),
+                              columns=["A", "B", "C", "D"], index=np.arange(0, 100, 10))
+            df.plot()
+        - source: |
+            tips = pd.read_csv("/opt/opencs/datasets/pydata-book/v1/tips.csv")
+            party_counts = pd.crosstab(tips["day"], tips["size"]).loc[:, 2:5]
+            party_pcts = party_counts.div(party_counts.sum(axis=1), axis=0)
+            party_pcts.plot.bar(stacked=True)
+        - source: |
+            tips["tip_pct"] = tips["tip"] / (tips["total_bill"] - tips["tip"])
+            tips["tip_pct"].plot.hist(bins=50, density=True, alpha=0.5)
+            tips["tip_pct"].plot.density()
+        - source: |
+            macro = pd.read_csv("/opt/opencs/datasets/pydata-book/v1/macrodata.csv")
+            trans_data = np.log(macro[["cpi", "m1", "tbilrate", "unemp"]]).diff().dropna()
+            pd.plotting.scatter_matrix(trans_data, diagonal="kde", alpha=0.3)
+    content:
+      stages:
+        - key: explore
+          label: Explore
+          blocks:
+            - type: book_ref
+              chapter: 9
+              section: "9.2"
+              title: Plotting with pandas and seaborn
+              page: 268
+              url: https://wesmckinney.com/book/plotting-and-visualization.html
+            - type: markdown
+              text: |
+                Writing raw matplotlib for every exploratory chart is slow. pandas wraps it:
+                `series.plot()` uses the index for x and the values for y, labels the axes,
+                and returns the matplotlib Axes so you can keep customising.
+
+                That makes plotting a one-liner during analysis. You still need the
+                matplotlib vocabulary from §9.1 the moment you want to tweak the result.
+            - type: code
+              source: |
+                import numpy as np
+                import pandas as pd
+                import matplotlib.pyplot as plt
+
+                rng = np.random.default_rng(0)
+                s = pd.Series(rng.standard_normal(10).cumsum(), index=np.arange(0, 100, 10))
+                ax = s.plot(style="ko-")
+                print(type(ax).__name__, len(ax.lines))
+                print(ax.lines[0].get_xdata().tolist())
+            - type: output
+              kind: text
+              text: |
+                Axes 1
+                [0, 10, 20, 30, 40, 50, 60, 70, 80, 90]
+
+        - key: understand
+          label: Understand
+          blocks:
+            - type: steps
+              items:
+                - title: The index is the x-axis
+                  text: "`use_index=True` by default; for a DataFrame each column becomes one labelled line."
+                - title: Choose the kind
+                  text: "`df.plot(kind=\"bar\")` or the accessor `df.plot.bar()`, `.barh()`, `.hist()`, `.density()`, `.scatter(x, y)`."
+                - title: Target a panel with ax=
+                  text: Pass an existing Axes to place a pandas plot inside your own subplot grid.
+                - title: Common options
+                  text: "`title`, `rot`, `xlim`, `ylim`, `logy`, `alpha`, `stacked`, `subplots=True`, `figsize`, `legend`."
+                - title: Aggregate first, then plot
+                  text: Bar charts usually show a summary (counts, means, proportions) computed with groupby or crosstab.
+            - type: callout
+              variant: info
+              title: Book vs today
+              text: |
+                seaborn is not installed in the browser runtime, so seaborn cells below are
+                shown read-only with a pandas/matplotlib equivalent you can run. In current
+                seaborn, the book's `sns.factorplot` is `sns.catplot` and `sns.distplot` is
+                replaced by `sns.histplot` / `sns.kdeplot`. `plot.density()` (KDE) uses SciPy,
+                which is available. `pd.scatter_matrix` now lives at `pd.plotting.scatter_matrix`.
+            - type: quiz
+              id: q-stacked
+              question: |
+                `party_pcts` has 4 rows (days) and 4 columns (party sizes). How many bars
+                (rectangles) does `party_pcts.plot.bar(stacked=True)` draw?
+              options:
+                - text: "16, stacked into 4 columns"
+                  correct: true
+                  explain: One rectangle per cell; stacking puts each day's 4 segments on top of each other.
+                - text: "4"
+                  explain: Each column of the DataFrame contributes its own segment to every bar.
+                - text: "8"
+                  explain: Count rows × columns.
+
+        - key: inspect
+          label: Inspect
+          blocks:
+            - type: code
+              caption: A DataFrame plots one line per column, with a legend.
+              source: |
+                df = pd.DataFrame(rng.standard_normal((10, 4)).cumsum(0),
+                                  columns=["A", "B", "C", "D"], index=np.arange(0, 100, 10))
+                ax = df.plot(title="Four random walks")
+                print(len(ax.lines), [t.get_text() for t in ax.get_legend().get_texts()])
+            - type: output
+              kind: text
+              text: |
+                4 ['A', 'B', 'C', 'D']
+            - type: code
+              caption: Vertical and horizontal bars on two subplots via ax=.
+              source: |
+                fig, axes = plt.subplots(2, 1)
+                data = pd.Series(rng.uniform(size=16), index=list("abcdefghijklmnop"))
+                data.plot.bar(ax=axes[0], color="k", alpha=0.7)
+                data.plot.barh(ax=axes[1], color="k", alpha=0.7)
+                print(len(axes[0].patches), len(axes[1].patches))
+                print(axes[0].get_xticklabels()[0].get_text(), axes[1].get_yticklabels()[-1].get_text())
+            - type: output
+              kind: text
+              text: |
+                16 16
+                a p
+
+        - key: execute
+          label: Execute
+          blocks:
+            - type: code
+              caption: Party size by day as row proportions, drawn as stacked bars.
+              datasets: [pydata-book]
+              source: |
+                tips = pd.read_csv("/opt/opencs/datasets/pydata-book/v1/tips.csv")
+                party_counts = pd.crosstab(tips["day"], tips["size"])
+                party_counts = party_counts.loc[:, 2:5]       # few 1- and 6-person parties
+                party_pcts = party_counts.div(party_counts.sum(axis=1), axis=0)
+                print(party_pcts.round(3))
+                ax = party_pcts.plot.bar(stacked=True, rot=0)
+                print(len(ax.patches))
+            - type: output
+              kind: text
+              text: |
+                size      2      3      4      5
+                day                             
+                Fri   0.889  0.056  0.056  0.000
+                Sat   0.624  0.212  0.153  0.012
+                Sun   0.520  0.200  0.240  0.040
+                Thur  0.828  0.069  0.086  0.017
+                16
+            - type: code
+              caption: Histogram and kernel density estimate of tip percentage.
+              source: |
+                tips["tip_pct"] = tips["tip"] / (tips["total_bill"] - tips["tip"])
+                fig, ax = plt.subplots()
+                tips["tip_pct"].plot.hist(bins=50, density=True, alpha=0.4, ax=ax)
+                tips["tip_pct"].plot.density(ax=ax, color="k")
+                ax.set_xlim(0, 1)
+                print(round(tips["tip_pct"].median(), 4), len(ax.patches), len(ax.lines))
+            - type: output
+              kind: text
+              text: |
+                0.1831 50 1
+            - type: code
+              caption: Log-differences of macro series, then a scatter with a fitted line (what sns.regplot draws).
+              datasets: [pydata-book]
+              source: |
+                macro = pd.read_csv("/opt/opencs/datasets/pydata-book/v1/macrodata.csv")
+                data = macro[["cpi", "m1", "tbilrate", "unemp"]]
+                trans_data = np.log(data).diff().dropna()
+                print(trans_data.tail(3).round(6))
+
+                slope, intercept = np.polyfit(trans_data["m1"], trans_data["unemp"], 1)
+                fig, ax = plt.subplots()
+                ax.scatter(trans_data["m1"], trans_data["unemp"], alpha=0.5)
+                xs = np.linspace(trans_data["m1"].min(), trans_data["m1"].max(), 50)
+                ax.plot(xs, intercept + slope * xs, "k-")
+                ax.set(title="Changes in log m1 versus log unemp", xlabel="m1", ylabel="unemp")
+                print(round(slope, 3))
+            - type: output
+              kind: text
+              text: |2
+                          cpi        m1  tbilrate     unemp
+                200  0.002340  0.010286  0.606136  0.160343
+                201  0.008419  0.037461 -0.200671  0.127339
+                202  0.008894  0.012202 -0.405465  0.042560
+                0.626
+            - type: code
+              caption: seaborn's one-liners (read-only — seaborn is not available in the browser).
+              runnable: false
+              source: |
+                import seaborn as sns
+
+                sns.barplot(x="tip_pct", y="day", hue="time", data=tips, orient="h")
+                sns.regplot(x="m1", y="unemp", data=trans_data)
+                sns.pairplot(trans_data, diag_kind="kde", plot_kws={"alpha": 0.2})
+            - type: code
+              caption: The pair-plot equivalent in pandas.
+              source: |
+                axes = pd.plotting.scatter_matrix(trans_data, diagonal="kde", alpha=0.3, figsize=(7, 7))
+                print(axes.shape, axes[0, 0].get_ylabel(), axes[3, 3].get_xlabel())
+            - type: output
+              kind: text
+              text: |
+                (4, 4) cpi unemp
+
+        - key: visualize
+          label: Visualize
+          blocks:
+            - type: markdown
+              text: |
+                **Facet grids** split one chart into panels by a categorical variable. seaborn
+                does it with `catplot`; with pandas you group, unstack, and give each panel
+                its own Axes.
+            - type: code
+              caption: seaborn version (read-only — seaborn is not available in the browser).
+              runnable: false
+              source: |
+                sns.catplot(x="day", y="tip_pct", hue="time", col="smoker",
+                            kind="bar", data=tips[tips.tip_pct < 1])
+            - type: code
+              caption: Runnable equivalent — mean tip percentage by day and time, one panel per smoker value.
+              source: |
+                subset = tips[tips["tip_pct"] < 1]
+                means = subset.groupby(["smoker", "day", "time"])["tip_pct"].mean().unstack("time")
+                fig, axes = plt.subplots(1, 2, sharey=True, figsize=(9, 3.5))
+                for ax, smoker in zip(axes, ["No", "Yes"]):
+                    means.loc[smoker].plot.bar(ax=ax, rot=0, title=f"smoker = {smoker}")
+                print(means.round(3))
+            - type: output
+              kind: text
+              text: |
+                time         Dinner  Lunch
+                smoker day                
+                No     Fri    0.163  0.231
+                       Sat    0.190    NaN
+                       Sun    0.194    NaN
+                       Thur   0.190  0.193
+                Yes    Fri    0.203  0.237
+                       Sat    0.180    NaN
+                       Sun    0.204    NaN
+                       Thur     NaN  0.199
+            - type: chart
+              title: Mean tip percentage by day
+              caption: Static summary of the tips data (tip / (bill − tip)), computed with groupby.
+              spec:
+                type: bar
+                x: day
+                y: mean_tip_pct
+                data:
+                  - {day: Thur, mean_tip_pct: 0.1948}
+                  - {day: Fri, mean_tip_pct: 0.2086}
+                  - {day: Sat, mean_tip_pct: 0.1853}
+                  - {day: Sun, mean_tip_pct: 0.2257}
+
+        - key: debug
+          label: Debug
+          blocks:
+            - type: debug
+              id: dbg-plot-strings
+              title: Bar chart of raw strings
+              prompt: |
+                The author wants a bar chart of how many tables were served on each day,
+                but plotting fails. Build `counts` so it holds one number per day (sorted by
+                day name), then plot it.
+              setup: |
+                import pandas as pd
+                import matplotlib.pyplot as plt
+                tips = pd.read_csv("/opt/opencs/datasets/pydata-book/v1/tips.csv")
+              code: |
+                counts = tips["day"]
+                ax = counts.plot.bar()
+              error: TypeError
+              checks:
+                - id: counts
+                  description: counts has 4 days, Saturday = 87
+                  code: |
+                    assert len(counts) == 4 and counts.loc["Sat"] == 87, counts
+                - id: bars
+                  description: the chart has 4 bars
+                  code: assert len(ax.patches) == 4
+              hints:
+                - pandas can only plot numbers — a column of day names has nothing to measure.
+                - Aggregate first with `value_counts()`, then `sort_index()`.
+              fix: |
+                counts = tips["day"].value_counts().sort_index()
+                ax = counts.plot.bar()
+              explanation: Plotting needs numeric data; value_counts() turns the day labels into one count per day.
+            - type: debug
+              id: dbg-row-normalise
+              title: Proportions that are all NaN
+              prompt: |
+                Each row of `party_pcts` should sum to 1, but the result is full of NaN.
+                Fix the normalisation.
+              setup: |
+                import pandas as pd
+                tips = pd.read_csv("/opt/opencs/datasets/pydata-book/v1/tips.csv")
+                party_counts = pd.crosstab(tips["day"], tips["size"]).loc[:, 2:5]
+              code: |
+                party_pcts = party_counts / party_counts.sum(axis=1)
+                print(party_pcts)
+              checks:
+                - id: rows
+                  description: every row sums to 1
+                  code: |
+                    assert (party_pcts.sum(axis=1) - 1).abs().max() < 1e-9, party_pcts
+                - id: shape
+                  description: still 4 days × 4 sizes
+                  code: assert party_pcts.shape == (4, 4)
+              hints:
+                - "`frame / series` aligns the Series index with the frame's **columns**."
+                - "The row sums are indexed by day; use `div(..., axis=0)` to align on the rows."
+              fix: |
+                party_pcts = party_counts.div(party_counts.sum(axis=1), axis=0)
+                print(party_pcts)
+              explanation: Division broadcasts a Series across columns; the day labels match no column, so every value became NaN. div(axis=0) aligns on rows.
+
+        - key: practice
+          label: Practice
+          blocks:
+            - type: exercise
+              id: ex-smoker-share
+              title: Smoker share by day
+              prompt: |
+                Using `tips`, build `smoker_pcts`: a DataFrame with one row per day and
+                columns `No` and `Yes`, holding the **share** of tables in each group (rows
+                sum to 1). Then draw it as a stacked bar chart and keep the Axes as `ax`.
+              setup: |
+                import pandas as pd
+                import matplotlib.pyplot as plt
+                tips = pd.read_csv("/opt/opencs/datasets/pydata-book/v1/tips.csv")
+              starter: |
+                smoker_pcts = None  # TODO: crosstab day × smoker, divided by row totals
+                ax = None           # TODO: stacked bar chart
+              checks:
+                - id: shape
+                  description: 4 days × 2 columns, rows sum to 1
+                  code: |
+                    assert smoker_pcts.shape == (4, 2), smoker_pcts.shape
+                    assert (smoker_pcts.sum(axis=1) - 1).abs().max() < 1e-9
+                - id: fri
+                  description: Friday smoker share is 15/19
+                  code: assert abs(smoker_pcts.loc["Fri", "Yes"] - 15 / 19) < 1e-9
+                - id: chart
+                  description: the chart has 8 stacked bar segments
+                  code: assert len(ax.patches) == 8, len(ax.patches)
+              hints:
+                - "`pd.crosstab(tips[\"day\"], tips[\"smoker\"])` counts tables per day and group."
+                - "Divide by the row sums with `div(..., axis=0)`, or use `crosstab(..., normalize=\"index\")`."
+                - "`smoker_pcts.plot.bar(stacked=True)` returns the Axes."
+              solution: |
+                counts = pd.crosstab(tips["day"], tips["smoker"])
+                smoker_pcts = counts.div(counts.sum(axis=1), axis=0)
+                ax = smoker_pcts.plot.bar(stacked=True)
+            - type: checklist
+              items:
+                - I can plot a Series or DataFrame with .plot and pick the kind (line, bar, barh, hist, density).
+                - I aggregate (crosstab, groupby) before drawing bar charts.
+                - I can draw a scatter with a fitted line and a scatter matrix.
+                - I can build a facet-style grid with groupby, unstack and subplots when seaborn is unavailable.
+      takeaways:
+        - Series.plot and DataFrame.plot wrap matplotlib and return the Axes for further tweaks.
+        - Use the index as x; each DataFrame column becomes a series in the legend.
+        - Normalise counts with div(..., axis=0) before stacked bar charts of proportions.
+        - plot.density needs SciPy; pd.plotting.scatter_matrix is a quick pair plot.
+        - seaborn adds statistical and faceted plots; groupby + subplots reproduce the essentials.
+      glossary:
+        - term: Kernel density estimate (KDE)
+          definition: A smooth estimate of a distribution made by summing small bell curves centred on each observation.
+        - term: Facet grid
+          definition: A set of small panels showing the same chart for each value of a categorical variable.
+        - term: Scatter matrix
+          definition: A grid of pairwise scatter plots of several variables, with each variable's distribution on the diagonal.

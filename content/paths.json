@@ -6,7 +6,18 @@
       "description": "Learn complete data analysis by following Python for Data Analysis (Wes McKinney, 2nd ed.) chapter by chapter: runnable examples, debug drills and practice problems for every section, modernised for pandas 3.",
       "position": 0,
       "modules": [
-        "book-ch05-pandas"
+        "book-ch02-python-basics",
+        "book-ch03-data-structures",
+        "book-ch04-numpy",
+        "book-ch05-pandas",
+        "book-ch06-data-loading",
+        "book-ch07-data-cleaning",
+        "book-ch08-wrangling",
+        "book-ch09-plotting",
+        "book-ch10-groupby",
+        "book-ch11-time-series",
+        "book-ch12-advanced-pandas",
+        "book-appA-advanced-numpy"
       ]
     },
     {

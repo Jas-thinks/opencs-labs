@@ -1,0 +1,84 @@
+slug: book-tip-plots
+title: Tipping Patterns in Plots
+topic: "Book Ch 9 · Plotting"
+difficulty: Medium
+position: 1092
+estimated_minutes: 20
+datasets: [pydata-book]
+related_lesson: book-plotting-with-pandas
+objective: Derive a tip percentage, summarise it by group and draw bar, stacked bar and histogram plots with pandas.
+instructions:
+  markdown: |
+    Using the `tips` DataFrame loaded in the starter (*Python for Data Analysis* §9.2):
+
+    * `tips["tip_pct"]` — tip divided by the bill **excluding** the tip: `tip / (total_bill - tip)`.
+    * `day_means` — mean `tip_pct` per day, a Series sorted from **highest to lowest**.
+    * `ax_bar` — a bar chart of `day_means` (one bar per day).
+    * `time_pcts` — a DataFrame with one row per day and one column per `time` value (`Dinner`, `Lunch`) holding the
+      **share** of tables (rows sum to 1).
+    * `ax_stack` — a stacked bar chart of `time_pcts`.
+    * `ax_hist` — a histogram of `tip_pct` with 40 bins, drawn on its own new figure.
+starter_notebook:
+  intro_markdown: |
+    # Tipping patterns in plots
+
+    Summarise first, then let pandas draw.
+  cells:
+    - source: |
+        import numpy as np
+        import pandas as pd
+        import matplotlib.pyplot as plt
+
+        tips = pd.read_csv("/opt/opencs/datasets/pydata-book/v1/tips.csv")
+    - source: |
+        # TODO: add tips["tip_pct"]
+        day_means = None  # TODO
+        ax_bar = None     # TODO
+        time_pcts = None  # TODO
+        ax_stack = None   # TODO
+        ax_hist = None    # TODO: fig, ax_hist = plt.subplots(); then a 40-bin histogram
+hints:
+  - "`tips.groupby(\"day\")[\"tip_pct\"].mean().sort_values(ascending=False)`"
+  - "`pd.crosstab(tips[\"day\"], tips[\"time\"], normalize=\"index\")` gives row shares directly."
+  - "Each `.plot.*` call returns an Axes; pass `ax=` to draw on one you created."
+solution_code: |
+  tips["tip_pct"] = tips["tip"] / (tips["total_bill"] - tips["tip"])
+  day_means = tips.groupby("day")["tip_pct"].mean().sort_values(ascending=False)
+  fig1, ax_bar = plt.subplots()
+  day_means.plot.bar(ax=ax_bar)
+  time_pcts = pd.crosstab(tips["day"], tips["time"], normalize="index")
+  fig2, ax_stack = plt.subplots()
+  time_pcts.plot.bar(stacked=True, ax=ax_stack)
+  fig3, ax_hist = plt.subplots()
+  tips["tip_pct"].plot.hist(bins=40, ax=ax_hist)
+evaluation:
+  type: python_assertions
+  timeout_seconds: 60
+  tests:
+    - id: tip_pct
+      description: tip_pct is tip / (total_bill - tip)
+      sample: true
+      code: |
+        assert "tip_pct" in tips.columns
+        assert abs(tips.loc[0, "tip_pct"] - 1.01 / (16.99 - 1.01)) < 1e-9
+    - id: day_means
+      description: day_means is sorted descending with Sunday first
+      code: |
+        assert list(day_means.index) == ["Sun", "Fri", "Thur", "Sat"], list(day_means.index)
+        assert abs(day_means["Sun"] - tips.loc[tips.day == "Sun", "tip_pct"].mean()) < 1e-12
+    - id: bar
+      description: ax_bar has 4 bars
+      code: |
+        assert len(ax_bar.patches) == 4, len(ax_bar.patches)
+    - id: time_pcts
+      description: time_pcts rows sum to 1 and Saturday is all dinner
+      code: |
+        assert time_pcts.shape == (4, 2), time_pcts.shape
+        assert (time_pcts.sum(axis=1) - 1).abs().max() < 1e-9
+        assert abs(time_pcts.loc["Sat", "Dinner"] - 1.0) < 1e-12
+    - id: plots
+      description: stacked chart has 8 segments, histogram has 40 bins on its own Axes
+      code: |
+        assert len(ax_stack.patches) == 8, len(ax_stack.patches)
+        assert len(ax_hist.patches) == 40, len(ax_hist.patches)
+        assert ax_hist is not ax_bar and ax_hist is not ax_stack

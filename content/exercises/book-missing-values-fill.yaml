@@ -1,0 +1,75 @@
+slug: book-missing-values-fill
+title: Fill the Gaps in a Weather Log
+topic: "Book Ch 7 · Data cleaning"
+difficulty: Easy
+position: 1071
+estimated_minutes: 15
+datasets: []
+related_lesson: book-handling-missing-data
+objective: Count missing values, drop nearly-empty rows with a threshold and fill the remaining gaps per column.
+instructions:
+  markdown: |
+    The starter builds `weather`, a daily log with gaps (ideas from *Python for Data Analysis* §7.1). Produce:
+
+    * `missing_per_col` — a Series with the number of missing values in each column.
+    * `kept` — `weather` without the rows that have **fewer than 2** real values.
+    * `filled` — `kept` where `temp` is forward-filled, `rain` missing values become `0.0`,
+      and `wind` missing values become the median wind of `kept`.
+    * `n_filled` — how many values were filled in total going from `kept` to `filled` (an int).
+starter_notebook:
+  intro_markdown: |
+    # Fill the gaps in a weather log
+
+    Detect, drop and fill missing values — and assign every result instead of using `inplace`.
+  cells:
+    - source: |
+        import numpy as np
+        import pandas as pd
+
+        weather = pd.DataFrame({
+            "temp": [14.2, np.nan, 15.8, np.nan, np.nan, 17.1, np.nan, 16.4],
+            "rain": [0.0, 2.5, np.nan, np.nan, 1.0, np.nan, np.nan, 0.0],
+            "wind": [12.0, 9.0, 10.0, np.nan, 15.0, 11.0, np.nan, np.nan],
+        }, index=pd.date_range("2024-03-01", periods=8, name="day"))
+    - source: |
+        missing_per_col = None  # TODO
+        kept = None             # TODO: thresh
+        filled = None           # TODO: ffill temp, 0.0 for rain, median wind
+        n_filled = None         # TODO
+        print(missing_per_col, kept, filled, n_filled, sep="\n\n")
+hints:
+  - "`weather.isna().sum()` counts per column; `dropna(thresh=2)` keeps rows with at least 2 real values."
+  - "Fill rain and wind with one dict: `kept.fillna({\"rain\": 0.0, \"wind\": kept[\"wind\"].median()})`."
+  - "Count filled values as `kept.isna().sum().sum() - filled.isna().sum().sum()`."
+solution_code: |
+  missing_per_col = weather.isna().sum()
+  kept = weather.dropna(thresh=2)
+  filled = kept.fillna({"rain": 0.0, "wind": kept["wind"].median()})
+  filled["temp"] = filled["temp"].ffill()
+  n_filled = int(kept.isna().sum().sum() - filled.isna().sum().sum())
+evaluation:
+  type: python_assertions
+  timeout_seconds: 30
+  tests:
+    - id: missing
+      description: missing_per_col counts temp 4, rain 4, wind 3
+      sample: true
+      code: |
+        assert missing_per_col.to_dict() == {"temp": 4, "rain": 4, "wind": 3}, missing_per_col
+    - id: kept
+      description: the rows with fewer than 2 real values are dropped
+      code: |
+        assert len(kept) == 6, len(kept)
+        assert pd.Timestamp("2024-03-04") not in kept.index
+        assert pd.Timestamp("2024-03-07") not in kept.index
+    - id: filled
+      description: filled has no gaps and the right fill values
+      code: |
+        assert filled.isna().sum().sum() == 0, filled
+        assert filled.loc["2024-03-02", "temp"] == 14.2
+        assert filled.loc["2024-03-03", "rain"] == 0.0
+        assert filled.loc["2024-03-08", "wind"] == 11.0, filled.loc["2024-03-08", "wind"]
+    - id: count
+      description: n_filled is 5
+      code: |
+        assert n_filled == 5, n_filled

@@ -1,0 +1,1210 @@
+slug: book-ch10-groupby
+title: "Ch 10 · Data Aggregation and Group Operations"
+description: Split-apply-combine with groupby, aggregation and apply, and pivot tables and cross-tabulations — following chapter 10 of Python for Data Analysis.
+
+lessons:
+  - slug: book-groupby-mechanics
+    title: GroupBy Mechanics
+    objective: Split a table into groups by columns, arrays, mappings, functions or index levels, inspect the groups, and combine per-group results.
+    summary: Book §10.1. The split-apply-combine idea, grouping keys of every kind, iterating over groups, selecting columns from a GroupBy and the difference between size and count.
+    estimated_minutes: 25
+    datasets: [pydata-book]
+    exercises: [book-groupby-tips]
+    notebook_activity:
+      title: GroupBy mechanics
+      intro_markdown: |
+        # GroupBy mechanics
+
+        Companion notebook for *Python for Data Analysis* §10.1. Predict the group
+        labels and sizes before each cell runs.
+      cells:
+        - source: |
+            import numpy as np
+            import pandas as pd
+
+            df = pd.DataFrame({
+                "key1": ["a", "a", "b", "b", "a"],
+                "key2": ["one", "two", "one", "two", "one"],
+                "data1": [0.5, -1.2, 0.8, 1.6, -0.3],
+                "data2": [1.1, 0.4, -0.7, 2.0, 0.9],
+            })
+            df.groupby("key1")["data1"].mean()
+        - source: |
+            df.groupby(["key1", "key2"])["data1"].mean().unstack()
+        - source: |
+            for name, group in df.groupby("key1"):
+                print(name)
+                print(group)
+        - source: |
+            df.groupby("key1").size()
+    content:
+      stages:
+        - key: explore
+          label: Explore
+          blocks:
+            - type: book_ref
+              chapter: 10
+              section: "10.1"
+              title: GroupBy Mechanics
+              page: 288
+              url: https://wesmckinney.com/book/data-aggregation.html
+            - type: markdown
+              text: |
+                "What is the average tip on Sundays?" "Which region sold most last quarter?"
+                Questions like these all have the same shape, which Hadley Wickham named
+                **split-apply-combine**:
+
+                1. **split** the rows into groups by some key;
+                2. **apply** a function to each group (mean, count, your own code…);
+                3. **combine** the per-group results into a new object.
+
+                In pandas, `groupby` does the split; the method you call next does the apply
+                and combine.
+            - type: code
+              source: |
+                import numpy as np
+                import pandas as pd
+
+                df = pd.DataFrame({
+                    "key1": ["a", "a", "b", "b", "a"],
+                    "key2": ["one", "two", "one", "two", "one"],
+                    "data1": [0.5, -1.2, 0.8, 1.6, -0.3],
+                    "data2": [1.1, 0.4, -0.7, 2.0, 0.9],
+                })
+                grouped = df["data1"].groupby(df["key1"])
+                print(grouped.mean())
+            - type: output
+              kind: text
+              text: |
+                key1
+                a   -0.333333
+                b    1.200000
+                Name: data1, dtype: float64
+
+        - key: understand
+          label: Understand
+          blocks:
+            - type: steps
+              items:
+                - title: A GroupBy is lazy
+                  text: "`df.groupby(\"key1\")` computes nothing yet; it records how to split. The aggregation runs when you call `.mean()`, `.sum()` and so on."
+                - title: Keys can be many things
+                  text: A column name, an array or Series of the same length, a dict or Series that maps labels to groups, a function applied to the index, or an index level.
+                - title: Several keys → hierarchical result
+                  text: Grouping by two keys gives a result with a two-level index; `unstack()` makes it a table.
+                - title: Select columns before aggregating
+                  text: "`df.groupby(\"key1\")[\"data1\"]` aggregates one column; `[[\"data1\"]]` keeps a DataFrame."
+                - title: size vs count
+                  text: "`size()` counts rows per group, including NaN; `count()` counts non-missing values per column."
+            - type: callout
+              variant: info
+              title: Book vs today
+              text: |
+                * The book calls `df.groupby("key1").mean()` and lets pandas silently drop the
+                  text column. In pandas 3 that raises `TypeError` — select the numeric columns
+                  or pass `numeric_only=True`.
+                * Grouping by a categorical column now defaults to `observed=True`: only
+                  categories that actually occur appear in the result.
+                * `groupby(..., axis=1)` was removed. To group columns, transpose with `.T`,
+                  group, and transpose back.
+            - type: quiz
+              id: q-size-count
+              question: |
+                A group has 4 rows; its `tip` column has one NaN. What do
+                `grouped.size()` and `grouped["tip"].count()` report for that group?
+              options:
+                - text: size 4, count 3
+                  correct: true
+                  explain: size counts rows; count skips missing values.
+                - text: size 3, count 4
+                  explain: It is the other way round — count is the one that skips NaN.
+                - text: Both 4
+                  explain: count excludes the NaN, so it reports 3.
+
+        - key: inspect
+          label: Inspect
+          blocks:
+            - type: markdown
+              text: |
+                Group by two keys, then by arrays that are not columns at all — any
+                sequence of the right length works as a key.
+            - type: code
+              source: |
+                means = df["data1"].groupby([df["key1"], df["key2"]]).mean()
+                print(means)
+                print(means.unstack())
+            - type: output
+              kind: text
+              text: |
+                key1  key2
+                a     one     0.1
+                      two    -1.2
+                b     one     0.8
+                      two     1.6
+                Name: data1, dtype: float64
+                key2  one  two
+                key1          
+                a     0.1 -1.2
+                b     0.8  1.6
+            - type: code
+              caption: External arrays as keys — here a state and a year for each row.
+              source: |
+                states = np.array(["OH", "CA", "CA", "OH", "OH"])
+                years = [2005, 2005, 2006, 2005, 2006]
+                print(df["data1"].groupby([states, years]).mean())
+            - type: output
+              kind: text
+              text: |
+                CA  2005   -1.20
+                    2006    0.80
+                OH  2005    1.05
+                    2006   -0.30
+                Name: data1, dtype: float64
+
+        - key: execute
+          label: Execute
+          blocks:
+            - type: code
+              caption: A GroupBy is iterable — each item is (group name, sub-DataFrame).
+              source: |
+                for name, group in df.groupby("key1"):
+                    print(name, group.shape)
+                for (k1, k2), group in df.groupby(["key1", "key2"]):
+                    print(k1, k2, group["data1"].tolist())
+                pieces = dict(list(df.groupby("key1")))
+                print(pieces["b"])
+            - type: output
+              kind: text
+              text: |
+                a (3, 4)
+                b (2, 4)
+                a one [0.5, -0.3]
+                a two [-1.2]
+                b one [0.8]
+                b two [1.6]
+                  key1 key2  data1  data2
+                2    b  one    0.8   -0.7
+                3    b  two    1.6    2.0
+            - type: code
+              caption: Select one column (Series result) or a list of columns (DataFrame result).
+              source: |
+                print(df.groupby(["key1", "key2"])[["data2"]].mean())
+                print(type(df.groupby("key1")["data2"].mean()).__name__)
+                print(df.groupby("key1").mean(numeric_only=True))
+            - type: output
+              kind: text
+              text: |2
+                           data2
+                key1 key2       
+                a    one     1.0
+                     two     0.4
+                b    one    -0.7
+                     two     2.0
+                Series
+                         data1  data2
+                key1                 
+                a    -0.333333   0.80
+                b     1.200000   0.65
+            - type: code
+              caption: Mappings and functions as keys. A dict maps column labels to groups; len is applied to each row label.
+              source: |
+                people = pd.DataFrame(
+                    np.arange(25).reshape((5, 5)),
+                    columns=["a", "b", "c", "d", "e"],
+                    index=["Joe", "Steve", "Wes", "Jim", "Travis"],
+                ).astype(float)
+                people.loc["Wes", ["b", "c"]] = np.nan
+                mapping = {"a": "red", "b": "red", "c": "blue", "d": "blue", "e": "red"}
+                print(people.T.groupby(mapping).sum().T)
+                print(people.groupby(len).sum())
+            - type: output
+              kind: text
+              text: |2
+                        blue   red
+                Joe      5.0   5.0
+                Steve   15.0  20.0
+                Wes     13.0  24.0
+                Jim     35.0  50.0
+                Travis  45.0  65.0
+                      a     b     c     d     e
+                3  25.0  17.0  19.0  34.0  37.0
+                5   5.0   6.0   7.0   8.0   9.0
+                6  20.0  21.0  22.0  23.0  24.0
+            - type: code
+              caption: Group by an index level, and compare size with count when values are missing.
+              source: |
+                columns = pd.MultiIndex.from_arrays(
+                    [["US", "US", "US", "JP", "JP"], [1, 3, 5, 1, 3]], names=["cty", "tenor"]
+                )
+                hier_df = pd.DataFrame(np.arange(20).reshape((4, 5)), columns=columns)
+                print(hier_df.T.groupby(level="cty").count().T)
+                by_len = people.groupby(len)
+                print(by_len.size().tolist(), by_len["b"].count().tolist())
+            - type: output
+              kind: text
+              text: |
+                cty  JP  US
+                0     2   3
+                1     2   3
+                2     2   3
+                3     2   3
+                [3, 1, 1] [2, 1, 1]
+
+        - key: visualize
+          label: Visualize
+          blocks:
+            - type: code
+              caption: The restaurant tips data — average tip percentage per day, one bar per group.
+              datasets: [pydata-book]
+              source: |
+                import matplotlib.pyplot as plt
+
+                tips = pd.read_csv("/opt/opencs/datasets/pydata-book/v1/tips.csv")
+                tips["tip_pct"] = tips["tip"] / tips["total_bill"]
+                by_day = tips.groupby("day")["tip_pct"].mean().reindex(["Thur", "Fri", "Sat", "Sun"])
+                ax = by_day.plot.bar(rot=0, title="Mean tip as a share of the bill")
+                ax.set_ylabel("tip_pct")
+                plt.show()
+            - type: chart
+              title: Parties per day in tips.csv
+              caption: tips.groupby("day").size() — the number of rows in each group.
+              spec:
+                type: bar
+                x: day
+                y: parties
+                data:
+                  - {day: Thur, parties: 62}
+                  - {day: Fri, parties: 19}
+                  - {day: Sat, parties: 87}
+                  - {day: Sun, parties: 76}
+
+        - key: debug
+          label: Debug
+          blocks:
+            - type: debug
+              id: dbg-mean-strings
+              title: Averaging a table that contains text
+              prompt: |
+                This worked in older pandas: it averages every column per day. In pandas 3
+                it fails. Make `day_means` the per-day mean of the numeric columns only.
+              setup: |
+                import pandas as pd
+                bills = pd.DataFrame({
+                    "day": ["Sat", "Sun", "Sat", "Sun"],
+                    "smoker": ["Yes", "No", "No", "No"],
+                    "total_bill": [20.0, 30.0, 10.0, 40.0],
+                    "tip": [3.0, 5.0, 2.0, 6.0],
+                })
+              code: |
+                day_means = bills.groupby("day").mean()
+                print(day_means)
+              error: TypeError
+              checks:
+                - id: columns
+                  description: day_means has only total_bill and tip
+                  code: |
+                    assert list(day_means.columns) == ["total_bill", "tip"], list(day_means.columns)
+                - id: values
+                  description: Sunday's mean bill is 35
+                  code: |
+                    assert day_means.loc["Sun", "total_bill"] == 35.0
+              hints:
+                - The `smoker` column holds text; there is no mean of "Yes" and "No".
+                - Pass `numeric_only=True`, or select `[["total_bill", "tip"]]` before `.mean()`.
+              fix: |
+                day_means = bills.groupby("day").mean(numeric_only=True)
+                print(day_means)
+              explanation: pandas 3 no longer drops non-numeric columns silently; ask for numeric_only=True or select the columns.
+            - type: debug
+              id: dbg-count-vs-size
+              title: Counting parties with count()
+              prompt: |
+                The goal is the number of **parties** (rows) per day. Some tips were not
+                recorded, so the numbers come out too small. Fix `parties`.
+              setup: |
+                import numpy as np
+                import pandas as pd
+                bills = pd.DataFrame({
+                    "day": ["Sat", "Sun", "Sat", "Sun", "Sat"],
+                    "tip": [3.0, np.nan, 2.0, 6.0, np.nan],
+                })
+              code: |
+                parties = bills.groupby("day")["tip"].count()
+                print(parties)
+              checks:
+                - id: sat
+                  description: Saturday had 3 parties
+                  code: |
+                    assert parties["Sat"] == 3, parties
+                - id: sun
+                  description: Sunday had 2 parties
+                  code: |
+                    assert parties["Sun"] == 2, parties
+              hints:
+                - "`count()` skips NaN values in the selected column."
+                - Count rows with `size()` instead.
+              fix: |
+                parties = bills.groupby("day").size()
+                print(parties)
+              explanation: count() counts non-missing values; size() counts rows, which is what a party count needs.
+
+        - key: practice
+          label: Practice
+          blocks:
+            - type: exercise
+              id: ex-day-time
+              title: Parties by day and time
+              prompt: |
+                Using `tips`, create:
+
+                * `counts` — a DataFrame with one row per `day` and one column per `time`
+                  (`Dinner`, `Lunch`) holding the number of parties (use 0 where none).
+                * `mean_bill` — a Series of the mean `total_bill` per `smoker` value.
+              setup: |
+                import pandas as pd
+                tips = pd.read_csv("/opt/opencs/datasets/pydata-book/v1/tips.csv")
+              starter: |
+                counts = None     # TODO: group by day and time, size, unstack
+                mean_bill = None  # TODO
+                print(counts, mean_bill, sep="\n\n")
+              checks:
+                - id: counts
+                  description: counts has 4 days × 2 times and Thursday has 61 lunches
+                  code: |
+                    assert counts.shape == (4, 2), counts.shape
+                    assert counts.loc["Thur", "Lunch"] == 61, counts
+                    assert counts.loc["Sat", "Lunch"] == 0
+                - id: mean_bill
+                  description: mean_bill for smokers is about 20.76
+                  code: |
+                    assert abs(mean_bill["Yes"] - 20.756344) < 1e-4, mean_bill
+              hints:
+                - "`tips.groupby([\"day\", \"time\"]).size()` counts rows per pair."
+                - "`.unstack(fill_value=0)` turns the time level into columns and fills the holes with 0."
+              solution: |
+                counts = tips.groupby(["day", "time"]).size().unstack(fill_value=0)
+                mean_bill = tips.groupby("smoker")["total_bill"].mean()
+                print(counts, mean_bill, sep="\n\n")
+            - type: checklist
+              items:
+                - I can explain split-apply-combine and say which step each pandas call performs.
+                - I can group by columns, external arrays, dicts, functions and index levels.
+                - I can iterate over groups and select columns from a GroupBy.
+                - I know when to use size() and when count(), and why mean() needs numeric_only.
+      takeaways:
+        - groupby splits rows into groups; the method called next applies a function and combines the results.
+        - Any same-length array, mapping, function or index level can be a grouping key.
+        - Multiple keys give a hierarchical result that unstack turns into a table.
+        - size counts rows; count counts non-missing values; mean needs numeric columns in pandas 3.
+      glossary:
+        - term: Split-apply-combine
+          definition: Splitting data into groups, applying a function to each group and combining the results.
+        - term: Grouping key
+          definition: The values (column, array, mapping, function or level) that decide which group each row belongs to.
+        - term: GroupBy object
+          definition: The lazy object returned by groupby that knows how to split the data but has not computed anything yet.
+
+  - slug: book-data-aggregation-apply
+    title: Data Aggregation and apply
+    objective: Summarise groups with built-in, custom and multiple aggregations, and use apply for general per-group operations such as top-n, bucketing, filling, sampling and correlation.
+    summary: Book §10.2–10.3. agg with functions, lists and named aggregation, as_index=False, and the apply method for top-n per group, quantile buckets, group-specific fills, random sampling, weighted averages and yearly correlations.
+    estimated_minutes: 35
+    datasets: [pydata-book]
+    exercises: [book-agg-apply-tips]
+    notebook_activity:
+      title: Aggregation and apply
+      intro_markdown: |
+        # Data aggregation and apply
+
+        Companion notebook for *Python for Data Analysis* §10.2–10.3, using the
+        restaurant tips data.
+      cells:
+        - source: |
+            import numpy as np
+            import pandas as pd
+
+            tips = pd.read_csv("/opt/opencs/datasets/pydata-book/v1/tips.csv")
+            tips["tip_pct"] = tips["tip"] / tips["total_bill"]
+            tips.groupby(["day", "smoker"])["tip_pct"].agg(["mean", "std", "count"])
+        - source: |
+            tips.groupby("day").agg(mean_tip=("tip", "mean"), parties=("tip", "size"))
+        - source: |
+            def top(df, n=5, column="tip_pct"):
+                return df.sort_values(column, ascending=False)[:n]
+
+            tips.groupby("smoker").apply(top, n=2)
+        - source: |
+            close_px = pd.read_csv("/opt/opencs/datasets/pydata-book/v1/stock_px.csv", index_col=0, parse_dates=True)
+            rets = close_px.pct_change().dropna()
+            rets.groupby(rets.index.year).apply(lambda g: g.corrwith(g["SPX"]))[["AAPL", "MSFT"]].tail()
+    content:
+      stages:
+        - key: explore
+          label: Explore
+          blocks:
+            - type: book_ref
+              chapter: 10
+              section: "10.2"
+              title: Data Aggregation
+              page: 296
+              url: https://wesmckinney.com/book/data-aggregation.html
+            - type: markdown
+              text: |
+                An **aggregation** turns each group into a single number per column: mean,
+                sum, count, a quantile, or a function you write. `agg` lets you ask for
+                several at once and name the results.
+
+                When the per-group result is not a single number — the top five rows, a
+                filled-in copy, a correlation matrix — use **apply**, which hands each group
+                to your function as a DataFrame and glues the pieces back together.
+            - type: code
+              datasets: [pydata-book]
+              source: |
+                import numpy as np
+                import pandas as pd
+
+                tips = pd.read_csv("/opt/opencs/datasets/pydata-book/v1/tips.csv")
+                tips["tip_pct"] = tips["tip"] / tips["total_bill"]
+                grouped = tips.groupby(["day", "smoker"])
+                print(grouped["tip_pct"].mean().unstack().round(3))
+            - type: output
+              kind: text
+              text: |
+                smoker     No    Yes
+                day                 
+                Fri     0.152  0.175
+                Sat     0.158  0.148
+                Sun     0.160  0.187
+                Thur    0.160  0.164
+
+        - key: understand
+          label: Understand
+          blocks:
+            - type: steps
+              items:
+                - title: Built-in names are fastest
+                  text: "`\"mean\"`, `\"sum\"`, `\"std\"`, `\"quantile\"`, `\"size\"`… run optimised code. Pass them as strings."
+                - title: Your own reducers work too
+                  text: Any function that takes an array and returns one value can go into `agg` — slower, but flexible.
+                - title: Lists and named aggregation
+                  text: "A list gives one column per function. `agg(new_name=(\"column\", \"func\"))` picks the column, the function and the output name in one go."
+                - title: apply is the general tool
+                  text: "`apply(f)` calls `f` on each group's DataFrame and concatenates whatever comes back, adding the group keys to the index."
+                - title: as_index and group_keys control the index
+                  text: "`as_index=False` keeps keys as columns after aggregation; `group_keys=False` stops apply from prefixing the group keys."
+            - type: callout
+              variant: info
+              title: Book vs today
+              text: |
+                * Pass function names as strings (`agg("mean")`) rather than `np.mean`.
+                * Renaming results with a dict of dicts was removed; use **named
+                  aggregation**: `agg(tip_pct=("tip_pct", "mean"))`.
+                * `DataFrameGroupBy.apply` no longer passes the grouping columns to your
+                  function (they used to appear in each group). Use `group.name` if you need
+                  the key inside the function.
+                * Grouping by `pd.cut` buckets now uses `observed=True` by default, so empty
+                  buckets are left out.
+            - type: callout
+              variant: tip
+              title: Section 10.3 starts here
+              text: |
+                The book's "Apply: General split-apply-combine" section (page 302) covers
+                the apply examples in the Execute and Visualize stages below.
+            - type: quiz
+              id: q-named-agg
+              question: Which call returns one column named `avg_tip` holding the mean of `tip` per day?
+              options:
+                - text: "tips.groupby(\"day\").agg(avg_tip=(\"tip\", \"mean\"))"
+                  correct: true
+                  explain: Named aggregation takes keyword = (column, function).
+                - text: "tips.groupby(\"day\").agg(avg_tip=\"mean\")"
+                  explain: On a DataFrameGroupBy a bare function name does not say which column to use; pandas raises TypeError.
+                - text: "tips.groupby(\"day\").agg({\"avg_tip\": \"mean\"})"
+                  explain: A dict maps existing column names to functions; there is no column called avg_tip.
+
+        - key: inspect
+          label: Inspect
+          blocks:
+            - type: markdown
+              text: |
+                Write a reducer of your own and use it beside the built-ins. Change
+                `peak_to_peak` to return the interquartile range and re-run.
+            - type: code
+              source: |
+                def peak_to_peak(arr):
+                    return arr.max() - arr.min()
+
+                print(tips.groupby("day")["tip"].agg(["mean", "max", peak_to_peak]).round(2))
+            - type: output
+              kind: text
+              text: |2
+                      mean    max  peak_to_peak
+                day                            
+                Fri   2.73   4.73          3.73
+                Sat   2.99  10.00          9.00
+                Sun   3.26   6.50          5.49
+                Thur  2.77   6.70          5.45
+            - type: code
+              caption: Different functions per column with a dict; tuples rename the outputs.
+              source: |
+                print(grouped.agg({"tip": "max", "size": "sum"}))
+                print(grouped["tip_pct"].agg([("average", "mean"), ("spread", "std")]).round(3).head(3))
+            - type: output
+              kind: text
+              text: |2
+                               tip  size
+                day  smoker             
+                Fri  No       3.50     9
+                     Yes      4.73    31
+                Sat  No       9.00   115
+                     Yes     10.00   104
+                Sun  No       6.00   167
+                     Yes      6.50    49
+                Thur No       6.70   112
+                     Yes      5.00    40
+                            average  spread
+                day smoker                 
+                Fri No        0.152   0.028
+                    Yes       0.175   0.051
+                Sat No        0.158   0.040
+
+        - key: execute
+          label: Execute
+          blocks:
+            - type: code
+              caption: Named aggregation, and as_index=False to keep the keys as ordinary columns.
+              source: |
+                summary = tips.groupby("time").agg(
+                    parties=("tip", "size"), avg_tip=("tip", "mean"), max_bill=("total_bill", "max")
+                )
+                print(summary.round(2))
+                print(tips.groupby(["day", "smoker"], as_index=False)["tip_pct"].mean().round(3).head(3))
+            - type: output
+              kind: text
+              text: |2
+                        parties  avg_tip  max_bill
+                time                              
+                Dinner      176     3.10     50.81
+                Lunch        68     2.73     43.11
+                   day smoker  tip_pct
+                0  Fri     No    0.152
+                1  Fri    Yes    0.175
+                2  Sat     No    0.158
+            - type: code
+              caption: apply — the top rows per group. Extra arguments are passed through to the function.
+              source: |
+                def top(df, n=5, column="tip_pct"):
+                    return df.sort_values(column, ascending=False)[:n]
+
+                cols = ["total_bill", "tip", "day", "tip_pct"]
+                print(tips.groupby("smoker").apply(top, n=2)[cols].round(3))
+                print(tips.groupby("smoker", group_keys=False).apply(top, n=1, column="total_bill")[cols])
+            - type: output
+              kind: text
+              text: |2
+                            total_bill   tip   day  tip_pct
+                smoker                                     
+                No     232       11.61  3.39   Sat    0.292
+                       149        7.51  2.00  Thur    0.266
+                Yes    172        7.25  5.15   Sun    0.710
+                       178        9.60  4.00   Sun    0.417
+                     total_bill   tip  day   tip_pct
+                212       48.33   9.0  Sat  0.186220
+                170       50.81  10.0  Sat  0.196812
+            - type: code
+              caption: Bucket analysis — cut a variable into equal-width (cut) or equal-size (qcut) bins and group by them.
+              source: |
+                rng = np.random.default_rng(12345)
+                frame = pd.DataFrame({"data1": rng.standard_normal(1000), "data2": rng.standard_normal(1000)})
+                quartiles = pd.cut(frame["data1"], 4)
+                print(frame.groupby(quartiles)["data2"].agg(["min", "max", "count"]).round(2))
+                deciles = pd.qcut(frame["data1"], 10, labels=False)
+                print(frame.groupby(deciles)["data2"].count().unique())
+            - type: output
+              kind: text
+              text: |2
+                                   min   max  count
+                data1                              
+                (-3.126, -1.537] -2.43  2.04     65
+                (-1.537, 0.0459] -2.83  3.72    443
+                (0.0459, 1.629]  -2.32  3.46    438
+                (1.629, 3.211]   -1.78  2.53     54
+                [100]
+            - type: code
+              caption: Fill missing values with each group's own mean, or with a value chosen per group via group.name.
+              source: |
+                states = ["Ohio", "New York", "Vermont", "Florida", "Oregon", "Nevada", "California", "Idaho"]
+                group_key = ["East"] * 4 + ["West"] * 4
+                data = pd.Series([0.4, -0.2, np.nan, 1.0, 0.6, np.nan, -0.6, np.nan], index=states)
+                print(data.fillna(data.groupby(group_key).transform("mean")).round(2).tolist())
+                fill_values = {"East": 0.5, "West": -1}
+                filled = data.groupby(group_key, group_keys=False).apply(lambda g: g.fillna(fill_values[g.name]))
+                print(filled.tolist())
+            - type: output
+              kind: text
+              text: |
+                [0.4, -0.2, 0.4, 1.0, 0.6, 0.0, -0.6, 0.0]
+                [0.4, -0.2, 0.5, 1.0, 0.6, -1.0, -0.6, -1.0]
+            - type: code
+              caption: Random sampling per group (a seeded card draw) and a group weighted average.
+              source: |
+                suits = ["H", "S", "C", "D"]
+                base_names = ["A"] + list(range(2, 11)) + ["J", "K", "Q"]
+                card_val = (list(range(1, 11)) + [10] * 3) * 4
+                cards = [f"{card}{suit}" for suit in suits for card in base_names]
+                deck = pd.Series(card_val, index=cards)
+                hand = deck.groupby(lambda card: card[-1], group_keys=False).apply(lambda g: g.sample(2, random_state=7))
+                print(hand.index.tolist())
+
+                df = pd.DataFrame({"category": list("aaaabbbb"),
+                                   "data": [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0],
+                                   "weights": [1, 1, 1, 5, 1, 2, 3, 4]})
+                print(df.groupby("category").apply(lambda g: np.average(g["data"], weights=g["weights"])))
+            - type: output
+              kind: text
+              text: |
+                ['9C', 'JC', '9D', 'JD', '9H', 'JH', '9S', 'JS']
+                category
+                a    3.25
+                b    7.00
+                dtype: float64
+
+        - key: visualize
+          label: Visualize
+          blocks:
+            - type: code
+              caption: Daily returns of each stock, correlated with the S&P 500 index (SPX) year by year.
+              datasets: [pydata-book]
+              source: |
+                close_px = pd.read_csv("/opt/opencs/datasets/pydata-book/v1/stock_px.csv", index_col=0, parse_dates=True)
+                rets = close_px[["AAPL", "MSFT", "XOM", "SPX"]].pct_change().dropna()
+                by_year = rets.groupby(rets.index.year)
+                spx_corr = by_year.apply(lambda g: g.corrwith(g["SPX"]))
+                print(spx_corr.tail(4).round(2))
+                print(by_year.apply(lambda g: g["AAPL"].corr(g["MSFT"])).tail(3).round(2))
+            - type: output
+              kind: text
+              text: |2
+                      AAPL  MSFT   XOM  SPX
+                2008  0.68  0.80  0.83  1.0
+                2009  0.71  0.65  0.80  1.0
+                2010  0.71  0.73  0.84  1.0
+                2011  0.69  0.80  0.86  1.0
+                2009    0.43
+                2010    0.57
+                2011    0.58
+                dtype: float64
+            - type: code
+              caption: Plot the yearly correlations — how closely each stock moved with the market.
+              source: |
+                import matplotlib.pyplot as plt
+
+                ax = spx_corr[["AAPL", "MSFT", "XOM"]].plot(marker="o", title="Yearly correlation of daily returns with SPX")
+                ax.set_ylabel("correlation")
+                plt.show()
+
+        - key: debug
+          label: Debug
+          blocks:
+            - type: debug
+              id: dbg-apply-group-column
+              title: The grouping column vanished inside apply
+              prompt: |
+                The function labels each group's best tip with the smoker status, reading
+                it from the group's own `smoker` column. In pandas 3 this fails. Fix the
+                function so `best` maps each smoker value to a string such as `"Yes: 5.0"`.
+              setup: |
+                import pandas as pd
+                tips = pd.DataFrame({
+                    "smoker": ["Yes", "No", "Yes", "No"],
+                    "tip": [5.0, 3.0, 2.0, 4.0],
+                })
+              code: |
+                def label_best(g):
+                    return f"{g['smoker'].iloc[0]}: {g['tip'].max()}"
+
+                best = tips.groupby("smoker").apply(label_best)
+                print(best)
+              error: KeyError
+              checks:
+                - id: best
+                  description: best labels each smoker value with its largest tip
+                  code: |
+                    assert best.to_dict() == {"No": "No: 4.0", "Yes": "Yes: 5.0"}, best.to_dict()
+              hints:
+                - pandas 3 removes the grouping columns from the DataFrame passed to apply.
+                - Inside the function, `g.name` holds the group's key.
+              fix: |
+                def label_best(g):
+                    return f"{g.name}: {g['tip'].max()}"
+
+                best = tips.groupby("smoker").apply(label_best)
+                print(best)
+              explanation: DataFrameGroupBy.apply no longer includes the grouping columns; use g.name for the key.
+            - type: debug
+              id: dbg-named-agg
+              title: Named aggregation without a column
+              prompt: |
+                The goal is a table with columns `avg_tip` and `parties` per day. Fix the
+                `agg` call.
+              setup: |
+                import pandas as pd
+                tips = pd.DataFrame({
+                    "day": ["Sat", "Sun", "Sat", "Sun", "Sat"],
+                    "tip": [3.0, 5.0, 2.0, 6.0, 4.0],
+                })
+              code: |
+                out = tips.groupby("day").agg(avg_tip="mean", parties="size")
+                print(out)
+              error: TypeError
+              checks:
+                - id: columns
+                  description: out has columns avg_tip and parties
+                  code: |
+                    assert list(out.columns) == ["avg_tip", "parties"], list(out.columns)
+                - id: values
+                  description: Saturday has 3 parties and mean tip 3.0
+                  code: |
+                    assert out.loc["Sat", "parties"] == 3 and out.loc["Sat", "avg_tip"] == 3.0
+              hints:
+                - Named aggregation on a DataFrameGroupBy needs to know which column to use.
+                - Each keyword takes a tuple `(column, function)`.
+              fix: |
+                out = tips.groupby("day").agg(avg_tip=("tip", "mean"), parties=("tip", "size"))
+                print(out)
+              explanation: On a DataFrameGroupBy each named aggregation is a (column, function) tuple.
+
+        - key: practice
+          label: Practice
+          blocks:
+            - type: exercise
+              id: ex-top-bills
+              title: Biggest bills per day
+              prompt: |
+                Using `tips`, create:
+
+                * `top_bills` — the two largest `total_bill` rows for each `day`, as a
+                  DataFrame with an ordinary index (no group-key level), 8 rows in total.
+                * `summary` — one row per `time` with named columns `avg_pct` (mean of
+                  `tip_pct`) and `n` (number of parties).
+              setup: |
+                import pandas as pd
+                tips = pd.read_csv("/opt/opencs/datasets/pydata-book/v1/tips.csv")
+                tips["tip_pct"] = tips["tip"] / tips["total_bill"]
+              starter: |
+                top_bills = None  # TODO: two largest bills per day, ordinary index
+                summary = None    # TODO: named aggregation per time
+                print(top_bills, summary, sep="\n\n")
+              checks:
+                - id: top
+                  description: top_bills has 8 rows and Saturday's largest bill is 50.81
+                  code: |
+                    assert len(top_bills) == 8, len(top_bills)
+                    assert top_bills.index.nlevels == 1
+                    assert top_bills.loc[top_bills["day"] == "Sat", "total_bill"].max() == 50.81
+                - id: summary
+                  description: summary has avg_pct and n; 176 dinner parties
+                  code: |
+                    assert list(summary.columns) == ["avg_pct", "n"], list(summary.columns)
+                    assert summary.loc["Dinner", "n"] == 176
+              hints:
+                - "In pandas 3, apply drops the `day` column from each group, so the simplest route is sort first, then take the first rows of each group."
+                - "`tips.sort_values(\"total_bill\", ascending=False).groupby(\"day\").head(2)` keeps every column."
+                - "`agg(avg_pct=(\"tip_pct\", \"mean\"), n=(\"tip_pct\", \"size\"))`"
+              solution: |
+                top_bills = tips.sort_values("total_bill", ascending=False).groupby("day").head(2)
+                summary = tips.groupby("time").agg(avg_pct=("tip_pct", "mean"), n=("tip_pct", "size"))
+                print(top_bills, summary, sep="\n\n")
+            - type: checklist
+              items:
+                - I can aggregate with built-in names, my own functions and several functions at once.
+                - I can name output columns with named aggregation and keep keys as columns with as_index=False.
+                - I can use apply for top-n, bucket statistics, group-specific fills and sampling.
+                - I can compute a grouped correlation or weighted average.
+      takeaways:
+        - agg reduces each group to one value per column; named aggregation sets column, function and output name.
+        - apply runs any function on each group's DataFrame and concatenates the results.
+        - cut and qcut buckets make good grouping keys for distribution analysis.
+        - Group-specific fills, sampling, weighted averages and correlations are all short apply/transform calls.
+      glossary:
+        - term: Aggregation
+          definition: A function that reduces an array of values to a single value, such as mean or count.
+        - term: Named aggregation
+          definition: The agg(output_name=(column, function)) syntax that labels aggregated columns.
+        - term: transform
+          definition: A GroupBy method that returns a result the same shape as the input, broadcasting each group's value back to its rows.
+
+  - slug: book-pivot-tables-crosstab
+    title: Pivot Tables and Cross-Tabulation
+    objective: Summarise data in two dimensions with pivot_table and pd.crosstab, including margins, fill values and normalised frequencies.
+    summary: Book §10.4. pivot_table with values, index, columns, aggfunc, margins and fill_value on the tips data, and frequency tables with pd.crosstab.
+    estimated_minutes: 25
+    datasets: [pydata-book]
+    exercises: [book-pivot-crosstab]
+    notebook_activity:
+      title: Pivot tables and crosstab
+      intro_markdown: |
+        # Pivot tables and cross-tabulation
+
+        Companion notebook for *Python for Data Analysis* §10.4, using the tips data.
+      cells:
+        - source: |
+            import pandas as pd
+
+            tips = pd.read_csv("/opt/opencs/datasets/pydata-book/v1/tips.csv")
+            tips["tip_pct"] = tips["tip"] / tips["total_bill"]
+            tips.pivot_table(values=["size", "tip_pct"], index=["day", "smoker"])
+        - source: |
+            tips.pivot_table(values="tip_pct", index=["time", "smoker"], columns="day",
+                             aggfunc="count", margins=True, fill_value=0)
+        - source: |
+            pd.crosstab([tips["time"], tips["day"]], tips["smoker"], margins=True)
+        - source: |
+            pd.crosstab(tips["day"], tips["size"], normalize="index").round(2)
+    content:
+      stages:
+        - key: explore
+          label: Explore
+          blocks:
+            - type: book_ref
+              chapter: 10
+              section: "10.4"
+              title: Pivot Tables and Cross-Tabulation
+              page: 313
+              url: https://wesmckinney.com/book/data-aggregation.html
+            - type: markdown
+              text: |
+                A **pivot table** is the spreadsheet favourite: pick what goes down the
+                rows, what goes across the columns, which values to summarise and how.
+                In pandas, `pivot_table` is a convenient wrapper around `groupby` followed
+                by `unstack`, plus optional row and column totals ("margins").
+
+                A **cross-tabulation** is the special case where you only count how often
+                each combination occurs.
+            - type: code
+              datasets: [pydata-book]
+              source: |
+                import pandas as pd
+
+                tips = pd.read_csv("/opt/opencs/datasets/pydata-book/v1/tips.csv")
+                tips["tip_pct"] = tips["tip"] / tips["total_bill"]
+                table = tips.pivot_table(values=["size", "tip_pct"], index=["day", "smoker"])
+                print(table.round(3))
+            - type: output
+              kind: text
+              text: |2
+                              size  tip_pct
+                day  smoker                
+                Fri  No      2.250    0.152
+                     Yes     2.067    0.175
+                Sat  No      2.556    0.158
+                     Yes     2.476    0.148
+                Sun  No      2.930    0.160
+                     Yes     2.579    0.187
+                Thur No      2.489    0.160
+                     Yes     2.353    0.164
+
+        - key: understand
+          label: Understand
+          blocks:
+            - type: steps
+              items:
+                - title: values — what to summarise
+                  text: One column name or a list. Leave it out only when every remaining column is numeric.
+                - title: index and columns — the two axes
+                  text: Each can be one key or a list of keys; lists give hierarchical labels.
+                - title: aggfunc — how to summarise
+                  text: Defaults to `"mean"`. Use `"count"`, `"sum"`, `"median"`, `"size"` or a list of them.
+                - title: margins and fill_value
+                  text: "`margins=True` adds an `All` row and column computed from the full data; `fill_value=` replaces empty cells."
+                - title: crosstab counts combinations
+                  text: "`pd.crosstab(rows, cols)` counts pairs; `normalize=` turns counts into shares of the total, each row, or each column."
+            - type: callout
+              variant: info
+              title: Book vs today
+              text: |
+                * The book's `tips.pivot_table(index=["day", "smoker"])` relied on pandas
+                  dropping the text column `time`. In pandas 3 it raises `TypeError`; pass
+                  `values=` explicitly.
+                * Use string aggregations (`aggfunc="count"`) rather than `len` or
+                  `np.mean` — they are faster and avoid warnings.
+            - type: quiz
+              id: q-margins
+              question: |
+                In `tips.pivot_table("tip_pct", index="smoker", columns="day", margins=True)`,
+                what is the value in the `All` row, `Sun` column?
+              options:
+                - text: The mean tip_pct of all Sunday parties, smokers and non-smokers together
+                  correct: true
+                  explain: Margins are recomputed from the underlying rows of that column.
+                - text: The average of the Yes and No cells for Sunday
+                  explain: That would weight both groups equally; margins use all the rows, so bigger groups count more.
+                - text: The total tip_pct on Sunday
+                  explain: Margins use the same aggfunc as the table — here the mean.
+
+        - key: inspect
+          label: Inspect
+          blocks:
+            - type: markdown
+              text: |
+                Add a column key, then margins. Compare the `All` column with the plain
+                group means.
+            - type: code
+              source: |
+                print(tips.pivot_table(values=["tip_pct", "size"], index=["time", "day"], columns="smoker").round(3))
+            - type: output
+              kind: text
+              text: |2
+                              size        tip_pct       
+                smoker          No    Yes      No    Yes
+                time   day                              
+                Dinner Fri   2.000  2.222   0.140  0.165
+                       Sat   2.556  2.476   0.158  0.148
+                       Sun   2.930  2.579   0.160  0.187
+                       Thur  2.000    NaN   0.160    NaN
+                Lunch  Fri   3.000  1.833   0.188  0.189
+                       Thur  2.500  2.353   0.160  0.164
+            - type: code
+              caption: margins=True adds All totals computed from the raw rows.
+              source: |
+                with_margins = tips.pivot_table(values="tip_pct", index="smoker", columns="day", margins=True)
+                print(with_margins.round(3))
+                print(round(tips.loc[tips["day"] == "Sun", "tip_pct"].mean(), 3))
+            - type: output
+              kind: text
+              text: |
+                day       Fri    Sat    Sun   Thur    All
+                smoker                                   
+                No      0.152  0.158  0.160  0.160  0.159
+                Yes     0.175  0.148  0.187  0.164  0.163
+                All     0.170  0.153  0.167  0.161  0.161
+                0.167
+
+        - key: execute
+          label: Execute
+          blocks:
+            - type: code
+              caption: A different aggregation — count the parties instead of averaging.
+              source: |
+                counts = tips.pivot_table(values="tip_pct", index=["time", "smoker"], columns="day",
+                                          aggfunc="count", margins=True)
+                print(counts)
+            - type: output
+              kind: text
+              text: |
+                day             Fri   Sat   Sun  Thur  All
+                time   smoker                             
+                Dinner No       3.0  45.0  57.0   1.0  106
+                       Yes      9.0  42.0  19.0   NaN   70
+                Lunch  No       1.0   NaN   NaN  44.0   45
+                       Yes      6.0   NaN   NaN  17.0   23
+                All            19.0  87.0  76.0  62.0  244
+            - type: code
+              caption: fill_value replaces the empty combinations (NaN) with something meaningful.
+              source: |
+                by_size = tips.pivot_table(values="tip_pct", index=["time", "size"], columns="day",
+                                           aggfunc="mean", fill_value=0)
+                print(by_size.round(3).head(6))
+            - type: output
+              kind: text
+              text: |
+                day            Fri    Sat    Sun  Thur
+                time   size                           
+                Dinner 1     0.000  0.232  0.000  0.00
+                       2     0.163  0.155  0.181  0.16
+                       3     0.000  0.151  0.153  0.00
+                       4     0.118  0.138  0.153  0.00
+                       5     0.000  0.107  0.160  0.00
+                       6     0.000  0.000  0.104  0.00
+            - type: code
+              caption: crosstab counts combinations; margins add totals.
+              source: |
+                print(pd.crosstab([tips["time"], tips["day"]], tips["smoker"], margins=True))
+            - type: output
+              kind: text
+              text: |
+                smoker        No  Yes  All
+                time   day                
+                Dinner Fri     3    9   12
+                       Sat    45   42   87
+                       Sun    57   19   76
+                       Thur    1    0    1
+                Lunch  Fri     1    6    7
+                       Thur   44   17   61
+                All          151   93  244
+            - type: code
+              caption: normalize="index" turns each row into shares that sum to 1.
+              source: |
+                shares = pd.crosstab(tips["day"], tips["smoker"], normalize="index")
+                print(shares.round(3))
+                print(shares.sum(axis=1).round(6).tolist())
+            - type: output
+              kind: text
+              text: |
+                smoker     No    Yes
+                day                 
+                Fri     0.211  0.789
+                Sat     0.517  0.483
+                Sun     0.750  0.250
+                Thur    0.726  0.274
+                [1.0, 1.0, 1.0, 1.0]
+
+        - key: visualize
+          label: Visualize
+          blocks:
+            - type: code
+              caption: A normalised crosstab is ready for a stacked bar chart — the mix of party sizes on each day.
+              source: |
+                import matplotlib.pyplot as plt
+
+                mix = pd.crosstab(tips["day"], tips["size"], normalize="index").reindex(["Thur", "Fri", "Sat", "Sun"])
+                ax = mix.plot.bar(stacked=True, rot=0, title="Share of parties by size")
+                ax.set_ylabel("share of the day's parties")
+                ax.legend(title="size", bbox_to_anchor=(1.02, 1), loc="upper left")
+                plt.show()
+            - type: chart
+              title: Smokers and non-smokers per day
+              caption: pd.crosstab(tips["day"], tips["smoker"]) drawn as grouped bars.
+              spec:
+                type: bar
+                x: day
+                y: parties
+                series: smoker
+                data:
+                  - {day: Thur, smoker: "No", parties: 45}
+                  - {day: Thur, smoker: "Yes", parties: 17}
+                  - {day: Fri, smoker: "No", parties: 4}
+                  - {day: Fri, smoker: "Yes", parties: 15}
+                  - {day: Sat, smoker: "No", parties: 45}
+                  - {day: Sat, smoker: "Yes", parties: 42}
+                  - {day: Sun, smoker: "No", parties: 57}
+                  - {day: Sun, smoker: "Yes", parties: 19}
+
+        - key: debug
+          label: Debug
+          blocks:
+            - type: debug
+              id: dbg-pivot-nuisance
+              title: A pivot table that trips over text
+              prompt: |
+                This line is from the book. It should average every numeric column by day
+                and smoker, but pandas 3 refuses. Fix it so `table` has the mean `tip` and
+                `total_bill`.
+              setup: |
+                import pandas as pd
+                tips = pd.DataFrame({
+                    "day": ["Sat", "Sat", "Sun", "Sun"],
+                    "smoker": ["Yes", "No", "Yes", "Yes"],
+                    "time": ["Dinner", "Dinner", "Lunch", "Dinner"],
+                    "total_bill": [20.0, 10.0, 30.0, 50.0],
+                    "tip": [4.0, 1.0, 3.0, 7.0],
+                })
+              code: |
+                table = tips.pivot_table(index=["day", "smoker"])
+                print(table)
+              error: TypeError
+              checks:
+                - id: columns
+                  description: table has the columns tip and total_bill
+                  code: |
+                    assert sorted(table.columns) == ["tip", "total_bill"], list(table.columns)
+                - id: value
+                  description: Sunday smokers average a 40.0 bill
+                  code: |
+                    assert table.loc[("Sun", "Yes"), "total_bill"] == 40.0
+              hints:
+                - The `time` column holds text, and the default aggfunc is the mean.
+                - Name the columns to summarise with `values=[...]`.
+              fix: |
+                table = tips.pivot_table(values=["tip", "total_bill"], index=["day", "smoker"])
+                print(table)
+              explanation: pandas 3 no longer drops non-numeric columns from pivot_table; pass values= explicitly.
+            - type: debug
+              id: dbg-normalize-wrong
+              title: Shares that do not add up per day
+              prompt: |
+                The goal is, for each day, the share of parties that were smokers vs
+                non-smokers (each row should sum to 1). The table looks plausible but the
+                numbers are wrong. Fix it.
+              setup: |
+                import pandas as pd
+                tips = pd.DataFrame({
+                    "day": ["Sat", "Sat", "Sat", "Sun", "Sun", "Sun", "Sun", "Sun"],
+                    "smoker": ["Yes", "No", "No", "Yes", "Yes", "Yes", "No", "Yes"],
+                })
+              code: |
+                shares = pd.crosstab(tips["day"], tips["smoker"], normalize=True)
+                print(shares)
+              checks:
+                - id: rows
+                  description: each row sums to 1
+                  code: |
+                    assert (shares.sum(axis=1) - 1).abs().max() < 1e-9, shares
+                - id: sun
+                  description: 80% of Sunday parties were smokers
+                  code: |
+                    assert abs(shares.loc["Sun", "Yes"] - 0.8) < 1e-9, shares
+              hints:
+                - "`normalize=True` divides by the grand total, so the whole table sums to 1."
+                - Use `normalize="index"` to divide each row by its own total.
+              fix: |
+                shares = pd.crosstab(tips["day"], tips["smoker"], normalize="index")
+                print(shares)
+              explanation: normalize=True gives shares of the grand total; normalize="index" gives shares within each row.
+
+        - key: practice
+          label: Practice
+          blocks:
+            - type: exercise
+              id: ex-pivot-margins
+              title: Tip rates by day and time
+              prompt: |
+                Using `tips`, create:
+
+                * `rates` — a pivot table of the mean `tip_pct` with `day` down the rows and
+                  `time` across the columns, with `margins=True` and empty cells filled with 0.
+                * `lunch_share` — a Series giving, for each `day`, the share of parties that
+                  were at lunch (use `pd.crosstab` with `normalize="index"`).
+              setup: |
+                import pandas as pd
+                tips = pd.read_csv("/opt/opencs/datasets/pydata-book/v1/tips.csv")
+                tips["tip_pct"] = tips["tip"] / tips["total_bill"]
+              starter: |
+                rates = None        # TODO: pivot_table with margins and fill_value
+                lunch_share = None  # TODO: crosstab of day × time, normalised by row, Lunch column
+                print(rates, lunch_share, sep="\n\n")
+              checks:
+                - id: rates
+                  description: rates has an All row and column, and Saturday lunch is 0
+                  code: |
+                    assert "All" in rates.index and "All" in rates.columns, rates
+                    assert rates.loc["Sat", "Lunch"] == 0
+                    assert abs(rates.loc["All", "All"] - tips["tip_pct"].mean()) < 1e-12
+                - id: lunch
+                  description: lunch_share for Thursday is 61/62
+                  code: |
+                    assert abs(lunch_share["Thur"] - 61 / 62) < 1e-9, lunch_share
+              hints:
+                - "`tips.pivot_table(values=\"tip_pct\", index=\"day\", columns=\"time\", margins=True, fill_value=0)`"
+                - "`pd.crosstab(tips[\"day\"], tips[\"time\"], normalize=\"index\")[\"Lunch\"]`"
+              solution: |
+                rates = tips.pivot_table(values="tip_pct", index="day", columns="time", margins=True, fill_value=0)
+                lunch_share = pd.crosstab(tips["day"], tips["time"], normalize="index")["Lunch"]
+                print(rates, lunch_share, sep="\n\n")
+            - type: checklist
+              items:
+                - I can build a pivot table with values, index, columns and aggfunc.
+                - I can add margins and fill empty cells.
+                - I can count combinations with crosstab and normalise by row, column or total.
+      takeaways:
+        - pivot_table is groupby + unstack with optional margins; aggfunc defaults to the mean.
+        - Always name values= in pandas 3 when the frame has text columns.
+        - margins are recomputed from all underlying rows, not averaged from the cells.
+        - crosstab counts combinations; normalize="index" gives within-row shares.
+      glossary:
+        - term: Pivot table
+          definition: A two-dimensional summary of data aggregated by row and column keys.
+        - term: Cross-tabulation
+          definition: A table of how often each combination of two or more categorical variables occurs.
+        - term: Margins
+          definition: Row and column totals (labelled All) computed from the full data.

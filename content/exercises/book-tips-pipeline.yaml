@@ -1,0 +1,93 @@
+slug: book-tips-pipeline
+title: A Readable Tips Pipeline
+topic: "Book Ch 12 · Advanced pandas"
+difficulty: Medium
+position: 1123
+estimated_minutes: 20
+datasets: [pydata-book]
+related_lesson: book-method-chaining
+objective: Express a cleaning-and-summary workflow on tips.csv as method chains with assign, callables and pipe.
+instructions:
+  markdown: |
+    The starter loads `tips` (from *Python for Data Analysis*'s example data, §12.3). Without creating
+    intermediate variables, produce:
+
+    * `clean` — one chain that lower-cases the column names, adds `tip_pct` (tip / total_bill) and
+      `per_person` (total_bill / size), and keeps only rows with `total_bill >= 10`.
+      `tips` itself must stay unchanged.
+    * `add_rank(df)` — a function that returns `df` with a new column `rank_in_day`: the rank of
+      `tip_pct` within each `day`, highest = 1 (`method="first"`). It must **return** a new frame.
+    * `best` — `clean.pipe(add_rank)` filtered (with a callable) to `rank_in_day == 1`, indexed by `day`
+      and sorted by index, with columns `total_bill`, `tip_pct`.
+starter_notebook:
+  intro_markdown: |
+    # A readable tips pipeline
+
+    Chains with `assign`, callables in `[]` / `loc`, and `pipe`.
+  cells:
+    - source: |
+        import pandas as pd
+
+        tips = pd.read_csv("/opt/opencs/datasets/pydata-book/v1/tips.csv")
+    - source: |
+        clean = None  # TODO: rename -> assign -> loc[callable]
+
+        def add_rank(df):
+            return None  # TODO: df.assign(rank_in_day=...)
+
+        best = None  # TODO: clean.pipe(add_rank) -> filter -> set_index -> sort_index -> columns
+        print(clean.head(), best, sep="\n\n")
+hints:
+  - "`tips.rename(columns=str.lower).assign(tip_pct=lambda d: ..., per_person=lambda d: ...).loc[lambda d: d[\"total_bill\"] >= 10]`."
+  - "`df.groupby(\"day\")[\"tip_pct\"].rank(ascending=False, method=\"first\")` ranks within each day."
+  - "`clean.pipe(add_rank)[lambda d: d[\"rank_in_day\"] == 1].set_index(\"day\").sort_index()[[\"total_bill\", \"tip_pct\"]]`."
+solution_code: |
+  clean = (tips
+           .rename(columns=str.lower)
+           .assign(tip_pct=lambda d: d["tip"] / d["total_bill"],
+                   per_person=lambda d: d["total_bill"] / d["size"])
+           .loc[lambda d: d["total_bill"] >= 10])
+
+  def add_rank(df):
+      return df.assign(rank_in_day=df.groupby("day")["tip_pct"].rank(ascending=False, method="first"))
+
+  best = (clean
+          .pipe(add_rank)
+          [lambda d: d["rank_in_day"] == 1]
+          .set_index("day")
+          .sort_index()
+          [["total_bill", "tip_pct"]])
+evaluation:
+  type: python_assertions
+  timeout_seconds: 30
+  tests:
+    - id: clean-columns
+      description: clean has tip_pct and per_person and only bills of at least 10
+      sample: true
+      code: |
+        assert {"tip_pct", "per_person"} <= set(clean.columns), list(clean.columns)
+        assert clean["total_bill"].min() >= 10
+    - id: clean-values
+      description: clean has the right rows and derived values
+      code: |
+        assert len(clean) == int((tips["total_bill"] >= 10).sum()), len(clean)
+        row = clean.iloc[0]
+        assert abs(row["tip_pct"] - row["tip"] / row["total_bill"]) < 1e-12
+        assert abs(row["per_person"] - row["total_bill"] / row["size"]) < 1e-12
+    - id: unchanged
+      description: tips was not modified
+      code: |
+        assert list(tips.columns) == ["total_bill", "tip", "smoker", "day", "time", "size"], list(tips.columns)
+    - id: add-rank
+      description: add_rank returns a new frame and does not mutate its input
+      code: |
+        sample_df = clean.head(10).copy()
+        ranked = add_rank(sample_df)
+        assert "rank_in_day" in ranked.columns and "rank_in_day" not in sample_df.columns
+    - id: best
+      description: best holds the top tip_pct per day
+      code: |
+        assert list(best.index) == ["Fri", "Sat", "Sun", "Thur"], list(best.index)
+        assert list(best.columns) == ["total_bill", "tip_pct"], list(best.columns)
+        exp = clean.groupby("day")["tip_pct"].max().sort_index()
+        assert (best["tip_pct"] - exp).abs().max() < 1e-12

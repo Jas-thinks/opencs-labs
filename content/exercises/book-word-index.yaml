@@ -1,0 +1,77 @@
+slug: book-word-index
+title: Build a Word Index
+topic: "Book Ch 3 · Data structures, functions, files"
+difficulty: Easy
+position: 1031
+estimated_minutes: 15
+datasets: []
+related_lesson: book-tuples-lists-dicts-sets
+objective: Use lists, sets, dicts and comprehensions to tokenise text, build a vocabulary and an inverted index.
+instructions:
+  markdown: |
+    `lines` holds three short lines of text. Produce:
+
+    * `tokens` — a list of `(line_number, word)` tuples for every word, where line numbers start at 1 and
+      words are lower-cased with the punctuation `.,;!?` stripped from both ends.
+    * `vocab` — the sorted list of distinct words.
+    * `index` — a dict mapping each word to the sorted list of distinct line numbers it appears on
+      (keys in first-seen order).
+    * `counts` — a dict comprehension mapping each word in `vocab` to how many times it occurs.
+starter_notebook:
+  intro_markdown: |
+    # Build a word index
+
+    Tuples, sets, dicts and comprehensions on a tiny corpus.
+  cells:
+    - source: |
+        lines = [
+            "Data beats opinions.",
+            "Clean data, then analyse data!",
+            "Opinions change; data stays?",
+        ]
+    - source: |
+        tokens = None  # TODO: [(line_no, word), ...] using enumerate(lines, start=1)
+        vocab = None   # TODO: sorted distinct words
+        index = {}     # TODO: word -> sorted list of line numbers
+        counts = None  # TODO: dict comprehension over vocab
+        print(tokens, vocab, index, counts, sep="\n")
+hints:
+  - "A nested comprehension: `[(i, w.strip(\".,;!?\").lower()) for i, line in enumerate(lines, start=1) for w in line.split()]`."
+  - "`sorted({w for _, w in tokens})` gives the vocabulary."
+  - "Use `index.setdefault(w, [])` and only append a line number if it is not already the last one in the list."
+solution_code: |
+  tokens = [(i, w.strip(".,;!?").lower()) for i, line in enumerate(lines, start=1) for w in line.split()]
+  vocab = sorted({w for _, w in tokens})
+  index = {}
+  for i, w in tokens:
+      seen = index.setdefault(w, [])
+      if i not in seen:
+          seen.append(i)
+  words = [w for _, w in tokens]
+  counts = {w: words.count(w) for w in vocab}
+evaluation:
+  type: python_assertions
+  timeout_seconds: 30
+  tests:
+    - id: tokens
+      description: tokens has 12 (line, word) tuples, starting with (1, "data")
+      sample: true
+      code: |
+        assert isinstance(tokens, list) and len(tokens) == 12, tokens
+        assert tokens[0] == (1, "data"), tokens[0]
+        assert tokens[-1] == (3, "stays"), tokens[-1]
+    - id: vocab
+      description: vocab is sorted and distinct
+      code: |
+        assert vocab == ["analyse", "beats", "change", "clean", "data", "opinions", "stays", "then"], vocab
+    - id: index
+      description: index maps words to line numbers in first-seen order
+      code: |
+        assert index["data"] == [1, 2, 3], index["data"]
+        assert index["opinions"] == [1, 3], index["opinions"]
+        assert list(index)[:3] == ["data", "beats", "opinions"], list(index)
+    - id: counts
+      description: counts holds word frequencies
+      code: |
+        assert counts["data"] == 4 and counts["opinions"] == 2 and counts["clean"] == 1, counts
+        assert set(counts) == set(vocab)

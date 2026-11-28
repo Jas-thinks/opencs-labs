@@ -1,0 +1,78 @@
+slug: book-quarterly-macro
+title: Quarterly Macro Data with Periods
+topic: "Book Ch 11 · Time series"
+difficulty: Medium
+position: 1113
+estimated_minutes: 20
+datasets: [pydata-book]
+related_lesson: book-periods-resampling
+objective: Index quarterly economic data with a PeriodIndex and convert it to annual and year-over-year views.
+instructions:
+  markdown: |
+    The starter loads `data`, the US macroeconomic table with `year` and `quarter` columns
+    (*Python for Data Analysis* §11.5–11.6). Produce:
+
+    * `data.index` — a quarterly `PeriodIndex` (`Q-DEC`) built from `year` and `quarter`.
+    * `annual_infl` — mean `infl` per calendar year, indexed by annual periods (resample to `"Y-DEC"`).
+    * `gdp_yoy` — year-over-year growth of `realgdp` (change versus the same quarter one year earlier).
+    * `unemp_2008` — the four quarterly `unemp` values of 2008 (a Series).
+    * `q_starts` — the first day of each quarter as timestamps (`data.index.to_timestamp()`).
+starter_notebook:
+  intro_markdown: |
+    # Quarterly macro data with periods
+
+    Turn year/quarter columns into a PeriodIndex, then resample.
+  cells:
+    - source: |
+        import numpy as np
+        import pandas as pd
+
+        data = pd.read_csv("/opt/opencs/datasets/pydata-book/v1/macrodata.csv")
+    - source: |
+        # TODO: data.index = pd.PeriodIndex.from_fields(...)
+        annual_infl = None  # TODO
+        gdp_yoy = None      # TODO
+        unemp_2008 = None   # TODO
+        q_starts = None     # TODO
+hints:
+  - "`pd.PeriodIndex.from_fields(year=data[\"year\"].astype(int), quarter=data[\"quarter\"].astype(int), freq=\"Q-DEC\")`"
+  - "`data[\"infl\"].resample(\"Y-DEC\").mean()` — and `pct_change(4)` compares with four quarters earlier."
+  - "`data.loc[\"2008\", \"unemp\"]` selects a year of quarters."
+solution_code: |
+  data.index = pd.PeriodIndex.from_fields(year=data["year"].astype(int),
+                                          quarter=data["quarter"].astype(int), freq="Q-DEC")
+  annual_infl = data["infl"].resample("Y-DEC").mean()
+  gdp_yoy = data["realgdp"].pct_change(4)
+  unemp_2008 = data.loc["2008", "unemp"]
+  q_starts = data.index.to_timestamp()
+evaluation:
+  type: python_assertions
+  timeout_seconds: 30
+  tests:
+    - id: index
+      description: data has a quarterly PeriodIndex from 1959Q1
+      sample: true
+      code: |
+        assert isinstance(data.index, pd.PeriodIndex), type(data.index)
+        assert str(data.index[0]) == "1959Q1" and str(data.index[-1]) == "2009Q3"
+    - id: annual
+      description: annual_infl has one value per year 1959-2009
+      code: |
+        assert len(annual_infl) == 51, len(annual_infl)
+        assert abs(annual_infl.loc["1959"] - data.loc[data["year"] == 1959, "infl"].mean()) < 1e-9
+    - id: yoy
+      description: gdp_yoy compares each quarter with the same quarter a year earlier
+      code: |
+        assert int(gdp_yoy.isna().sum()) == 4
+        expected = data["realgdp"].iloc[4] / data["realgdp"].iloc[0] - 1
+        assert abs(gdp_yoy.iloc[4] - expected) < 1e-12
+    - id: unemp
+      description: unemp_2008 holds the four 2008 quarters
+      code: |
+        assert unemp_2008.index.astype(str).tolist() == ["2008Q1", "2008Q2", "2008Q3", "2008Q4"]
+        assert unemp_2008.tolist() == data.loc[data["year"] == 2008, "unemp"].tolist()
+    - id: starts
+      description: q_starts are quarter-start timestamps
+      code: |
+        assert isinstance(q_starts, pd.DatetimeIndex)
+        assert str(q_starts[1].date()) == "1959-04-01", q_starts[1]

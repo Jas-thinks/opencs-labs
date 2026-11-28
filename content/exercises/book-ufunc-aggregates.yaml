@@ -1,0 +1,75 @@
+slug: book-ufunc-aggregates
+title: Vectorised Statistics on a Sales Grid
+topic: "Book Ch 4 · NumPy basics"
+difficulty: Medium
+position: 1042
+estimated_minutes: 15
+datasets: []
+related_lesson: book-ufuncs-array-programming
+objective: Replace loops with ufuncs, np.where, axis-aware aggregations, boolean reductions and set logic.
+instructions:
+  markdown: |
+    `sales` is a 5×6 array (5 stores × 6 months) and `regions` names each store's region
+    (ideas from *Python for Data Analysis* §4.2–4.3). Without Python loops, create:
+
+    * `store_totals` — total sales per store (shape `(5,)`).
+    * `month_means` — mean sales per month (shape `(6,)`).
+    * `flagged` — same shape as `sales`: `"low"` where a value is below 50, otherwise `"ok"` (use `np.where`).
+    * `months_over_100` — for each store, how many months had sales above 100 (shape `(5,)`, ints).
+    * `best_month` — for each store, the index of its best month.
+    * `region_list` — the sorted unique region names.
+starter_notebook:
+  intro_markdown: |
+    # Vectorised statistics on a sales grid
+
+    Every answer is one array expression.
+  cells:
+    - source: |
+        import numpy as np
+
+        rng = np.random.default_rng(2012)
+        sales = rng.integers(20, 160, size=(5, 6))
+        regions = np.array(["west", "east", "west", "north", "east"])
+    - source: |
+        store_totals = None     # TODO
+        month_means = None      # TODO
+        flagged = None          # TODO
+        months_over_100 = None  # TODO
+        best_month = None       # TODO
+        region_list = None      # TODO
+hints:
+  - "The axis you reduce over disappears: per store means `axis=1`, per month `axis=0`."
+  - "Summing a boolean array along an axis counts the Trues."
+  - "`argmax(axis=1)` gives each row's best column; `np.unique` sorts and de-duplicates."
+solution_code: |
+  store_totals = sales.sum(axis=1)
+  month_means = sales.mean(axis=0)
+  flagged = np.where(sales < 50, "low", "ok")
+  months_over_100 = (sales > 100).sum(axis=1)
+  best_month = sales.argmax(axis=1)
+  region_list = np.unique(regions)
+evaluation:
+  type: python_assertions
+  timeout_seconds: 30
+  tests:
+    - id: totals
+      description: store_totals and month_means have the right shapes and values
+      sample: true
+      code: |
+        assert store_totals.shape == (5,) and np.array_equal(store_totals, sales.sum(axis=1))
+        assert month_means.shape == (6,) and np.allclose(month_means, sales.mean(axis=0))
+    - id: flagged
+      description: flagged marks values below 50 as low
+      code: |
+        assert flagged.shape == sales.shape
+        assert ((flagged == "low") == (sales < 50)).all()
+        assert set(np.unique(flagged).tolist()) <= {"low", "ok"}
+    - id: counts
+      description: months_over_100 and best_month per store
+      code: |
+        assert np.array_equal(months_over_100, (sales > 100).sum(axis=1))
+        assert np.array_equal(best_month, sales.argmax(axis=1))
+    - id: regions
+      description: region_list is east, north, west
+      code: |
+        assert list(region_list) == ["east", "north", "west"], region_list

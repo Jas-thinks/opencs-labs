@@ -1,0 +1,1168 @@
+slug: book-ch08-wrangling
+title: "Ch 8 · Data Wrangling: Join, Combine and Reshape"
+description: Hierarchical indexes, database-style joins, concatenation and reshaping between long and wide layouts — following chapter 8 of Python for Data Analysis.
+
+lessons:
+  - slug: book-hierarchical-indexing
+    title: Hierarchical Indexing
+    objective: Build Series and DataFrames with several index levels, select from them partially, reshape them with unstack and stack, and summarise by level with groupby.
+    summary: Book §8.1. MultiIndex objects, partial indexing, swapping and sorting levels, statistics by level and moving columns into the index and back.
+    estimated_minutes: 25
+    datasets: []
+    exercises: [book-multiindex-sales]
+    notebook_activity:
+      title: Hierarchical indexing
+      intro_markdown: |
+        # Hierarchical indexing
+
+        Companion notebook for *Python for Data Analysis* §8.1. Each cell builds on
+        the previous one; change a label and predict the result before re-running.
+      cells:
+        - source: |
+            import numpy as np
+            import pandas as pd
+
+            data = pd.Series(
+                [0.9, -0.4, 1.2, 0.3, 2.1, -1.0, 0.6, 1.8, -0.2],
+                index=[list("aaabbccdd"), [1, 2, 3, 1, 3, 1, 2, 2, 3]],
+            )
+            data
+        - source: |
+            data.loc["b":"c"]
+        - source: |
+            data.unstack()
+        - source: |
+            frame = pd.DataFrame(
+                np.arange(12).reshape((4, 3)),
+                index=[["a", "a", "b", "b"], [1, 2, 1, 2]],
+                columns=[["Ohio", "Ohio", "Colorado"], ["Green", "Red", "Green"]],
+            )
+            frame.index.names = ["key1", "key2"]
+            frame.columns.names = ["state", "color"]
+            frame.groupby(level="key2").sum()
+    content:
+      stages:
+        - key: explore
+          label: Explore
+          blocks:
+            - type: book_ref
+              chapter: 8
+              section: "8.1"
+              title: Hierarchical Indexing
+              page: 221
+              url: https://wesmckinney.com/book/data-wrangling.html
+            - type: markdown
+              text: |
+                Real data often has more than one natural key: a store *and* a month, a
+                country *and* a year, a patient *and* a visit. A **hierarchical index**
+                (a `MultiIndex`) lets a single axis carry several levels of labels, so you
+                can keep that structure without inventing combined keys like `"Ohio-2001"`.
+
+                Think of it as a table of contents: the outer level is the chapter, the
+                inner level the section, and you can ask for a whole chapter at once.
+            - type: code
+              source: |
+                import numpy as np
+                import pandas as pd
+
+                data = pd.Series(
+                    [0.9, -0.4, 1.2, 0.3, 2.1, -1.0, 0.6, 1.8, -0.2],
+                    index=[list("aaabbccdd"), [1, 2, 3, 1, 3, 1, 2, 2, 3]],
+                )
+                print(data)
+                print("levels:", data.index.nlevels)
+            - type: output
+              kind: text
+              text: |
+                a  1    0.9
+                   2   -0.4
+                   3    1.2
+                b  1    0.3
+                   3    2.1
+                c  1   -1.0
+                   2    0.6
+                d  2    1.8
+                   3   -0.2
+                dtype: float64
+                levels: 2
+
+        - key: understand
+          label: Understand
+          blocks:
+            - type: steps
+              items:
+                - title: Several arrays make several levels
+                  text: Passing a list of arrays as `index=` builds a MultiIndex; each array becomes one level.
+                - title: Outer labels select whole blocks
+                  text: "`data[\"b\"]` or `data.loc[\"b\":\"c\"]` returns every inner row under those outer labels."
+                - title: Inner labels need an explicit outer slice
+                  text: "`data.loc[:, 2]` keeps label 2 of the inner level across every outer label."
+                - title: unstack moves a level to the columns
+                  text: The innermost row level becomes column labels; `stack` does the reverse.
+                - title: Levels have names
+                  text: Set `index.names` so you can refer to levels by name in `swaplevel`, `sort_index` and `groupby`.
+            - type: callout
+              variant: info
+              title: Book vs today
+              text: |
+                The book writes `frame.sum(level="key2")`. The `level=` argument of reductions
+                was removed in pandas 2.0 — use `frame.groupby(level="key2").sum()` instead.
+                Likewise `groupby(..., axis=1)` is gone: transpose with `.T`, group, and
+                transpose back.
+            - type: callout
+              variant: tip
+              title: Keep the index sorted
+              text: |
+                Slicing a MultiIndex by label range only works when the index is
+                lexicographically sorted. After building or swapping levels, call
+                `sort_index()` before slicing.
+            - type: quiz
+              id: q-unstack
+              question: |
+                `s` has a two-level index: outer `["a", "a", "b"]`, inner `[1, 2, 1]`.
+                What shape does `s.unstack()` have?
+              options:
+                - text: 2 rows × 2 columns, with one NaN
+                  correct: true
+                  explain: Outer labels become rows (a, b), inner labels become columns (1, 2); b has no 2, so that cell is NaN.
+                - text: 3 rows × 1 column
+                  explain: That is just the Series as a frame. unstack pivots the inner level into columns.
+                - text: 1 row × 3 columns
+                  explain: Only the inner level moves to the columns, so there is one row per outer label.
+
+        - key: inspect
+          label: Inspect
+          blocks:
+            - type: markdown
+              text: |
+                Select from `data` with outer labels, then with an inner label. Try
+                `data.loc[["b", "d"]]` and `data.loc[:, 3]` too.
+            - type: code
+              source: |
+                print(data.loc["b":"c"])
+                print(data.loc[:, 2])
+            - type: output
+              kind: text
+              text: |
+                b  1    0.3
+                   3    2.1
+                c  1   -1.0
+                   2    0.6
+                dtype: float64
+                a   -0.4
+                c    0.6
+                d    1.8
+                dtype: float64
+            - type: code
+              caption: unstack pivots the inner level into columns; stack (plus dropna, since pandas 3 keeps the NaN cells) undoes it.
+              source: |
+                wide = data.unstack()
+                print(wide)
+                print(wide.stack().dropna().equals(data))
+            - type: output
+              kind: text
+              text: |2
+                     1    2    3
+                a  0.9 -0.4  1.2
+                b  0.3  NaN  2.1
+                c -1.0  0.6  NaN
+                d  NaN  1.8 -0.2
+                True
+
+        - key: execute
+          label: Execute
+          blocks:
+            - type: code
+              caption: Both axes can be hierarchical. Name the levels so you can use them later.
+              source: |
+                frame = pd.DataFrame(
+                    np.arange(12).reshape((4, 3)),
+                    index=[["a", "a", "b", "b"], [1, 2, 1, 2]],
+                    columns=[["Ohio", "Ohio", "Colorado"], ["Green", "Red", "Green"]],
+                )
+                frame.index.names = ["key1", "key2"]
+                frame.columns.names = ["state", "color"]
+                print(frame)
+                print(frame["Ohio"])
+            - type: output
+              kind: text
+              text: |
+                state      Ohio     Colorado
+                color     Green Red    Green
+                key1 key2                   
+                a    1        0   1        2
+                     2        3   4        5
+                b    1        6   7        8
+                     2        9  10       11
+                color      Green  Red
+                key1 key2            
+                a    1         0    1
+                     2         3    4
+                b    1         6    7
+                     2         9   10
+            - type: code
+              caption: Swap the two row levels, then sort by the new outer level.
+              source: |
+                print(frame.swaplevel("key1", "key2").sort_index(level=0))
+            - type: output
+              kind: text
+              text: |
+                state      Ohio     Colorado
+                color     Green Red    Green
+                key2 key1                   
+                1    a        0   1        2
+                     b        6   7        8
+                2    a        3   4        5
+                     b        9  10       11
+            - type: code
+              caption: Statistics by level — group on a level of the rows, or transpose to group the columns.
+              source: |
+                print(frame.groupby(level="key2").sum())
+                print(frame.T.groupby(level="color").sum().T)
+            - type: output
+              kind: text
+              text: |
+                state  Ohio     Colorado
+                color Green Red    Green
+                key2                    
+                1         6   8       10
+                2        12  14       16
+                color      Green  Red
+                key1 key2            
+                a    1         2    1
+                     2         8    4
+                b    1        14    7
+                     2        20   10
+            - type: code
+              caption: Move columns into the index with set_index, and back out with reset_index.
+              source: |
+                df = pd.DataFrame({
+                    "a": range(7),
+                    "b": range(7, 0, -1),
+                    "c": ["one", "one", "one", "two", "two", "two", "two"],
+                    "d": [0, 1, 2, 0, 1, 2, 3],
+                })
+                indexed = df.set_index(["c", "d"])
+                print(indexed.loc["two"])
+                print(indexed.reset_index().columns.tolist())
+            - type: output
+              kind: text
+              text: |2
+                   a  b
+                d      
+                0  3  4
+                1  4  3
+                2  5  2
+                3  6  1
+                ['c', 'd', 'a', 'b']
+
+        - key: visualize
+          label: Visualize
+          blocks:
+            - type: code
+              caption: Unstacking gives one column per inner label — ready for a grouped bar chart.
+              source: |
+                import matplotlib.pyplot as plt
+
+                ax = data.unstack().plot.bar(rot=0, title="data by outer (x) and inner (colour) label")
+                ax.axhline(0, color="grey", linewidth=0.8)
+                plt.show()
+            - type: chart
+              title: Values of data by outer label
+              caption: The same nine values, grouped by the outer level.
+              spec:
+                type: bar
+                x: outer
+                y: value
+                series: inner
+                data:
+                  - {outer: a, inner: "1", value: 0.9}
+                  - {outer: a, inner: "2", value: -0.4}
+                  - {outer: a, inner: "3", value: 1.2}
+                  - {outer: b, inner: "1", value: 0.3}
+                  - {outer: b, inner: "3", value: 2.1}
+                  - {outer: c, inner: "1", value: -1.0}
+                  - {outer: c, inner: "2", value: 0.6}
+                  - {outer: d, inner: "2", value: 1.8}
+                  - {outer: d, inner: "3", value: -0.2}
+
+        - key: debug
+          label: Debug
+          blocks:
+            - type: debug
+              id: dbg-sum-level
+              title: A reduction that lost its level argument
+              prompt: |
+                This code comes straight from an older tutorial: it should total the
+                sales for each year across all regions. It crashes in pandas 3. Fix it.
+              setup: |
+                import pandas as pd
+                sales = pd.DataFrame(
+                    {"units": [5, 3, 8, 6, 2, 7]},
+                    index=pd.MultiIndex.from_product(
+                        [["north", "south", "west"], [2023, 2024]], names=["region", "year"]
+                    ),
+                )
+              code: |
+                by_year = sales.sum(level="year")
+                print(by_year)
+              error: TypeError
+              checks:
+                - id: values
+                  description: by_year has units 15 for 2023 and 16 for 2024
+                  code: |
+                    assert by_year.loc[2023, "units"] == 15 and by_year.loc[2024, "units"] == 16, by_year
+              hints:
+                - Reductions such as `sum` no longer accept `level=`.
+                - Group by the index level first, then reduce.
+              fix: |
+                by_year = sales.groupby(level="year").sum()
+                print(by_year)
+              explanation: The level= argument of reductions was removed in pandas 2.0; groupby(level="year").sum() does the same job.
+            - type: debug
+              id: dbg-unsorted-slice
+              title: Slicing an unsorted MultiIndex
+              prompt: |
+                The rows were appended in arrival order, so the outer level is not sorted.
+                Selecting the range of regions `"b"` to `"c"` fails. Make the slice work
+                (the result should contain all four rows for `b` and `c`).
+              setup: |
+                import pandas as pd
+                s = pd.Series(
+                    [10, 20, 30, 40, 50, 60],
+                    index=[["c", "a", "b", "c", "b", "a"], [1, 1, 1, 2, 2, 2]],
+                )
+              code: |
+                part = s.loc["b":"c"]
+                print(part)
+              error: UnsortedIndexError
+              checks:
+                - id: rows
+                  description: part holds the four b and c rows, total 130
+                  code: |
+                    assert len(part) == 4 and part.sum() == 130, part
+              hints:
+                - Read the error: the index's "lexsort depth" is 0, meaning it is not sorted.
+                - Sort the index before slicing by label range.
+              fix: |
+                part = s.sort_index().loc["b":"c"]
+                print(part)
+              explanation: Label-range slicing on a MultiIndex needs a lexicographically sorted index; sort_index() fixes it.
+
+        - key: practice
+          label: Practice
+          blocks:
+            - type: exercise
+              id: ex-region-year
+              title: Regions by year
+              prompt: |
+                `sales` is indexed by `region` and `year`. Create:
+
+                * `wide` — a DataFrame with one row per region and one column per year (values = `units`).
+                * `totals` — a Series of total units per year (index = year).
+              setup: |
+                import pandas as pd
+                sales = pd.DataFrame(
+                    {"units": [5, 3, 8, 6, 2, 7]},
+                    index=pd.MultiIndex.from_product(
+                        [["north", "south", "west"], [2023, 2024]], names=["region", "year"]
+                    ),
+                )
+              starter: |
+                wide = None    # TODO: unstack the year level of sales["units"]
+                totals = None  # TODO: group by the year level and sum units
+                print(wide, totals, sep="\n\n")
+              checks:
+                - id: wide
+                  description: wide is 3 regions × 2 years
+                  code: |
+                    assert wide.shape == (3, 2), wide.shape
+                    assert wide.loc["west", 2024] == 7
+                - id: totals
+                  description: totals per year are 15 and 16
+                  code: |
+                    assert list(totals.index) == [2023, 2024]
+                    assert list(totals) == [15, 16], list(totals)
+              hints:
+                - "`sales[\"units\"].unstack(\"year\")` moves the year level into the columns."
+                - "`sales[\"units\"].groupby(level=\"year\").sum()` totals by year."
+              solution: |
+                wide = sales["units"].unstack("year")
+                totals = sales["units"].groupby(level="year").sum()
+                print(wide, totals, sep="\n\n")
+            - type: checklist
+              items:
+                - I can build a MultiIndex and select from it by outer and inner labels.
+                - I can move a level between rows and columns with unstack and stack.
+                - I can summarise by level with groupby(level=...) instead of sum(level=...).
+      takeaways:
+        - A MultiIndex stores several levels of labels on one axis.
+        - Outer labels select blocks directly; inner labels need loc[:, label] or xs.
+        - unstack moves a row level into the columns; stack moves it back.
+        - Sort a MultiIndex before slicing it, and aggregate by level with groupby(level=...).
+      glossary:
+        - term: MultiIndex
+          definition: A pandas index with two or more levels of labels on one axis.
+        - term: Level
+          definition: One of the label arrays inside a MultiIndex, addressable by position or name.
+        - term: Lexsort depth
+          definition: How many leading levels of a MultiIndex are sorted; range slicing needs it to cover the levels you slice.
+
+  - slug: book-combining-merging
+    title: Combining and Merging Datasets
+    objective: Join tables on keys with pd.merge and DataFrame.join, stack them with pd.concat, and patch gaps with combine_first.
+    summary: Book §8.2. Database-style joins (many-to-one, many-to-many, inner/left/right/outer), merging on the index, concatenation along an axis and combining overlapping data.
+    estimated_minutes: 30
+    datasets: []
+    exercises: [book-merge-orders]
+    notebook_activity:
+      title: Combining and merging
+      intro_markdown: |
+        # Combining and merging datasets
+
+        Companion notebook for *Python for Data Analysis* §8.2. Count the rows you
+        expect before each merge, then check.
+      cells:
+        - source: |
+            import numpy as np
+            import pandas as pd
+
+            df1 = pd.DataFrame({"key": list("bbacaab"), "data1": range(7)})
+            df2 = pd.DataFrame({"key": ["a", "b", "d"], "data2": range(3)})
+            pd.merge(df1, df2, on="key")
+        - source: |
+            pd.merge(df1, df2, on="key", how="outer", indicator=True)
+        - source: |
+            s1 = pd.Series([0, 1], index=["a", "b"])
+            s2 = pd.Series([2, 3, 4], index=["c", "d", "e"])
+            pd.concat([s1, s2], keys=["one", "two"])
+        - source: |
+            a = pd.Series([np.nan, 2.5, np.nan], index=["x", "y", "z"])
+            b = pd.Series([1.0, 9.0, 3.0], index=["x", "y", "z"])
+            a.combine_first(b)
+    content:
+      stages:
+        - key: explore
+          label: Explore
+          blocks:
+            - type: book_ref
+              chapter: 8
+              section: "8.2"
+              title: Combining and Merging Datasets
+              page: 227
+              url: https://wesmckinney.com/book/data-wrangling.html
+            - type: markdown
+              text: |
+                Data rarely arrives in one table. Orders live in one file and customers in
+                another; this year's numbers sit beside last year's. pandas offers three
+                ways to put pieces together:
+
+                * **merge / join** — match rows on key values, like a SQL join;
+                * **concat** — glue objects end to end along an axis;
+                * **combine_first** — fill holes in one object with values from another.
+
+                Below, every `b` row of `df1` picks up the single `b` value from `df2`: a
+                *many-to-one* join.
+            - type: code
+              source: |
+                import numpy as np
+                import pandas as pd
+
+                df1 = pd.DataFrame({"key": list("bbacaab"), "data1": range(7)})
+                df2 = pd.DataFrame({"key": ["a", "b", "d"], "data2": range(3)})
+                print(pd.merge(df1, df2, on="key"))
+            - type: output
+              kind: text
+              text: |2
+                  key  data1  data2
+                0   b      0      1
+                1   b      1      1
+                2   a      2      0
+                3   a      4      0
+                4   a      5      0
+                5   b      6      1
+
+        - key: understand
+          label: Understand
+          blocks:
+            - type: steps
+              items:
+                - title: Say which column is the key
+                  text: Without `on=`, merge uses every column name the two frames share. Be explicit.
+                - title: inner (default) keeps matches only
+                  text: "`c` (only in df1) and `d` (only in df2) disappeared above."
+                - title: left / right / outer keep unmatched rows
+                  text: Missing partners are filled with NaN. `outer` keeps everything from both sides.
+                - title: Many-to-many makes a Cartesian product
+                  text: Two `b` rows on the left and two on the right give four rows in the result.
+                - title: Guard your assumptions
+                  text: "`validate=\"many_to_one\"` raises if the right keys are duplicated; `indicator=True` adds a `_merge` column showing where each row came from."
+            - type: callout
+              variant: info
+              title: Book vs today
+              text: |
+                `DataFrame.append` and `Series.append`, used in older material to stack
+                rows, were removed in pandas 2.0 — use `pd.concat([a, b])`. The `validate=`
+                and `indicator=` options of `merge` are newer than most tutorials and worth
+                using on every join you rely on.
+            - type: quiz
+              id: q-many-many
+              question: |
+                The left frame has key `b` in 3 rows; the right frame has key `b` in 2 rows.
+                How many `b` rows does an inner merge on `key` produce?
+              options:
+                - text: "6"
+                  correct: true
+                  explain: Every left b row pairs with every right b row, 3 × 2 = 6.
+                - text: "3"
+                  explain: That would be a many-to-one join; the right side has duplicate keys too.
+                - text: "5"
+                  explain: Merges multiply matching rows rather than adding them.
+
+        - key: inspect
+          label: Inspect
+          blocks:
+            - type: markdown
+              text: |
+                Duplicates on both sides multiply rows. Count the `b` rows before running.
+            - type: code
+              source: |
+                left = pd.DataFrame({"key": list("bbacab"), "data1": range(6)})
+                right = pd.DataFrame({"key": list("ababd"), "data2": range(5)})
+                many = pd.merge(left, right, on="key", how="left")
+                print(len(many), "rows")
+                print(many[many["key"] == "b"])
+            - type: output
+              kind: text
+              text: |
+                11 rows
+                   key  data1  data2
+                0    b      0    1.0
+                1    b      0    3.0
+                2    b      1    1.0
+                3    b      1    3.0
+                9    b      5    1.0
+                10   b      5    3.0
+            - type: code
+              caption: Overlapping non-key columns get suffixes; indicator shows the origin of each row.
+              source: |
+                lt = pd.DataFrame({"key": ["foo", "bar", "baz"], "val": [1, 2, 3]})
+                rt = pd.DataFrame({"key": ["foo", "bar", "qux"], "val": [4, 5, 6]})
+                print(pd.merge(lt, rt, on="key", how="outer", suffixes=("_left", "_right"), indicator=True))
+            - type: output
+              kind: text
+              text: |2
+                   key  val_left  val_right      _merge
+                0  bar       2.0        5.0        both
+                1  baz       3.0        NaN   left_only
+                2  foo       1.0        4.0        both
+                3  qux       NaN        6.0  right_only
+
+        - key: execute
+          label: Execute
+          blocks:
+            - type: code
+              caption: Key columns with different names — use left_on and right_on; validate the relationship.
+              source: |
+                df3 = pd.DataFrame({"lkey": list("bbacaab"), "data1": range(7)})
+                df4 = pd.DataFrame({"rkey": ["a", "b", "d"], "data2": range(3)})
+                out = pd.merge(df3, df4, left_on="lkey", right_on="rkey", validate="many_to_one")
+                print(out.head(4))
+            - type: output
+              kind: text
+              text: |2
+                  lkey  data1 rkey  data2
+                0    b      0    b      1
+                1    b      1    b      1
+                2    a      2    a      0
+                3    a      4    a      0
+            - type: code
+              caption: Merging on the index — right_index=True, or the DataFrame.join shortcut.
+              source: |
+                left1 = pd.DataFrame({"key": ["a", "b", "a", "a", "b", "c"], "value": range(6)})
+                right1 = pd.DataFrame({"group_val": [3.5, 7.0]}, index=["a", "b"])
+                print(pd.merge(left1, right1, left_on="key", right_index=True))
+                print(left1.join(right1, on="key").tail(2))
+            - type: output
+              kind: text
+              text: |2
+                  key  value  group_val
+                0   a      0        3.5
+                1   b      1        7.0
+                2   a      2        3.5
+                3   a      3        3.5
+                4   b      4        7.0
+                  key  value  group_val
+                4   b      4        7.0
+                5   c      5        NaN
+            - type: code
+              caption: Concatenate along rows (with keys to remember the source) or along columns.
+              source: |
+                s1 = pd.Series([0, 1], index=["a", "b"])
+                s2 = pd.Series([2, 3, 4], index=["c", "d", "e"])
+                print(pd.concat([s1, s2], keys=["one", "two"]))
+                print(pd.concat([s1, s2], axis=1, keys=["one", "two"]))
+                print(pd.concat([s1, s2], ignore_index=True).index.tolist())
+            - type: output
+              kind: text
+              text: |
+                one  a    0
+                     b    1
+                two  c    2
+                     d    3
+                     e    4
+                dtype: int64
+                   one  two
+                a  0.0  NaN
+                b  1.0  NaN
+                c  NaN  2.0
+                d  NaN  3.0
+                e  NaN  4.0
+                [0, 1, 2, 3, 4]
+            - type: code
+              caption: combine_first patches the holes of one object with another, aligning on labels.
+              source: |
+                df_a = pd.DataFrame({"a": [1.0, np.nan, 5.0, np.nan], "b": [np.nan, 2.0, np.nan, 6.0]})
+                df_b = pd.DataFrame({"a": [5.0, 4.0, np.nan, 3.0], "b": [np.nan, 3.0, 4.0, 6.0]})
+                print(df_a.combine_first(df_b))
+            - type: output
+              kind: text
+              text: |2
+                     a    b
+                0  1.0  NaN
+                1  4.0  2.0
+                2  5.0  4.0
+                3  3.0  6.0
+
+        - key: visualize
+          label: Visualize
+          blocks:
+            - type: code
+              caption: How many rows does each join type keep for the df1/df2 example?
+              source: |
+                import matplotlib.pyplot as plt
+
+                counts = {how: len(pd.merge(df1, df2, on="key", how=how)) for how in ["inner", "left", "right", "outer"]}
+                pd.Series(counts).plot.bar(rot=0, title="Rows kept by join type")
+                plt.show()
+            - type: chart
+              title: Rows kept by join type
+              caption: Inner drops c and d; left keeps c; right keeps d; outer keeps both.
+              spec:
+                type: bar
+                x: how
+                y: rows
+                data:
+                  - {how: inner, rows: 6}
+                  - {how: left, rows: 7}
+                  - {how: right, rows: 7}
+                  - {how: outer, rows: 8}
+
+        - key: debug
+          label: Debug
+          blocks:
+            - type: debug
+              id: dbg-merge-key-name
+              title: Joining on a column that only one side has
+              prompt: |
+                Each order should pick up its customer's city. The key is called `cust_id`
+                in `orders` but `id` in `customers`. Fix the merge.
+              setup: |
+                import pandas as pd
+                orders = pd.DataFrame({"order": [1, 2, 3, 4], "cust_id": [10, 11, 10, 12]})
+                customers = pd.DataFrame({"id": [10, 11, 12], "city": ["Pune", "Oslo", "Lima"]})
+              code: |
+                result = pd.merge(orders, customers, on="cust_id")
+                print(result)
+              error: KeyError
+              checks:
+                - id: rows
+                  description: four orders, each with a city
+                  code: |
+                    assert len(result) == 4 and result["city"].notna().all(), result
+                    assert result.loc[result["order"] == 4, "city"].item() == "Lima"
+              hints:
+                - "`on=` requires the column to exist in both frames."
+                - Use `left_on=` and `right_on=` when the names differ.
+              fix: |
+                result = pd.merge(orders, customers, left_on="cust_id", right_on="id")
+                print(result)
+              explanation: on= names a column both frames must have; with different names use left_on and right_on.
+            - type: debug
+              id: dbg-duplicate-lookup
+              title: Revenue that grew after a merge
+              prompt: |
+                After joining prices onto sales, total revenue is larger than it should be
+                (the correct total is 60). The price table accidentally lists product `A`
+                twice. Fix the code so the lookup is one row per product, and add a
+                `validate=` guard so this can never happen silently again.
+              setup: |
+                import pandas as pd
+                sales = pd.DataFrame({"product": ["A", "B", "A"], "qty": [2, 3, 4]})
+                prices = pd.DataFrame({"product": ["A", "B", "A"], "price": [5, 10, 5]})
+              code: |
+                joined = pd.merge(sales, prices, on="product")
+                revenue = (joined["qty"] * joined["price"]).sum()
+                print(revenue)
+              checks:
+                - id: revenue
+                  description: "revenue is 2*5 + 3*10 + 4*5 = 60"
+                  code: |
+                    assert revenue == 60, revenue
+                - id: rows
+                  description: joined keeps one row per sale
+                  code: |
+                    assert len(joined) == 3, len(joined)
+              hints:
+                - Count the rows of `joined` — a many-to-many join multiplied them.
+                - "`prices.drop_duplicates(\"product\")` makes the lookup unique; `validate=\"many_to_one\"` enforces it."
+              fix: |
+                lookup = prices.drop_duplicates("product")
+                joined = pd.merge(sales, lookup, on="product", validate="many_to_one")
+                revenue = (joined["qty"] * joined["price"]).sum()
+                print(revenue)
+              explanation: Duplicate keys in the lookup make a many-to-many join that repeats sales rows; de-duplicate it and validate the relationship.
+
+        - key: practice
+          label: Practice
+          blocks:
+            - type: exercise
+              id: ex-unmatched
+              title: Find orders without a customer
+              prompt: |
+                Left-join `orders` to `customers` (key `cust_id`) with an indicator column.
+                Create `joined` (all orders, plus `name`) and `orphans`, a list of the
+                `order` numbers that found no customer.
+              setup: |
+                import pandas as pd
+                orders = pd.DataFrame({"order": [101, 102, 103, 104, 105], "cust_id": [1, 2, 9, 1, 7]})
+                customers = pd.DataFrame({"cust_id": [1, 2, 3], "name": ["Ana", "Ben", "Chi"]})
+              starter: |
+                joined = None   # TODO: left merge with indicator=True
+                orphans = None  # TODO: order numbers where _merge == "left_only"
+                print(joined, orphans, sep="\n\n")
+              checks:
+                - id: joined
+                  description: joined keeps all 5 orders and has a _merge column
+                  code: |
+                    assert len(joined) == 5 and "_merge" in joined.columns, joined
+                - id: orphans
+                  description: orphans are orders 103 and 105
+                  code: |
+                    assert sorted(orphans) == [103, 105], orphans
+              hints:
+                - "`pd.merge(orders, customers, on=\"cust_id\", how=\"left\", indicator=True)`"
+                - Filter `joined["_merge"] == "left_only"` and take the `order` column as a list.
+              solution: |
+                joined = pd.merge(orders, customers, on="cust_id", how="left", indicator=True)
+                orphans = joined.loc[joined["_merge"] == "left_only", "order"].tolist()
+                print(joined, orphans, sep="\n\n")
+            - type: checklist
+              items:
+                - I can predict the row count of inner, left, right and outer joins.
+                - I use left_on/right_on, left_index/right_index or join when keys differ or live in the index.
+                - I guard merges with validate= and inspect them with indicator=True.
+                - I use pd.concat (not append) to stack objects and combine_first to patch gaps.
+      takeaways:
+        - pd.merge matches rows on key values; how= decides what happens to unmatched keys.
+        - Duplicate keys on both sides multiply rows — validate= catches it.
+        - Merge on the index with left_index/right_index or DataFrame.join.
+        - pd.concat glues objects along an axis; keys= labels the pieces, ignore_index= renumbers.
+        - combine_first fills missing values from another object, aligned by label.
+      glossary:
+        - term: Join key
+          definition: The column(s) or index whose values decide which rows of two tables are matched.
+        - term: Many-to-many join
+          definition: A join where keys repeat on both sides, producing every pairing of matching rows.
+        - term: Concatenation
+          definition: Placing objects end to end along an axis without matching on keys.
+
+  - slug: book-reshaping-pivoting
+    title: Reshaping and Pivoting
+    objective: Rearrange tables between long and wide layouts with stack, unstack, pivot and melt, including a real quarterly macroeconomic dataset.
+    summary: Book §8.3. Reshaping with hierarchical indexing, missing data during unstack/stack, pivoting long to wide on macrodata and melting wide to long.
+    estimated_minutes: 30
+    datasets: [pydata-book]
+    exercises: [book-macro-long-wide]
+    notebook_activity:
+      title: Reshaping and pivoting
+      intro_markdown: |
+        # Reshaping and pivoting
+
+        Companion notebook for *Python for Data Analysis* §8.3, using the quarterly
+        `macrodata.csv` file.
+      cells:
+        - source: |
+            import pandas as pd
+
+            data = pd.read_csv("/opt/opencs/datasets/pydata-book/v1/macrodata.csv")
+            periods = pd.PeriodIndex.from_fields(
+                year=data["year"].astype(int), quarter=data["quarter"].astype(int), freq="Q"
+            )
+            data = data[["realgdp", "infl", "unemp"]]
+            data.index = periods.rename("date")
+            data.columns.name = "item"
+            data.head()
+        - source: |
+            long = data.stack().reset_index(name="value")
+            long.head()
+        - source: |
+            long.pivot(index="date", columns="item", values="value").head()
+        - source: |
+            df = pd.DataFrame({"key": ["foo", "bar", "baz"], "A": [1, 2, 3], "B": [4, 5, 6], "C": [7, 8, 9]})
+            pd.melt(df, id_vars="key")
+    content:
+      stages:
+        - key: explore
+          label: Explore
+          blocks:
+            - type: book_ref
+              chapter: 8
+              section: "8.3"
+              title: Reshaping and Pivoting
+              page: 242
+              url: https://wesmckinney.com/book/data-wrangling.html
+            - type: markdown
+              text: |
+                The same numbers can be laid out **wide** (one column per variable, one row
+                per observation time) or **long** (one row per *time × variable* pair, with
+                a column naming the variable). Databases and plotting libraries often want
+                long data; analysis and display often want wide data.
+
+                `stack` turns columns into an inner row level (wide → long); `unstack` does
+                the reverse.
+            - type: code
+              source: |
+                import numpy as np
+                import pandas as pd
+
+                data = pd.DataFrame(
+                    np.arange(6).reshape((2, 3)),
+                    index=pd.Index(["Ohio", "Colorado"], name="state"),
+                    columns=pd.Index(["one", "two", "three"], name="number"),
+                )
+                result = data.stack()
+                print(result)
+                print(result.unstack("state"))
+            - type: output
+              kind: text
+              text: |
+                state     number
+                Ohio      one       0
+                          two       1
+                          three     2
+                Colorado  one       3
+                          two       4
+                          three     5
+                dtype: int64
+                state   Ohio  Colorado
+                number                
+                one        0         3
+                two        1         4
+                three      2         5
+
+        - key: understand
+          label: Understand
+          blocks:
+            - type: steps
+              items:
+                - title: stack — columns become the innermost row level
+                  text: A DataFrame becomes a Series (or a narrower frame) with one row per cell.
+                - title: unstack — a row level becomes columns
+                  text: By default the innermost level moves; pass a level number or name to choose.
+                - title: Holes appear as NaN
+                  text: If some combination of labels is missing, unstack fills it with NaN.
+                - title: pivot = set_index + unstack
+                  text: "`long.pivot(index=..., columns=..., values=...)` reshapes long data to wide in one call."
+                - title: melt = the inverse of pivot
+                  text: "`pd.melt(df, id_vars=...)` gathers several columns into `variable`/`value` pairs."
+            - type: callout
+              variant: info
+              title: Book vs today
+              text: |
+                * `pd.PeriodIndex(year=..., quarter=...)` was removed — use
+                  `pd.PeriodIndex.from_fields(year=..., quarter=..., freq="Q")`.
+                * `ldata.pivot("date", "item", "value")` no longer works: `pivot` takes
+                  keyword arguments only (`index=`, `columns=`, `values=`).
+                * `stack()` now uses a new implementation that **keeps NaN values** instead
+                  of dropping them, and no longer accepts `dropna=`. Chain `.dropna()` if you
+                  want the old behaviour.
+            - type: quiz
+              id: q-pivot-dupes
+              question: |
+                A long table has two rows with `date = 2020Q1` and `item = "infl"`.
+                What does `long.pivot(index="date", columns="item", values="value")` do?
+              options:
+                - text: It raises ValueError because a cell would need two values
+                  correct: true
+                  explain: pivot only reshapes; with duplicate index/column pairs use pivot_table with an aggfunc.
+                - text: It keeps the first value
+                  explain: pivot never silently discards data — it refuses to reshape.
+                - text: It averages the two values
+                  explain: That is what pivot_table does (aggfunc="mean" by default), not pivot.
+
+        - key: inspect
+          label: Inspect
+          blocks:
+            - type: markdown
+              text: |
+                Unstacking introduces missing values when a combination does not exist.
+                Watch what pandas 3's `stack` does with them.
+            - type: code
+              source: |
+                s1 = pd.Series([0, 1, 2, 3], index=["a", "b", "c", "d"])
+                s2 = pd.Series([4, 5, 6], index=["c", "d", "e"])
+                data2 = pd.concat([s1, s2], keys=["one", "two"])
+                wide2 = data2.unstack()
+                print(wide2)
+                print(len(wide2.stack()), "rows after stack;", len(wide2.stack().dropna()), "after dropna")
+            - type: output
+              kind: text
+              text: |2
+                       a    b    c    d    e
+                one  0.0  1.0  2.0  3.0  NaN
+                two  NaN  NaN  4.0  5.0  6.0
+                10 rows after stack; 7 after dropna
+            - type: code
+              caption: When you unstack a DataFrame, the unstacked level becomes the innermost column level.
+              source: |
+                df = pd.DataFrame({"left": result, "right": result + 5},
+                                  columns=pd.Index(["left", "right"], name="side"))
+                print(df.unstack("state"))
+            - type: output
+              kind: text
+              text: |
+                side   left          right         
+                state  Ohio Colorado  Ohio Colorado
+                number                             
+                one       0        3     5        8
+                two       1        4     6        9
+                three     2        5     7       10
+
+        - key: execute
+          label: Execute
+          blocks:
+            - type: code
+              caption: Load macrodata and give it a quarterly PeriodIndex built from year + quarter.
+              source: |
+                macro = pd.read_csv("/opt/opencs/datasets/pydata-book/v1/macrodata.csv")
+                periods = pd.PeriodIndex.from_fields(
+                    year=macro["year"].astype(int), quarter=macro["quarter"].astype(int), freq="Q"
+                )
+                macro = macro[["realgdp", "infl", "unemp"]]
+                macro.index = periods.rename("date")
+                macro.columns.name = "item"
+                print(macro.head(3))
+                print(macro.shape)
+            - type: output
+              kind: text
+              text: |
+                item     realgdp  infl  unemp
+                date                         
+                1959Q1  2710.349  0.00    5.8
+                1959Q2  2778.801  2.34    5.1
+                1959Q3  2775.488  2.74    5.3
+                (203, 3)
+            - type: code
+              caption: Wide → long. Each row is now one (date, item) observation.
+              source: |
+                long = macro.stack().reset_index(name="value")
+                print(long.head(6))
+                print(long.shape)
+            - type: output
+              kind: text
+              text: |2
+                     date     item     value
+                0  1959Q1  realgdp  2710.349
+                1  1959Q1     infl     0.000
+                2  1959Q1    unemp     5.800
+                3  1959Q2  realgdp  2778.801
+                4  1959Q2     infl     2.340
+                5  1959Q2    unemp     5.100
+                (609, 3)
+            - type: code
+              caption: Long → wide again with pivot (keyword arguments only).
+              source: |
+                pivoted = long.pivot(index="date", columns="item", values="value")
+                print(pivoted.head(3))
+                print(pivoted.equals(macro[pivoted.columns]))
+            - type: output
+              kind: text
+              text: |
+                item    infl   realgdp  unemp
+                date                         
+                1959Q1  0.00  2710.349    5.8
+                1959Q2  2.34  2778.801    5.1
+                1959Q3  2.74  2775.488    5.3
+                True
+            - type: code
+              caption: melt gathers columns into variable/value pairs; pivot plus reset_index restores the layout.
+              source: |
+                df = pd.DataFrame({"key": ["foo", "bar", "baz"], "A": [1, 2, 3], "B": [4, 5, 6], "C": [7, 8, 9]})
+                melted = pd.melt(df, id_vars="key")
+                print(melted.head(4))
+                back = melted.pivot(index="key", columns="variable", values="value").reset_index()
+                back.columns.name = None
+                print(back)
+                print(pd.melt(df, id_vars="key", value_vars=["A", "B"]).shape)
+            - type: output
+              kind: text
+              text: |2
+                   key variable  value
+                0  foo        A      1
+                1  bar        A      2
+                2  baz        A      3
+                3  foo        B      4
+                   key  A  B  C
+                0  bar  2  5  8
+                1  baz  3  6  9
+                2  foo  1  4  7
+                (6, 3)
+
+        - key: visualize
+          label: Visualize
+          blocks:
+            - type: code
+              caption: Wide data plots one line per column — inflation and unemployment since 1959.
+              source: |
+                import matplotlib.pyplot as plt
+
+                ax = pivoted[["infl", "unemp"]].plot(title="US inflation and unemployment (%)", figsize=(8, 4))
+                ax.set_xlabel("quarter")
+                plt.show()
+            - type: chart
+              title: Average unemployment by decade
+              caption: Computed from macrodata.csv (mean of quarterly unemployment rate).
+              spec:
+                type: bar
+                x: decade
+                y: unemp
+                data:
+                  - {decade: "1960s", unemp: 4.8}
+                  - {decade: "1970s", unemp: 6.2}
+                  - {decade: "1980s", unemp: 7.3}
+                  - {decade: "1990s", unemp: 5.8}
+                  - {decade: "2000s", unemp: 5.4}
+
+        - key: debug
+          label: Debug
+          blocks:
+            - type: debug
+              id: dbg-pivot-positional
+              title: pivot with positional arguments
+              prompt: |
+                This line was copied from the book. Make it work in pandas 3 so that
+                `wide` has one row per date and one column per item.
+              setup: |
+                import pandas as pd
+                long = pd.DataFrame({
+                    "date": ["2020Q1", "2020Q1", "2020Q2", "2020Q2"],
+                    "item": ["infl", "unemp", "infl", "unemp"],
+                    "value": [1.5, 3.8, 0.4, 13.0],
+                })
+              code: |
+                wide = long.pivot("date", "item", "value")
+                print(wide)
+              error: TypeError
+              checks:
+                - id: shape
+                  description: wide is 2 dates × 2 items
+                  code: |
+                    assert wide.shape == (2, 2), wide.shape
+                    assert wide.loc["2020Q2", "unemp"] == 13.0
+              hints:
+                - Read the message — how many positional arguments does `pivot` take now?
+                - Name each argument with `index=`, `columns=` and `values=`.
+              fix: |
+                wide = long.pivot(index="date", columns="item", values="value")
+                print(wide)
+              explanation: DataFrame.pivot became keyword-only in pandas 2.0.
+            - type: debug
+              id: dbg-pivot-duplicates
+              title: Duplicate entries in a pivot
+              prompt: |
+                Two sensors reported the same city and day, so `pivot` refuses to reshape.
+                Produce `wide` with the **mean** reading for each city/day cell.
+              setup: |
+                import pandas as pd
+                readings = pd.DataFrame({
+                    "day": ["mon", "mon", "mon", "tue", "tue"],
+                    "city": ["Oslo", "Oslo", "Lima", "Oslo", "Lima"],
+                    "temp": [2.0, 4.0, 18.0, 1.0, 20.0],
+                })
+              code: |
+                wide = readings.pivot(index="day", columns="city", values="temp")
+                print(wide)
+              error: ValueError
+              checks:
+                - id: mean
+                  description: Oslo on Monday is the mean 3.0
+                  code: |
+                    assert wide.loc["mon", "Oslo"] == 3.0, wide
+                    assert wide.shape == (2, 2)
+              hints:
+                - pivot cannot decide which of two values to keep.
+                - "`pivot_table` aggregates duplicates — the default `aggfunc` is the mean."
+              fix: |
+                wide = readings.pivot_table(index="day", columns="city", values="temp", aggfunc="mean")
+                print(wide)
+              explanation: pivot requires unique index/column pairs; pivot_table aggregates duplicates.
+
+        - key: practice
+          label: Practice
+          blocks:
+            - type: exercise
+              id: ex-melt-pivot
+              title: Scores long and wide
+              prompt: |
+                `scores` is wide: one row per student, one column per test. Create
+                `long` with columns `student`, `test`, `score` (use `pd.melt`), then
+                `best_test`, a Series giving each student's highest-scoring test name
+                (index = student), computed from `long`.
+              setup: |
+                import pandas as pd
+                scores = pd.DataFrame({
+                    "student": ["ana", "ben", "chi"],
+                    "t1": [70, 85, 90],
+                    "t2": [88, 80, 72],
+                    "t3": [75, 95, 91],
+                })
+              starter: |
+                long = None       # TODO: melt with var_name="test", value_name="score"
+                best_test = None  # TODO: for each student, the test with the max score
+                print(long, best_test, sep="\n\n")
+              checks:
+                - id: long
+                  description: long has 9 rows and columns student, test, score
+                  code: |
+                    assert list(long.columns) == ["student", "test", "score"], list(long.columns)
+                    assert len(long) == 9
+                - id: best
+                  description: best tests are t2, t3, t3
+                  code: |
+                    assert best_test.to_dict() == {"ana": "t2", "ben": "t3", "chi": "t3"}, best_test.to_dict()
+              hints:
+                - "`pd.melt(scores, id_vars=\"student\", var_name=\"test\", value_name=\"score\")`"
+                - Pivot back with `pivot(index="student", columns="test", values="score")` and use `idxmax(axis=1)`.
+              solution: |
+                long = pd.melt(scores, id_vars="student", var_name="test", value_name="score")
+                best_test = long.pivot(index="student", columns="test", values="score").idxmax(axis=1)
+                print(long, best_test, sep="\n\n")
+            - type: checklist
+              items:
+                - I can tell long data from wide data and say which one a task needs.
+                - I can move levels between rows and columns with stack and unstack, and know stack keeps NaN in pandas 3.
+                - I can pivot long data to wide with keyword arguments, and use pivot_table when keys repeat.
+                - I can melt wide data to long with id_vars and value_vars.
+      takeaways:
+        - stack moves columns into the rows (wide → long); unstack moves a row level into the columns.
+        - Missing combinations become NaN on unstack; pandas 3's stack keeps them.
+        - pivot reshapes long to wide with keyword arguments and needs unique index/column pairs.
+        - pd.melt is the inverse of pivot.
+      glossary:
+        - term: Long format
+          definition: One row per observation-variable pair, with a column naming the variable.
+        - term: Wide format
+          definition: One row per observation and one column per variable.
+        - term: PeriodIndex
+          definition: An index of time spans (such as quarters) rather than points in time.

@@ -1,0 +1,75 @@
+slug: book-linear-system
+title: Least Squares by Hand
+topic: "Book Ch 4 · NumPy basics"
+difficulty: Medium
+position: 1043
+estimated_minutes: 15
+datasets: []
+related_lesson: book-linear-algebra-random
+objective: Generate reproducible data with a seeded Generator, then fit a line with matrix products and numpy.linalg.
+instructions:
+  markdown: |
+    The starter simulates `y = 3 + 2·x + noise` with a seeded generator (ideas from
+    *Python for Data Analysis* §4.5–4.6). Fit the line yourself:
+
+    * `X` — a 200×2 design matrix: a column of ones, then `x`.
+    * `XtX` — the 2×2 matrix `X.T @ X`.
+    * `beta` — the coefficients from solving the normal equations `XtX @ beta = X.T @ y` with `np.linalg.solve`.
+    * `fitted` — `X @ beta`.
+    * `r2` — the R² of the fit: `1 - sum((y - fitted)²) / sum((y - y.mean())²)` (a float).
+starter_notebook:
+  intro_markdown: |
+    # Least squares by hand
+
+    Fit a straight line with nothing but matrix products and `numpy.linalg`.
+  cells:
+    - source: |
+        import numpy as np
+
+        rng = np.random.default_rng(4)
+        x = rng.uniform(0, 10, size=200)
+        y = 3 + 2 * x + rng.normal(scale=1.5, size=200)
+    - source: |
+        X = None       # TODO: np.column_stack
+        XtX = None     # TODO
+        beta = None    # TODO: np.linalg.solve
+        fitted = None  # TODO
+        r2 = None      # TODO
+        print(beta, r2)
+hints:
+  - "`np.column_stack([np.ones_like(x), x])` builds the design matrix."
+  - "`np.linalg.solve(X.T @ X, X.T @ y)` returns the intercept and slope."
+  - "R² compares the residual sum of squares with the total sum of squares."
+solution_code: |
+  X = np.column_stack([np.ones_like(x), x])
+  XtX = X.T @ X
+  beta = np.linalg.solve(XtX, X.T @ y)
+  fitted = X @ beta
+  r2 = float(1 - ((y - fitted) ** 2).sum() / ((y - y.mean()) ** 2).sum())
+evaluation:
+  type: python_assertions
+  timeout_seconds: 30
+  tests:
+    - id: design
+      description: X is 200x2 with a column of ones first
+      sample: true
+      code: |
+        assert X.shape == (200, 2), X.shape
+        assert np.all(X[:, 0] == 1) and np.array_equal(X[:, 1], x)
+    - id: beta
+      description: beta matches the least-squares solution
+      code: |
+        ref = np.linalg.lstsq(np.column_stack([np.ones_like(x), x]), y, rcond=None)[0]
+        assert np.allclose(beta, ref), (beta, ref)
+        assert abs(beta[0] - 3) < 0.6 and abs(beta[1] - 2) < 0.15
+    - id: xtx
+      description: XtX and fitted are computed with matrix products
+      code: |
+        assert XtX.shape == (2, 2) and abs(XtX[0, 0] - 200) < 1e-9
+        assert fitted.shape == (200,) and np.allclose(fitted, X @ beta)
+    - id: r2
+      description: r2 is the coefficient of determination
+      code: |
+        resid = y - fitted
+        expected = 1 - (resid ** 2).sum() / ((y - y.mean()) ** 2).sum()
+        assert abs(r2 - expected) < 1e-9 and 0.8 < r2 < 1, r2

@@ -1,0 +1,75 @@
+slug: book-ndarray-indexing
+title: Slicing, Masks and Fancy Indexes
+topic: "Book Ch 4 · NumPy basics"
+difficulty: Easy
+position: 1041
+estimated_minutes: 12
+datasets: []
+related_lesson: book-ndarray
+objective: Select and modify ndarray data with slices, boolean masks and integer index arrays without accidentally changing the original.
+instructions:
+  markdown: |
+    Starting from `names` and the 7×4 array `data` in the starter code (adapted from
+    *Python for Data Analysis* §4.1), create:
+
+    * `bob_data` — the rows of `data` whose name is `"Bob"`.
+    * `not_joe_last2` — for every row whose name is **not** `"Joe"`, the last two columns.
+    * `clipped` — a **copy** of `data` with every value above 1.0 set to 1.0 (`data` must stay unchanged).
+    * `picked` — rows 6, 0 and 3 of `data`, in that order (fancy indexing).
+    * `cols_t` — the transpose of `data` (shape `(4, 7)`).
+starter_notebook:
+  intro_markdown: |
+    # Slicing, masks and fancy indexes
+
+    Use boolean masks and index arrays — no Python loops.
+  cells:
+    - source: |
+        import numpy as np
+
+        names = np.array(["Bob", "Joe", "Will", "Bob", "Will", "Joe", "Joe"])
+        rng = np.random.default_rng(42)
+        data = rng.standard_normal((7, 4)).round(2)
+    - source: |
+        bob_data = None       # TODO
+        not_joe_last2 = None  # TODO
+        clipped = None        # TODO: copy first!
+        picked = None         # TODO
+        cols_t = None         # TODO
+        print(bob_data, not_joe_last2, clipped, picked, cols_t, sep="\n\n")
+hints:
+  - "`data[names == \"Bob\"]` selects rows with a mask; `~` or `!=` negates it."
+  - "`clipped = data.copy()` then assign through `clipped[clipped > 1.0]`."
+  - "`data[[6, 0, 3]]` picks rows in a chosen order; `.T` transposes."
+solution_code: |
+  bob_data = data[names == "Bob"]
+  not_joe_last2 = data[names != "Joe", -2:]
+  clipped = data.copy()
+  clipped[clipped > 1.0] = 1.0
+  picked = data[[6, 0, 3]]
+  cols_t = data.T
+evaluation:
+  type: python_assertions
+  timeout_seconds: 30
+  tests:
+    - id: bob
+      description: bob_data holds the 2 Bob rows
+      sample: true
+      code: |
+        assert bob_data.shape == (2, 4), bob_data.shape
+        assert np.array_equal(bob_data, data[[0, 3]])
+    - id: not_joe
+      description: not_joe_last2 has 4 rows and the last 2 columns
+      code: |
+        assert not_joe_last2.shape == (4, 2), not_joe_last2.shape
+        assert np.array_equal(not_joe_last2, data[[0, 2, 3, 4]][:, 2:])
+    - id: clipped
+      description: clipped caps values at 1.0 and data is unchanged
+      code: |
+        assert clipped.max() <= 1.0
+        assert np.array_equal(clipped, np.minimum(data, 1.0))
+        assert data.max() > 1.0, "data itself was modified"
+    - id: picked
+      description: picked is rows 6, 0, 3 and cols_t is the transpose
+      code: |
+        assert np.array_equal(picked, np.stack([data[6], data[0], data[3]]))
+        assert cols_t.shape == (4, 7) and np.array_equal(cols_t, data.T)

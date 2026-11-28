@@ -1,0 +1,1453 @@
+slug: book-ch11-time-series
+title: "Ch 11 · Time Series"
+description: Dates and times, time-indexed Series, date ranges and frequencies, shifting, time zones, periods, resampling and moving-window statistics — following chapter 11 of Python for Data Analysis.
+
+lessons:
+  - slug: book-dates-times-basics
+    title: Dates, times and time-indexed Series
+    objective: Work with datetime and timedelta, convert between strings and dates, and select from Series indexed by timestamps using date strings and slices.
+    summary: Book §11.1–11.2. Parse and format dates, build Series indexed by timestamps, select by year, month or date range, and aggregate duplicate timestamps.
+    estimated_minutes: 25
+    datasets: [pydata-book]
+    exercises: [book-stock-date-selection]
+    notebook_activity:
+      title: Dates and time series basics
+      intro_markdown: |
+        # Dates, times and time-indexed Series
+
+        Companion notebook for *Python for Data Analysis* §11.1–11.2. Change the date
+        strings and slice bounds, and predict the result before running.
+      cells:
+        - source: |
+            from datetime import datetime, timedelta
+            import numpy as np
+            import pandas as pd
+
+            delta = datetime(2011, 1, 7) - datetime(2008, 6, 24, 8, 15)
+            delta, delta.days, delta.seconds
+        - source: |
+            stamp = datetime(2011, 1, 3)
+            stamp.strftime("%Y-%m-%d"), datetime.strptime("2011-01-03", "%Y-%m-%d")
+        - source: |
+            pd.to_datetime(["2011-07-06 12:00:00", "2011-08-06 00:00:00", None])
+        - source: |
+            longer_ts = pd.Series(np.arange(1000), index=pd.date_range("2000-01-01", periods=1000))
+            longer_ts.loc["2001-05"]
+        - source: |
+            dup_ts = pd.Series(np.arange(5), index=pd.DatetimeIndex(
+                ["2000-01-01", "2000-01-02", "2000-01-02", "2000-01-02", "2000-01-03"]))
+            dup_ts.groupby(level=0).mean()
+    content:
+      stages:
+        - key: explore
+          label: Explore
+          blocks:
+            - type: book_ref
+              chapter: 11
+              section: "11.1"
+              title: Date and Time Data Types and Tools
+              page: 318
+              url: https://wesmckinney.com/book/time-series.html
+            - type: markdown
+              text: |
+                Sales per day, prices per minute, sensor readings per second — a huge share of
+                real data is stamped with *when* it happened. Before pandas can resample or
+                roll over such data, the stamps must be real date objects, not strings.
+
+                Python's `datetime` module gives you points in time (`datetime`) and
+                durations (`timedelta`). Subtracting two points gives a duration; adding a
+                duration to a point gives a new point.
+            - type: code
+              source: |
+                from datetime import datetime, timedelta
+
+                start = datetime(2008, 6, 24, 8, 15)
+                delta = datetime(2011, 1, 7) - start
+                print(delta, "|", delta.days, delta.seconds)
+                print(start + timedelta(12))
+            - type: output
+              kind: text
+              text: |
+                926 days, 15:45:00 | 926 56700
+                2008-07-06 08:15:00
+
+        - key: understand
+          label: Understand
+          blocks:
+            - type: steps
+              items:
+                - title: datetime, date, time, timedelta
+                  text: A full timestamp, a calendar day, a time of day, and a difference between two timestamps.
+                - title: Format with strftime
+                  text: "`stamp.strftime(\"%Y-%m-%d\")` turns a datetime into text using format codes like `%Y`, `%m`, `%d`, `%H`."
+                - title: Parse with strptime or pd.to_datetime
+                  text: "`datetime.strptime(text, fmt)` parses one string; `pd.to_datetime` parses whole lists or columns at once."
+                - title: Missing dates are NaT
+                  text: "`None` or unparseable values (with `errors=\"coerce\"`) become `NaT`, the datetime version of NaN."
+                - title: A DatetimeIndex unlocks date selection
+                  text: "`ts.loc[\"2001\"]`, `ts.loc[\"2001-05\"]` and `ts.loc[\"2011-01-06\":\"2011-01-11\"]` select by calendar period."
+            - type: callout
+              variant: info
+              title: Book vs today
+              text: |
+                The book indexes with `ts["2001"]`. That still works on a Series, but on a
+                DataFrame `df["2001"]` means a *column* — use `.loc` for date selection on both.
+                `pd.to_datetime` now infers a single format from the first value; pass
+                `format=` (or `dayfirst=True`) when dates are not month-first. Timestamps parsed
+                from strings default to microsecond resolution (`datetime64[us]`) in pandas 3.
+            - type: quiz
+              id: q-partial-string
+              question: "`longer_ts` has one value per day from 2000-01-01 for 1000 days. How many rows does `longer_ts.loc[\"2001-05\"]` return?"
+              options:
+                - text: "31"
+                  correct: true
+                  explain: A month string selects every timestamp in May 2001.
+                - text: "1"
+                  explain: A partial date string selects the whole period, not a single day.
+                - text: "It raises KeyError because no timestamp equals 2001-05"
+                  explain: Partial-string indexing matches the period the string describes.
+
+        - key: inspect
+          label: Inspect
+          blocks:
+            - type: code
+              caption: Formatting and parsing with explicit format codes.
+              source: |
+                stamp = datetime(2011, 1, 3)
+                print(str(stamp), "|", stamp.strftime("%Y-%m-%d"), "|", stamp.strftime("%d %b %Y, %A"))
+                print(datetime.strptime("2011-01-03", "%Y-%m-%d"))
+                datestrs = ["7/6/2011", "8/6/2011"]
+                print([datetime.strptime(x, "%m/%d/%Y").date() for x in datestrs])
+            - type: output
+              kind: text
+              text: |
+                2011-01-03 00:00:00 | 2011-01-03 | 03 Jan 2011, Monday
+                2011-01-03 00:00:00
+                [datetime.date(2011, 7, 6), datetime.date(2011, 8, 6)]
+            - type: code
+              caption: pd.to_datetime parses a whole list; None becomes NaT.
+              source: |
+                import numpy as np
+                import pandas as pd
+
+                idx = pd.to_datetime(["2011-07-06 12:00:00", "2011-08-06 00:00:00", None])
+                print(idx.tolist())
+                print(idx.isna().tolist())
+                print(pd.to_datetime("7/6/2011", format="%d/%m/%Y").date())
+            - type: output
+              kind: text
+              text: |
+                [Timestamp('2011-07-06 12:00:00'), Timestamp('2011-08-06 00:00:00'), NaT]
+                [False, False, True]
+                2011-06-07
+
+        - key: execute
+          label: Execute
+          blocks:
+            - type: code
+              caption: A Series indexed by datetimes; arithmetic aligns on the timestamps.
+              source: |
+                dates = [datetime(2011, 1, 2), datetime(2011, 1, 5), datetime(2011, 1, 7),
+                         datetime(2011, 1, 8), datetime(2011, 1, 10), datetime(2011, 1, 12)]
+                rng = np.random.default_rng(42)
+                ts = pd.Series(rng.standard_normal(6).round(2), index=dates)
+                print(type(ts.index).__name__)
+                print(ts + ts.iloc[::2])
+            - type: output
+              kind: text
+              text: |
+                DatetimeIndex
+                2011-01-02    0.6
+                2011-01-05    NaN
+                2011-01-07    1.5
+                2011-01-08    NaN
+                2011-01-10   -3.9
+                2011-01-12    NaN
+                dtype: float64
+            - type: code
+              caption: Select a year, a month, or a date range — the bounds need not exist in the index.
+              source: |
+                longer_ts = pd.Series(np.arange(1000), index=pd.date_range("2000-01-01", periods=1000))
+                print(len(longer_ts.loc["2001"]), len(longer_ts.loc["2001-05"]))
+                print(longer_ts.loc["2001-05-30":"2001-06-02"])
+                print(ts.loc["2011-01-06":"2011-01-11"].index.day.tolist(), len(ts.truncate(after="2011-01-09")))
+            - type: output
+              kind: text
+              text: |
+                365 31
+                2001-05-30    515
+                2001-05-31    516
+                2001-06-01    517
+                2001-06-02    518
+                Freq: D, dtype: int64
+                [7, 8, 10] 4
+            - type: code
+              caption: The same selection works on DataFrame rows with .loc.
+              source: |
+                dates = pd.date_range("2000-01-01", periods=100, freq="W-WED")
+                long_df = pd.DataFrame(np.arange(400).reshape(100, 4), index=dates,
+                                       columns=["Colorado", "Texas", "New York", "Ohio"])
+                print(long_df.loc["2001-05"])
+            - type: output
+              kind: text
+              text: |2
+                            Colorado  Texas  New York  Ohio
+                2001-05-02       276    277       278   279
+                2001-05-09       280    281       282   283
+                2001-05-16       284    285       286   287
+                2001-05-23       288    289       290   291
+                2001-05-30       292    293       294   295
+            - type: code
+              caption: Duplicate timestamps — aggregate them with groupby(level=0).
+              source: |
+                dup_dates = pd.DatetimeIndex(["2000-01-01", "2000-01-02", "2000-01-02",
+                                              "2000-01-02", "2000-01-03"])
+                dup_ts = pd.Series(np.arange(5), index=dup_dates)
+                print(dup_ts.index.is_unique, dup_ts.loc["2000-01-02"].tolist())
+                grouped = dup_ts.groupby(level=0)
+                print(grouped.mean())
+                print(grouped.count().tolist())
+            - type: output
+              kind: text
+              text: |
+                False [1, 2, 3]
+                2000-01-01    0.0
+                2000-01-02    2.0
+                2000-01-03    4.0
+                dtype: float64
+                [1, 3, 1]
+
+        - key: visualize
+          label: Visualize
+          blocks:
+            - type: code
+              caption: Date-string selection on real prices — AAPL around the 2008 crisis.
+              datasets: [pydata-book]
+              source: |
+                import matplotlib.pyplot as plt
+
+                px = pd.read_csv("/opt/opencs/datasets/pydata-book/v1/stock_px.csv",
+                                 index_col=0, parse_dates=True)
+                window = px.loc["2008-06":"2009-06", "AAPL"]
+                fig, ax = plt.subplots()
+                ax.plot(window.index, window.to_numpy(), "k-")
+                ax.set_title("AAPL, June 2008 to June 2009")
+                print(len(window), window.idxmin().date(), window.min())
+            - type: output
+              kind: text
+              text: |
+                273 2009-01-20 78.2
+
+        - key: debug
+          label: Debug
+          blocks:
+            - type: debug
+              id: dbg-df-date-key
+              title: Selecting a month from a DataFrame
+              prompt: |
+                The goal is the rows of `long_df` that fall in May 2001. The code raises an
+                error. Fix the selection so `may` holds those rows.
+              setup: |
+                import numpy as np
+                import pandas as pd
+                dates = pd.date_range("2000-01-01", periods=100, freq="W-WED")
+                long_df = pd.DataFrame(np.arange(400).reshape(100, 4), index=dates,
+                                       columns=["Colorado", "Texas", "New York", "Ohio"])
+              code: |
+                may = long_df["2001-05"]
+                print(may)
+              error: KeyError
+              checks:
+                - id: rows
+                  description: may has the 5 Wednesdays of May 2001
+                  code: |
+                    assert len(may) == 5, len(may)
+                    assert (may.index.month == 5).all() and (may.index.year == 2001).all()
+              hints:
+                - On a DataFrame, `df[...]` with a string looks for a column of that name.
+                - Row selection by label (including partial date strings) goes through `.loc`.
+              fix: |
+                may = long_df.loc["2001-05"]
+                print(may)
+              explanation: df["2001-05"] is a column lookup and there is no such column; long_df.loc["2001-05"] selects rows by date.
+            - type: debug
+              id: dbg-dayfirst
+              title: European dates read the American way
+              prompt: |
+                These invoice dates were written day/month/year (1 Feb, 5 Mar, 11 Apr 2011).
+                The code runs, but the months come out wrong. Parse them correctly.
+              setup: |
+                import pandas as pd
+                raw = ["01/02/2011", "05/03/2011", "11/04/2011"]
+              code: |
+                invoice_dates = pd.to_datetime(raw)
+                print(invoice_dates.month.tolist())
+              checks:
+                - id: months
+                  description: months are February, March, April
+                  code: assert invoice_dates.month.tolist() == [2, 3, 4], invoice_dates.month.tolist()
+                - id: days
+                  description: days are 1, 5, 11
+                  code: assert invoice_dates.day.tolist() == [1, 5, 11], invoice_dates.day.tolist()
+              hints:
+                - Without a format, pandas assumes month/day/year for slash-separated dates.
+                - "Pass `format=\"%d/%m/%Y\"` (or `dayfirst=True`)."
+              fix: |
+                invoice_dates = pd.to_datetime(raw, format="%d/%m/%Y")
+                print(invoice_dates.month.tolist())
+              explanation: Ambiguous dates are parsed month-first by default; an explicit format says the day comes first.
+
+        - key: practice
+          label: Practice
+          blocks:
+            - type: exercise
+              id: ex-daily-readings
+              title: Clean up sensor readings
+              prompt: |
+                `stamps` and `values` are raw readings (one stamp is missing). Build a Series
+                `readings` indexed by the parsed timestamps (drop the reading whose stamp is
+                missing), then `daily` — the **mean** reading per timestamp (duplicates
+                averaged). Finally `jan2` — the value of `daily` on 2020-01-02.
+              setup: |
+                import pandas as pd
+                stamps = ["2020-01-01", "2020-01-02", "2020-01-02", None, "2020-01-03", "2020-01-03"]
+                values = [10.0, 12.0, 14.0, 99.0, 9.0, 11.0]
+              starter: |
+                readings = None  # TODO: Series indexed by pd.to_datetime(stamps), NaT row removed
+                daily = None     # TODO: mean per timestamp
+                jan2 = None      # TODO
+                print(daily, jan2)
+              checks:
+                - id: readings
+                  description: readings has 5 rows and a DatetimeIndex without NaT
+                  code: |
+                    import pandas as pd
+                    assert isinstance(readings.index, pd.DatetimeIndex)
+                    assert len(readings) == 5 and not readings.index.hasnans
+                - id: daily
+                  description: daily has one row per date
+                  code: |
+                    assert daily.index.is_unique and len(daily) == 3
+                    assert daily.tolist() == [10.0, 13.0, 10.0], daily.tolist()
+                - id: jan2
+                  description: jan2 is 13.0
+                  code: assert jan2 == 13.0, jan2
+              hints:
+                - "`pd.Series(values, index=pd.to_datetime(stamps))`, then keep rows where `index.notna()`."
+                - "`readings.groupby(level=0).mean()` averages duplicate timestamps."
+                - "`daily.loc[\"2020-01-02\"]` selects one day."
+              solution: |
+                readings = pd.Series(values, index=pd.to_datetime(stamps))
+                readings = readings[readings.index.notna()]
+                daily = readings.groupby(level=0).mean()
+                jan2 = daily.loc["2020-01-02"]
+                print(daily, jan2)
+            - type: checklist
+              items:
+                - I can subtract datetimes to get a timedelta and add timedeltas to dates.
+                - I can format with strftime and parse with strptime or pd.to_datetime (with format=).
+                - I can select a year, month or range from a time-indexed Series or DataFrame with .loc.
+                - I can collapse duplicate timestamps with groupby(level=0).
+      takeaways:
+        - datetime marks a point in time; timedelta measures the distance between two points.
+        - pd.to_datetime vectorises parsing; give format= for non-US layouts; missing values become NaT.
+        - A DatetimeIndex supports partial-string selection like .loc["2001-05"] and date slices.
+        - Duplicate timestamps are legal; aggregate them with groupby(level=0).
+      glossary:
+        - term: Timestamp
+          definition: pandas' scalar point in time (a drop-in replacement for datetime with nanosecond support).
+        - term: NaT
+          definition: Not a Time — the missing-value marker for datetime data.
+        - term: Partial-string indexing
+          definition: Selecting all timestamps that fall in a period described by a string such as "2001" or "2001-05".
+
+  - slug: book-date-ranges-shifting-timezones
+    title: Date ranges, shifting and time zones
+    objective: Generate regular date ranges with frequency aliases and offsets, lead and lag data with shift, and localise and convert time zones.
+    summary: Book §11.3–11.4. Use pd.date_range with modern frequency aliases, date offsets and rollforward/rollback, shift and pct_change, and tz_localize/tz_convert across time zones.
+    estimated_minutes: 30
+    datasets: []
+    exercises: [book-market-calendar]
+    notebook_activity:
+      title: Date ranges, shifting and time zones
+      intro_markdown: |
+        # Date ranges, shifting and time zones
+
+        Companion notebook for *Python for Data Analysis* §11.3–11.4. Remember the
+        modern aliases: `"ME"` for month end, `"h"` for hour, `"min"` for minute.
+      cells:
+        - source: |
+            import numpy as np
+            import pandas as pd
+            from pandas.tseries.offsets import Day, Hour, MonthEnd
+
+            pd.date_range("2000-01-01", "2000-12-01", freq="BME")
+        - source: |
+            pd.date_range("2012-01-01", "2012-09-01", freq="WOM-3FRI")
+        - source: |
+            ts = pd.Series([1.0, 2.0, 4.0, 5.0], index=pd.date_range("2000-01-01", periods=4, freq="ME"))
+            pd.DataFrame({"ts": ts, "lag": ts.shift(1), "pct": ts.pct_change()})
+        - source: |
+            MonthEnd().rollforward(pd.Timestamp("2011-11-17")), MonthEnd().rollback(pd.Timestamp("2011-11-17"))
+        - source: |
+            stamps = pd.date_range("2012-03-09 09:30", periods=6, freq="D", tz="America/New_York")
+            stamps.tz_convert("UTC")
+    content:
+      stages:
+        - key: explore
+          label: Explore
+          blocks:
+            - type: book_ref
+              chapter: 11
+              section: "11.3"
+              title: Date Ranges, Frequencies, and Shifting
+              page: 327
+              url: https://wesmckinney.com/book/time-series.html
+            - type: markdown
+              text: |
+                Real time series are often *meant* to be regular — daily, monthly, every
+                business day — even if the raw data has gaps. pandas describes regularity
+                with a **frequency** (a short alias like `"D"`, `"ME"`, `"h"`), and generates
+                the matching timestamps with `pd.date_range`.
+
+                Once a series has a frequency you can shift it forward or back in time,
+                roll dates to period boundaries, and convert between time zones safely.
+            - type: code
+              source: |
+                import numpy as np
+                import pandas as pd
+
+                index = pd.date_range("2012-04-01", "2012-06-01")
+                print(len(index), index[0].date(), index[-1].date(), index.freqstr)
+                print(pd.date_range(start="2012-04-01", periods=5).strftime("%m-%d").tolist())
+            - type: output
+              kind: text
+              text: |
+                62 2012-04-01 2012-06-01 D
+                ['04-01', '04-02', '04-03', '04-04', '04-05']
+
+        - key: understand
+          label: Understand
+          blocks:
+            - type: steps
+              items:
+                - title: Give two of start, end, periods
+                  text: "`pd.date_range` needs any two of them plus `freq` (default `\"D\"`, calendar days)."
+                - title: Aliases are offsets
+                  text: "`\"4h\"` is `Hour(4)`; `\"1h30min\"` combines units; `\"BME\"` is the last business day of each month."
+                - title: Anchored frequencies
+                  text: "`\"W-WED\"` is every Wednesday, `\"WOM-3FRI\"` the third Friday of every month."
+                - title: shift moves data, shift(freq=) moves the index
+                  text: Without `freq` the values slide and NaNs appear; with `freq` the timestamps advance and no data is lost.
+                - title: Localise, then convert
+                  text: "`tz_localize` attaches a zone to naive stamps; `tz_convert` changes an aware series to another zone."
+            - type: callout
+              variant: info
+              title: Book vs today
+              text: |
+                Several frequency aliases from the book now raise `ValueError`. Use
+                `"ME"` instead of `"M"` (month end), `"BME"` instead of `"BM"`, `"QE"`
+                instead of `"Q"`, `"YE"` instead of `"A"`, `"h"` instead of `"H"`, `"min"`
+                instead of `"T"` and `"s"` instead of `"S"`. The book's `pytz` calls are not
+                needed: pass zone names like `"America/New_York"` straight to pandas.
+            - type: quiz
+              id: q-shift
+              question: "`ts` has month-end dates Jan–Apr. What is the first index value of `ts.shift(2, freq=\"ME\")`?"
+              options:
+                - text: "2000-03-31"
+                  correct: true
+                  explain: With freq the timestamps move two month-ends forward; the data stays attached.
+                - text: "2000-01-31, with value NaN"
+                  explain: That describes ts.shift(2) without freq, which slides the values instead.
+                - text: "2000-01-02"
+                  explain: The shift is in units of the frequency (month ends), not days.
+
+        - key: inspect
+          label: Inspect
+          blocks:
+            - type: code
+              caption: Business month ends and normalising times to midnight.
+              source: |
+                print(pd.date_range("2000-01-01", "2000-12-01", freq="BME").day.tolist())
+                print(pd.date_range("2012-05-02 12:56:31", periods=3, normalize=True).tolist())
+            - type: output
+              kind: text
+              text: |
+                [31, 29, 31, 28, 31, 30, 31, 31, 29, 31, 30]
+                [Timestamp('2012-05-02 00:00:00'), Timestamp('2012-05-03 00:00:00'), Timestamp('2012-05-04 00:00:00')]
+            - type: code
+              caption: Offsets combine; anchored offsets like WOM-3FRI pick calendar patterns.
+              source: |
+                from pandas.tseries.offsets import Day, Hour, Minute, MonthEnd
+
+                print(Hour(2) + Minute(30))
+                print(pd.date_range("2000-01-01", periods=4, freq="1h30min").strftime("%H:%M").tolist())
+                monthly3 = pd.date_range("2012-01-01", "2012-09-01", freq="WOM-3FRI")
+                print(monthly3.strftime("%b %d").tolist())
+            - type: output
+              kind: text
+              text: |
+                <150 * Minutes>
+                ['00:00', '01:30', '03:00', '04:30']
+                ['Jan 20', 'Feb 17', 'Mar 16', 'Apr 20', 'May 18', 'Jun 15', 'Jul 20', 'Aug 17']
+
+        - key: execute
+          label: Execute
+          blocks:
+            - type: code
+              caption: Shifting values (lag/lead) versus shifting timestamps.
+              source: |
+                ts = pd.Series([1.0, 2.0, 4.0, 5.0], index=pd.date_range("2000-01-01", periods=4, freq="ME"))
+                print(pd.DataFrame({"ts": ts, "shift(2)": ts.shift(2), "shift(-2)": ts.shift(-2),
+                                    "pct_change": ts.pct_change()}))
+                print(ts.shift(2, freq="ME").index.strftime("%Y-%m-%d").tolist())
+                print(ts.shift(1, freq="90min").index[0])
+            - type: output
+              kind: text
+              text: |2
+                             ts  shift(2)  shift(-2)  pct_change
+                2000-01-31  1.0       NaN        4.0         NaN
+                2000-02-29  2.0       NaN        5.0        1.00
+                2000-03-31  4.0       1.0        NaN        1.00
+                2000-04-30  5.0       2.0        NaN        0.25
+                ['2000-03-31', '2000-04-30', '2000-05-31', '2000-06-30']
+                2000-01-31 01:30:00
+            - type: code
+              caption: Date offsets as arithmetic, and rollforward/rollback to a period boundary.
+              source: |
+                from datetime import datetime
+
+                now = datetime(2011, 11, 17)
+                print(now + 3 * Day(), "|", now + MonthEnd(), "|", now + MonthEnd(2))
+                offset = MonthEnd()
+                print(offset.rollforward(now), "|", offset.rollback(now))
+                ts2 = pd.Series(np.arange(20.0), index=pd.date_range("2000-01-15", periods=20, freq="4D"))
+                print(ts2.groupby(offset.rollforward).mean())
+            - type: output
+              kind: text
+              text: |
+                2011-11-20 00:00:00 | 2011-11-30 00:00:00 | 2011-12-31 00:00:00
+                2011-11-30 00:00:00 | 2011-10-31 00:00:00
+                2000-01-31     2.0
+                2000-02-29     8.0
+                2000-03-31    15.5
+                dtype: float64
+            - type: code
+              caption: Localise naive stamps, convert between zones, and watch a DST jump.
+              source: |
+                rng_idx = pd.date_range("2012-03-09 09:30", periods=6, freq="D")
+                tz_ts = pd.Series(np.arange(6.0), index=rng_idx)
+                print(tz_ts.index.tz)
+                ts_eastern = tz_ts.tz_localize("America/New_York")
+                print(ts_eastern.tz_convert("UTC").index.strftime("%m-%d %H:%M").tolist())
+                stamp = pd.Timestamp("2012-03-11 01:30", tz="America/New_York")
+                print(stamp, "->", stamp + Hour())
+            - type: output
+              kind: text
+              text: |
+                None
+                ['03-09 14:30', '03-10 14:30', '03-11 13:30', '03-12 13:30', '03-13 13:30', '03-14 13:30']
+                2012-03-11 01:30:00-05:00 -> 2012-03-11 03:30:00-04:00
+            - type: code
+              caption: Combining two different zones gives a UTC result.
+              source: |
+                ts1 = tz_ts.iloc[:4].tz_localize("Europe/London")
+                ts2 = ts1.tz_convert("Europe/Moscow").iloc[2:]
+                result = ts1 + ts2
+                print(result.index.tz, result.tolist())
+            - type: output
+              kind: text
+              text: |
+                UTC [nan, nan, 4.0, 6.0]
+
+        - key: visualize
+          label: Visualize
+          blocks:
+            - type: code
+              caption: A monthly series and its one-month lag; the gap is the month-over-month change.
+              source: |
+                import matplotlib.pyplot as plt
+
+                rng = np.random.default_rng(3)
+                monthly = pd.Series(100 + rng.standard_normal(24).cumsum(),
+                                    index=pd.date_range("2020-01-31", periods=24, freq="ME"))
+                fig, ax = plt.subplots()
+                ax.plot(monthly.index, monthly.to_numpy(), "k-", label="value")
+                ax.plot(monthly.index, monthly.shift(1).to_numpy(), "C1--", label="lag 1")
+                ax.legend()
+                print(monthly.shift(1).isna().sum(), round(monthly.pct_change().abs().max(), 4))
+            - type: output
+              kind: text
+              text: |
+                1 0.0348
+
+        - key: debug
+          label: Debug
+          blocks:
+            - type: debug
+              id: dbg-month-alias
+              title: The book's month-end alias
+              prompt: |
+                This line, copied from an older tutorial, should produce the last day of each
+                month for the first half of 2024. It now fails. Use the current alias.
+              setup: |
+                import pandas as pd
+              code: |
+                month_ends = pd.date_range("2024-01-01", periods=6, freq="M")
+                print(month_ends)
+              error: ValueError
+              checks:
+                - id: days
+                  description: month ends Jan-Jun 2024
+                  code: |
+                    assert month_ends.strftime("%m-%d").tolist() == ["01-31", "02-29", "03-31", "04-30", "05-31", "06-30"]
+              hints:
+                - Read the error message — pandas suggests the replacement alias.
+                - Month end is now spelled `"ME"`.
+              fix: |
+                month_ends = pd.date_range("2024-01-01", periods=6, freq="ME")
+                print(month_ends)
+              explanation: '"M" was renamed to "ME" (month end) to distinguish it from "MS" (month start); the old alias now raises ValueError.'
+            - type: debug
+              id: dbg-naive-aware
+              title: Mixing naive and aware timestamps
+              prompt: |
+                `trades` is indexed by New York times. The code should compute how long after
+                the 12 March 09:30 cutoff the last trade happened, but it crashes. Fix the cutoff.
+              setup: |
+                import numpy as np
+                import pandas as pd
+                idx = pd.date_range("2012-03-09 09:30", periods=6, freq="D", tz="America/New_York")
+                trades = pd.Series(np.arange(6.0), index=idx)
+              code: |
+                cutoff = pd.Timestamp("2012-03-12 09:30")
+                elapsed = trades.index[-1] - cutoff
+                print(elapsed)
+              error: TypeError
+              checks:
+                - id: elapsed
+                  description: elapsed is exactly 2 days
+                  code: assert elapsed == pd.Timedelta(days=2), elapsed
+              hints:
+                - One side has a time zone and the other doesn't; pandas refuses to guess.
+                - "Create the cutoff with `tz=\"America/New_York\"`."
+              fix: |
+                cutoff = pd.Timestamp("2012-03-12 09:30", tz="America/New_York")
+                elapsed = trades.index[-1] - cutoff
+                print(elapsed)
+              explanation: Arithmetic between tz-naive and tz-aware timestamps is ambiguous, so pandas raises TypeError; localise both to the same zone.
+
+        - key: practice
+          label: Practice
+          blocks:
+            - type: exercise
+              id: ex-lead-lag
+              title: Month-over-month returns
+              prompt: |
+                `prices` holds month-end prices. Create `returns` (the percentage change from
+                the previous month), `next_price` (each month's **following** month price,
+                aligned on the current date) and `moved` (the same prices with the index
+                moved one month end **forward**, without losing any value).
+              setup: |
+                import pandas as pd
+                prices = pd.Series([100.0, 110.0, 99.0, 108.9],
+                                   index=pd.date_range("2021-01-31", periods=4, freq="ME"))
+              starter: |
+                returns = None     # TODO
+                next_price = None  # TODO
+                moved = None       # TODO
+                print(returns, next_price, moved, sep="\n\n")
+              checks:
+                - id: returns
+                  description: returns are NaN, 0.1, -0.1, 0.1
+                  code: |
+                    import math
+                    assert math.isnan(returns.iloc[0])
+                    assert all(abs(a - b) < 1e-9 for a, b in zip(returns.iloc[1:], [0.1, -0.1, 0.1]))
+                - id: next
+                  description: next_price leads by one month
+                  code: |
+                    import math
+                    assert next_price.iloc[0] == 110.0 and math.isnan(next_price.iloc[-1])
+                - id: moved
+                  description: moved keeps all 4 values and starts at 2021-02-28
+                  code: |
+                    assert moved.tolist() == prices.tolist()
+                    assert str(moved.index[0].date()) == "2021-02-28", moved.index[0]
+              hints:
+                - "`pct_change()` compares each value to the previous one."
+                - "`shift(-1)` leads; `shift(1, freq=\"ME\")` moves the timestamps instead of the values."
+              solution: |
+                returns = prices.pct_change()
+                next_price = prices.shift(-1)
+                moved = prices.shift(1, freq="ME")
+                print(returns, next_price, moved, sep="\n\n")
+            - type: checklist
+              items:
+                - I can generate date ranges with modern aliases (ME, BME, h, min, W-WED, WOM-3FRI).
+                - I know the difference between shift(n) and shift(n, freq=...).
+                - I can roll dates to month ends with offsets and group by rollforward.
+                - I can localise and convert time zones and avoid naive/aware mix-ups.
+      takeaways:
+        - pd.date_range builds regular DatetimeIndexes from start/end/periods and a frequency alias.
+        - Frequency aliases are date offsets; anchored ones (W-WED, WOM-3FRI, BME) follow calendar rules.
+        - shift(n) slides values; shift(n, freq=...) moves timestamps; pct_change is x / x.shift(1) - 1.
+        - tz_localize attaches a zone, tz_convert changes it; mixing zones yields UTC, mixing naive and aware raises.
+      glossary:
+        - term: Frequency alias
+          definition: A short string such as "D", "ME" or "4h" naming a regular spacing of timestamps.
+        - term: Date offset
+          definition: An object (Day, MonthEnd, Hour...) that moves a timestamp by a calendar-aware amount.
+        - term: Localisation
+          definition: Attaching a time zone to naive timestamps without changing their wall-clock values.
+
+  - slug: book-periods-resampling
+    title: Periods and resampling
+    objective: Represent spans of time with Period and PeriodIndex, convert frequencies, and downsample or upsample time series with resample.
+    summary: Book §11.5–11.6. Period arithmetic and asfreq, fiscal quarters, to_period/to_timestamp, a PeriodIndex from macrodata, and resample for downsampling (closed/label, OHLC), upsampling and period data.
+    estimated_minutes: 30
+    datasets: [pydata-book]
+    exercises: [book-quarterly-macro]
+    notebook_activity:
+      title: Periods and resampling
+      intro_markdown: |
+        # Periods and resampling
+
+        Companion notebook for *Python for Data Analysis* §11.5–11.6. A Period is a span
+        (a month, a quarter); resample changes how finely time is sliced.
+      cells:
+        - source: |
+            import numpy as np
+            import pandas as pd
+
+            p = pd.Period("2007", freq="Y-DEC")
+            p + 5, p.asfreq("M", how="start"), p.asfreq("M", how="end")
+        - source: |
+            data = pd.read_csv("/opt/opencs/datasets/pydata-book/v1/macrodata.csv")
+            data.index = pd.PeriodIndex.from_fields(year=data["year"].astype(int),
+                                                     quarter=data["quarter"].astype(int), freq="Q-DEC")
+            data["infl"].head()
+        - source: |
+            ts = pd.Series(np.arange(12), index=pd.date_range("2000-01-01", periods=12, freq="min"))
+            ts.resample("5min", closed="right", label="right").sum()
+        - source: |
+            ts.resample("5min").ohlc()
+        - source: |
+            data["realgdp"].resample("Y-DEC").mean().head()
+    content:
+      stages:
+        - key: explore
+          label: Explore
+          blocks:
+            - type: book_ref
+              chapter: 11
+              section: "11.5"
+              title: Periods and Period Arithmetic
+              page: 339
+              url: https://wesmckinney.com/book/time-series.html
+            - type: markdown
+              text: |
+                A timestamp is an instant. Much economic and business data, though, describes
+                a **span**: GDP for 2008 Q3, sales for March. pandas models spans with
+                `Period`, and a column of them with `PeriodIndex`.
+
+                The second half of the lesson is `resample`: turning daily data into monthly
+                totals (downsampling) or weekly data into daily rows (upsampling) — a groupby
+                where the groups are time bins.
+            - type: code
+              source: |
+                import numpy as np
+                import pandas as pd
+
+                p = pd.Period("2007", freq="Y-DEC")
+                print(p, p + 5, p - 2)
+                print(pd.Period("2014", freq="Y-DEC") - p)
+                periods = pd.period_range("2000-01-01", "2000-06-30", freq="M")
+                print(periods.astype(str).tolist(), periods.freqstr)
+            - type: output
+              kind: text
+              text: |
+                2007 2012 2005
+                <7 * YearEnds: month=12>
+                ['2000-01', '2000-02', '2000-03', '2000-04', '2000-05', '2000-06'] M
+
+        - key: understand
+          label: Understand
+          blocks:
+            - type: steps
+              items:
+                - title: Periods are spans
+                  text: "`pd.Period(\"2007\", freq=\"Y-DEC\")` covers all of 2007; adding an integer moves by whole periods."
+                - title: asfreq changes granularity
+                  text: "`how=\"start\"` or `\"end\"` picks which sub-period of the span you want (e.g. Jan or Dec of a year)."
+                - title: Fiscal years and quarters
+                  text: "`\"Y-JUN\"` is a year ending in June; `\"Q-JAN\"` quarters belong to a fiscal year ending in January."
+                - title: Timestamps ↔ periods
+                  text: "`to_period(\"M\")` maps each timestamp to its month; `to_timestamp()` goes back to the start (or end) instant."
+                - title: resample = groupby on time bins
+                  text: "`ts.resample(\"5min\").sum()` downsamples; `.asfreq()`/`.ffill()` after a finer rule upsamples."
+            - type: callout
+              variant: info
+              title: Book vs today
+              text: |
+                Annual periods are `"Y-DEC"` (the book's `"A-DEC"` raises). Period frequencies
+                keep `"M"` and `"Q"`, while *timestamp* frequencies use `"ME"` and `"QE"`.
+                `resample(..., how="ohlc")` and `fill_method="ffill"` are gone — chain
+                `.ohlc()` or `.ffill()` instead — and `loffset=` was removed (add an offset to the
+                result's index). `pd.PeriodIndex(year=..., quarter=...)` is now
+                `pd.PeriodIndex.from_fields(...)`.
+            - type: quiz
+              id: q-closed-label
+              question: "For `ts.resample(\"5min\").sum()` with one value per minute starting at 00:00, which minutes end up in the bin labelled 00:00?"
+              options:
+                - text: "00:00 through 00:04"
+                  correct: true
+                  explain: Minute-based bins default to closed="left" and label="left", so [00:00, 00:05).
+                - text: "00:01 through 00:05"
+                  explain: That would need closed="right" — the default for minute bins includes the left edge instead.
+                - text: "Only 00:00"
+                  explain: Each bin collects every observation in its 5-minute span.
+
+        - key: inspect
+          label: Inspect
+          blocks:
+            - type: code
+              caption: Converting a yearly period to months, including a fiscal year ending in June.
+              source: |
+                print(p.asfreq("M", how="start"), p.asfreq("M", how="end"))
+                p_jun = pd.Period("2007", freq="Y-JUN")
+                print(p_jun.asfreq("M", how="start"), p_jun.asfreq("M", how="end"))
+                print(pd.Period("Aug-2007", "M").asfreq("Y-JUN"))
+            - type: output
+              kind: text
+              text: |
+                2007-01 2007-12
+                2006-07 2007-06
+                2008
+            - type: code
+              caption: Fiscal quarters — 2012Q4 in a year ending in January runs Nov 2011 to Jan 2012.
+              source: |
+                q = pd.Period("2012Q4", freq="Q-JAN")
+                print(q.asfreq("D", how="start"), q.asfreq("D", how="end"))
+                quarters = pd.period_range("2011Q3", "2012Q4", freq="Q-JAN")
+                print(quarters.to_timestamp(how="start").strftime("%Y-%m-%d").tolist())
+            - type: output
+              kind: text
+              text: |
+                2011-11-01 2012-01-31
+                ['2010-08-01', '2010-11-01', '2011-02-01', '2011-05-01', '2011-08-01', '2011-11-01']
+
+        - key: execute
+          label: Execute
+          blocks:
+            - type: code
+              caption: Timestamps to periods, and a quarterly PeriodIndex built from macrodata's year and quarter columns.
+              datasets: [pydata-book]
+              source: |
+                ts = pd.Series(np.arange(6.0), index=pd.date_range("2000-01-29", periods=6, freq="D"))
+                pts = ts.to_period("M")
+                print(pts.index.astype(str).tolist())
+
+                data = pd.read_csv("/opt/opencs/datasets/pydata-book/v1/macrodata.csv")
+                index = pd.PeriodIndex.from_fields(year=data["year"].astype(int),
+                                                   quarter=data["quarter"].astype(int), freq="Q-DEC")
+                data.index = index
+                print(index[:3].astype(str).tolist(), len(index))
+                print(data["infl"].head(4))
+            - type: output
+              kind: text
+              text: |
+                ['2000-01', '2000-01', '2000-01', '2000-02', '2000-02', '2000-02']
+                ['1959Q1', '1959Q2', '1959Q3'] 203
+                1959Q1    0.00
+                1959Q2    2.34
+                1959Q3    2.74
+                1959Q4    0.27
+                Freq: Q-DEC, Name: infl, dtype: float64
+            - type: code
+              caption: Downsampling minute data into 5-minute bins — closed/label and OHLC.
+              source: |
+                idx = pd.date_range("2000-01-01", periods=12, freq="min")
+                ts = pd.Series(np.arange(12), index=idx)
+                print(ts.resample("5min").sum().tolist())
+                print(ts.resample("5min", closed="right", label="right").sum())
+                print(ts.resample("5min").ohlc())
+            - type: output
+              kind: text
+              text: |
+                [10, 35, 21]
+                2000-01-01 00:00:00     0
+                2000-01-01 00:05:00    15
+                2000-01-01 00:10:00    40
+                2000-01-01 00:15:00    11
+                Freq: 5min, dtype: int64
+                                     open  high  low  close
+                2000-01-01 00:00:00     0     4    0      4
+                2000-01-01 00:05:00     5     9    5      9
+                2000-01-01 00:10:00    10    11   10     11
+            - type: code
+              caption: Upsampling weekly data to daily — asfreq leaves gaps, ffill fills them.
+              source: |
+                frame = pd.DataFrame([[1.0, 2.0], [3.0, 4.0]],
+                                     index=pd.date_range("2000-01-05", periods=2, freq="W-WED"),
+                                     columns=["Colorado", "Texas"])
+                daily = frame.resample("D").asfreq()
+                print(len(daily), int(daily["Colorado"].isna().sum()))
+                print(frame.resample("D").ffill(limit=2).head(4))
+                print(frame.resample("W-THU").ffill())
+            - type: output
+              kind: text
+              text: |
+                8 6
+                            Colorado  Texas
+                2000-01-05       1.0    2.0
+                2000-01-06       1.0    2.0
+                2000-01-07       1.0    2.0
+                2000-01-08       NaN    NaN
+                            Colorado  Texas
+                2000-01-06       1.0    2.0
+                2000-01-13       3.0    4.0
+            - type: code
+              caption: Resampling period-indexed data — monthly to annual, then annual to quarterly.
+              source: |
+                pframe = pd.DataFrame({"x": np.arange(24.0)},
+                                      index=pd.period_range("2000-01", "2001-12", freq="M"))
+                annual = pframe.resample("Y-DEC").mean()
+                print(annual)
+                print(annual.resample("Q-DEC").ffill().head(5))
+                print(annual.resample("Q-DEC", convention="end").asfreq().head(5))
+            - type: output
+              kind: text
+              text: |2
+                         x
+                2000   5.5
+                2001  17.5
+                           x
+                2000Q1   5.5
+                2000Q2   5.5
+                2000Q3   5.5
+                2000Q4   5.5
+                2001Q1  17.5
+                           x
+                2000Q4   5.5
+                2001Q1   NaN
+                2001Q2   NaN
+                2001Q3   NaN
+                2001Q4  17.5
+
+        - key: visualize
+          label: Visualize
+          blocks:
+            - type: code
+              caption: Quarterly real GDP and its annual average (downsampled with periods).
+              source: |
+                import matplotlib.pyplot as plt
+
+                gdp = data["realgdp"]
+                annual_gdp = gdp.resample("Y-DEC").mean()
+                fig, ax = plt.subplots()
+                ax.plot(gdp.index.to_timestamp(), gdp.to_numpy(), color="0.6", label="quarterly")
+                ax.plot(annual_gdp.index.to_timestamp(how="end"), annual_gdp.to_numpy(), "k-", label="annual mean")
+                ax.legend()
+                print(len(gdp), len(annual_gdp), str(annual_gdp.index[-1]))
+            - type: output
+              kind: text
+              text: |
+                203 51 2009
+
+        - key: debug
+          label: Debug
+          blocks:
+            - type: debug
+              id: dbg-period-freq
+              title: Subtracting periods of different frequency
+              prompt: |
+                `gap` should be the number of months from the start of 2010 to September 2010
+                (8 months). The subtraction fails. Make both periods monthly first.
+              setup: |
+                import pandas as pd
+                sept = pd.Period("2010-09", freq="M")
+                year = pd.Period("2010", freq="Y-DEC")
+              code: |
+                gap = (sept - year).n
+                print(gap)
+              error: IncompatibleFrequency
+              checks:
+                - id: gap
+                  description: gap is 8
+                  code: assert gap == 8, gap
+              hints:
+                - Period arithmetic only works between periods with the same frequency.
+                - "`year.asfreq(\"M\", how=\"start\")` is January 2010."
+              fix: |
+                gap = (sept - year.asfreq("M", how="start")).n
+                print(gap)
+              explanation: A month and a year are different units; converting the year to its first month makes the difference a count of months.
+            - type: debug
+              id: dbg-resample-closed
+              title: Bins on the wrong edge
+              prompt: |
+                A meter reports once a minute. The spec says each 5-minute total covers the
+                interval **(t − 5 min, t]** and is labelled with its end time **t**. The code
+                runs, but the totals don't match the spec. Fix the resample call.
+              setup: |
+                import numpy as np
+                import pandas as pd
+                meter = pd.Series(np.arange(12), index=pd.date_range("2000-01-01", periods=12, freq="min"))
+              code: |
+                totals = meter.resample("5min").sum()
+                print(totals)
+              checks:
+                - id: first
+                  description: the 00:00 bin holds only the 00:00 reading (0)
+                  code: assert totals.loc["2000-01-01 00:00"] == 0, totals
+                - id: second
+                  description: the 00:05 bin holds minutes 1-5 (sum 15)
+                  code: assert totals.loc["2000-01-01 00:05"] == 15, totals
+              hints:
+                - By default minute bins include the left edge and are labelled by it.
+                - "`closed=\"right\", label=\"right\"` matches the spec."
+              fix: |
+                totals = meter.resample("5min", closed="right", label="right").sum()
+                print(totals)
+              explanation: The default bins are [t, t+5min) labelled t; the spec needs right-closed bins labelled by their right edge.
+
+        - key: practice
+          label: Practice
+          blocks:
+            - type: exercise
+              id: ex-quarterly-sales
+              title: Daily sales to quarterly totals
+              prompt: |
+                `sales` has one value per day for 2021. Create `q_totals`, the **quarterly
+                sum**, indexed by a quarterly `PeriodIndex` (`2021Q1` … `2021Q4`), and
+                `q1_days`, the number of days that fell in Q1.
+              setup: |
+                import numpy as np
+                import pandas as pd
+                sales = pd.Series(1.0, index=pd.date_range("2021-01-01", "2021-12-31", freq="D"))
+              starter: |
+                q_totals = None  # TODO: resample to quarter ends, then to_period
+                q1_days = None   # TODO
+                print(q_totals, q1_days)
+              checks:
+                - id: index
+                  description: q_totals has a quarterly PeriodIndex 2021Q1..2021Q4
+                  code: |
+                    import pandas as pd
+                    assert isinstance(q_totals.index, pd.PeriodIndex), type(q_totals.index)
+                    assert q_totals.index.astype(str).tolist() == ["2021Q1", "2021Q2", "2021Q3", "2021Q4"]
+                - id: values
+                  description: totals are 90, 91, 92, 92
+                  code: assert q_totals.tolist() == [90.0, 91.0, 92.0, 92.0], q_totals.tolist()
+                - id: q1
+                  description: q1_days is 90
+                  code: assert q1_days == 90, q1_days
+              hints:
+                - "`sales.resample(\"QE\").sum()` gives quarter-end timestamps."
+                - "`.to_period(\"Q\")` turns them into quarterly periods; or `sales.to_period(\"Q\").groupby(level=0).sum()`."
+              solution: |
+                q_totals = sales.resample("QE").sum().to_period("Q")
+                q1_days = int(q_totals.loc["2021Q1"])
+                print(q_totals, q1_days)
+            - type: checklist
+              items:
+                - I can create Periods, do period arithmetic and convert with asfreq(how=...).
+                - I can work with fiscal year and quarter frequencies like Y-JUN and Q-JAN.
+                - I can build a PeriodIndex from year and quarter columns.
+                - I can downsample with closed/label, compute OHLC and upsample with ffill.
+      takeaways:
+        - Periods represent spans; arithmetic moves by whole periods and requires matching frequencies.
+        - asfreq converts a period to a finer or coarser frequency, choosing the start or end sub-period.
+        - to_period and to_timestamp move between instants and spans.
+        - resample is a time-based groupby; closed and label decide bin edges and names.
+      glossary:
+        - term: Period
+          definition: A span of time such as a day, month, quarter or year, with a frequency.
+        - term: Downsampling
+          definition: Aggregating data to a coarser frequency, e.g. daily to monthly.
+        - term: Upsampling
+          definition: Converting to a finer frequency, which creates new rows that must be filled or interpolated.
+
+  - slug: book-moving-window-functions
+    title: Moving window functions
+    objective: Compute rolling, expanding and exponentially weighted statistics on stock prices, including rolling correlations and custom window functions.
+    summary: Book §11.7. Rolling means and min_periods, expanding windows, ewm with span, rolling correlation of returns with the S&P 500, time-offset windows and rolling apply.
+    estimated_minutes: 30
+    datasets: [pydata-book]
+    exercises: [book-rolling-stats]
+    notebook_activity:
+      title: Moving window functions
+      intro_markdown: |
+        # Moving window functions
+
+        Companion notebook for *Python for Data Analysis* §11.7, using daily closing
+        prices. Try different window lengths and see how smooth the curves become.
+      cells:
+        - source: |
+            import numpy as np
+            import pandas as pd
+
+            close_px_all = pd.read_csv("/opt/opencs/datasets/pydata-book/v1/stock_px.csv",
+                                       parse_dates=True, index_col=0)
+            close_px = close_px_all[["AAPL", "MSFT", "XOM"]].resample("B").ffill()
+            close_px["AAPL"].rolling(250).mean().plot()
+        - source: |
+            returns = close_px.pct_change()
+            returns["AAPL"].rolling(250, min_periods=10).std().plot()
+        - source: |
+            aapl = close_px["AAPL"].loc["2006":"2007"]
+            aapl.ewm(span=30).mean().plot()
+        - source: |
+            spx_rets = close_px_all["SPX"].pct_change()
+            returns.rolling(125, min_periods=100).corr(spx_rets).plot()
+    content:
+      stages:
+        - key: explore
+          label: Explore
+          blocks:
+            - type: book_ref
+              chapter: 11
+              section: "11.7"
+              title: Moving Window Functions
+              page: 354
+              url: https://wesmckinney.com/book/time-series.html
+            - type: markdown
+              text: |
+                Daily prices are noisy. A **moving window** statistic recomputes a summary
+                (mean, standard deviation, correlation...) over the last *n* observations at
+                every point in time, so the result is another time series — smoother, and
+                easier to read for trends and changing risk.
+
+                In pandas every window type starts with a method on the Series or DataFrame
+                (`rolling`, `expanding`, `ewm`) followed by the aggregation you want.
+            - type: code
+              datasets: [pydata-book]
+              source: |
+                import numpy as np
+                import pandas as pd
+
+                close_px_all = pd.read_csv("/opt/opencs/datasets/pydata-book/v1/stock_px.csv",
+                                           parse_dates=True, index_col=0)
+                close_px = close_px_all[["AAPL", "MSFT", "XOM"]].resample("B").ffill()
+                ma250 = close_px["AAPL"].rolling(250).mean()
+                print(close_px.shape, int(ma250.isna().sum()))
+                print(ma250.tail(3).round(3))
+            - type: output
+              kind: text
+              text: |
+                (5662, 3) 249
+                2011-10-12    348.334
+                2011-10-13    348.747
+                2011-10-14    349.231
+                Freq: B, Name: AAPL, dtype: float64
+
+        - key: understand
+          label: Understand
+          blocks:
+            - type: steps
+              items:
+                - title: rolling(n) — fixed-size window
+                  text: Each result uses the last n rows. The first n−1 results are NaN unless you lower `min_periods`.
+                - title: rolling("20D") — time-based window
+                  text: With a DatetimeIndex, an offset string uses every row in the last 20 calendar days, however many that is.
+                - title: expanding() — everything so far
+                  text: The window starts at the first row and grows; useful for running averages.
+                - title: ewm(span=n) — fading memory
+                  text: Exponentially weighted statistics weight recent rows more, reacting faster than a simple rolling mean.
+                - title: Binary windows and custom functions
+                  text: "`rolling(n).corr(other)` correlates two series; `rolling(n).apply(func, raw=True)` runs your own function on each window."
+            - type: callout
+              variant: info
+              title: Book vs today
+              text: |
+                Top-level functions like `pd.rolling_mean(s, 250)`, `pd.rolling_std`,
+                `pd.ewma` and `pd.rolling_corr` were removed long ago. Use the method chain:
+                `s.rolling(250).mean()`, `s.ewm(span=30).mean()`, `a.rolling(125).corr(b)`.
+                `rolling_apply` became `rolling(...).apply(func, raw=True)` — `raw=True` hands
+                your function a NumPy array, which is faster and supports `x[-1]`.
+            - type: quiz
+              id: q-min-periods
+              question: "`s` has 100 values and no NaNs. How many NaNs does `s.rolling(20, min_periods=5).mean()` contain?"
+              options:
+                - text: "4"
+                  correct: true
+                  explain: The first result appears once 5 observations are available, at position 4.
+                - text: "19"
+                  explain: That would be the default min_periods (equal to the window size, 20).
+                - text: "0"
+                  explain: The first few windows have fewer than 5 observations.
+
+        - key: inspect
+          label: Inspect
+          blocks:
+            - type: code
+              caption: min_periods lets the rolling std start after 10 observations instead of 250.
+              source: |
+                returns = close_px.pct_change()
+                aapl_std250 = returns["AAPL"].rolling(250, min_periods=10).std()
+                print(aapl_std250.iloc[8:12].round(5))
+                print(aapl_std250.first_valid_index().date())
+            - type: output
+              kind: text
+              text: |
+                1990-02-13        NaN
+                1990-02-14        NaN
+                1990-02-15    0.02239
+                1990-02-16    0.02161
+                Freq: B, Name: AAPL, dtype: float64
+                1990-02-15
+            - type: code
+              caption: An expanding mean of the rolling volatility — a running average from the start.
+              source: |
+                expanding_mean = aapl_std250.expanding().mean()
+                ends = expanding_mean.dropna().iloc[[0, -1]].round(5)
+                print(dict(zip(ends.index.strftime("%Y-%m-%d"), ends.tolist())))
+            - type: output
+              kind: text
+              text: |
+                {'1990-02-15': 0.02239, '2011-10-14': 0.02936}
+
+        - key: execute
+          label: Execute
+          blocks:
+            - type: code
+              caption: Rolling over a whole DataFrame, and fixed-count vs calendar-day windows.
+              source: |
+                ma60 = close_px.rolling(60).mean()
+                print(ma60.iloc[-1].round(2))
+                raw_aapl = close_px_all["AAPL"]          # trading days only, irregular gaps
+                counts = raw_aapl.rolling("20D").count()
+                print(int(counts.min()), int(counts.max()))
+                print(round(raw_aapl.rolling("20D").mean().iloc[-1], 2))
+            - type: output
+              kind: text
+              text: |
+                AAPL    385.88
+                MSFT     25.91
+                XOM      73.89
+                Name: 2011-10-14 00:00:00, dtype: float64
+                1 15
+                391.04
+            - type: code
+              caption: A 30-day simple moving average versus an exponentially weighted one.
+              source: |
+                aapl = close_px["AAPL"].loc["2006":"2007"]
+                ma30 = aapl.rolling(30, min_periods=20).mean()
+                ewma30 = aapl.ewm(span=30).mean()
+                print(pd.DataFrame({"price": aapl, "ma30": ma30, "ewma30": ewma30}).tail(3).round(2))
+            - type: output
+              kind: text
+              text: |2
+                             price    ma30  ewma30
+                2007-12-27  198.57  183.76  186.23
+                2007-12-28  199.83  184.87  187.11
+                2007-12-31  198.08  186.01  187.81
+            - type: code
+              caption: Rolling 6-month correlation of each stock's daily returns with the S&P 500.
+              source: |
+                spx_rets = close_px_all["SPX"].pct_change()
+                corr = returns["AAPL"].rolling(125, min_periods=100).corr(spx_rets)
+                print(corr.dropna().index[0].date(), round(corr.dropna().iloc[-1], 4))
+                all_corr = returns.rolling(125, min_periods=100).corr(spx_rets)
+                print(all_corr.iloc[-1].round(3))
+            - type: output
+              kind: text
+              text: |
+                1990-06-26 0.7299
+                AAPL    0.730
+                MSFT    0.841
+                XOM     0.914
+                Name: 2011-10-14 00:00:00, dtype: float64
+            - type: code
+              caption: A custom window function — where does a 2% daily gain rank within the past year?
+              timeout_seconds: 60
+              source: |
+                from scipy.stats import percentileofscore
+
+                def score_at_2percent(x):
+                    return percentileofscore(x, 0.02)
+
+                result = returns["AAPL"].rolling(250).apply(score_at_2percent, raw=True)
+                ends = result.dropna().iloc[[0, -1]].round(2)
+                print(dict(zip(ends.index.strftime("%Y-%m-%d"), ends.tolist())))
+            - type: output
+              kind: text
+              text: |
+                {'1991-01-17': 77.2, '2011-10-14': 91.6}
+
+        - key: visualize
+          label: Visualize
+          blocks:
+            - type: code
+              caption: AAPL price with its 250-day moving average, and the rolling correlation with SPX.
+              source: |
+                import matplotlib.pyplot as plt
+
+                fig, axes = plt.subplots(2, 1, sharex=True, figsize=(8, 6))
+                axes[0].plot(close_px.index, close_px["AAPL"].to_numpy(), color="0.6", label="AAPL")
+                axes[0].plot(ma250.index, ma250.to_numpy(), "k-", label="250-day mean")
+                axes[0].legend()
+                axes[1].plot(corr.index, corr.to_numpy(), "C0-")
+                axes[1].set_ylabel("corr with SPX")
+                print(len(axes[0].lines), len(axes[1].lines))
+            - type: output
+              kind: text
+              text: |
+                2 1
+            - type: chart
+              title: Average rolling AAPL–SPX correlation by year
+              caption: Yearly mean of the 125-day rolling correlation computed above.
+              spec:
+                type: line
+                x: year
+                y: corr
+                data:
+                  - {year: 1990, corr: 0.526}
+                  - {year: 1991, corr: 0.387}
+                  - {year: 1992, corr: 0.535}
+                  - {year: 1993, corr: 0.287}
+                  - {year: 1994, corr: 0.253}
+                  - {year: 1995, corr: 0.182}
+                  - {year: 1996, corr: 0.184}
+                  - {year: 1997, corr: 0.177}
+                  - {year: 1998, corr: 0.322}
+                  - {year: 1999, corr: 0.465}
+                  - {year: 2000, corr: 0.477}
+                  - {year: 2001, corr: 0.52}
+                  - {year: 2002, corr: 0.588}
+                  - {year: 2003, corr: 0.575}
+                  - {year: 2004, corr: 0.473}
+                  - {year: 2005, corr: 0.436}
+                  - {year: 2006, corr: 0.42}
+                  - {year: 2007, corr: 0.41}
+                  - {year: 2008, corr: 0.613}
+                  - {year: 2009, corr: 0.708}
+                  - {year: 2010, corr: 0.689}
+                  - {year: 2011, corr: 0.661}
+
+        - key: debug
+          label: Debug
+          blocks:
+            - type: debug
+              id: dbg-rolling-mean-fn
+              title: A function that no longer exists
+              prompt: |
+                This line, written for an old pandas, should compute a 20-day moving average
+                of `prices`. It fails. Rewrite it with the method-chaining API.
+              setup: |
+                import numpy as np
+                import pandas as pd
+                prices = pd.Series(np.arange(1.0, 61.0), index=pd.date_range("2020-01-01", periods=60, freq="B"))
+              code: |
+                ma20 = pd.rolling_mean(prices, 20)
+                print(ma20.tail())
+              error: AttributeError
+              checks:
+                - id: values
+                  description: ma20 ends at 50.5 and has 19 leading NaNs
+                  code: |
+                    assert abs(ma20.iloc[-1] - 50.5) < 1e-9, ma20.iloc[-1]
+                    assert int(ma20.isna().sum()) == 19
+              hints:
+                - "Window functions are methods now: `series.rolling(window)`."
+                - Chain the aggregation you want after `rolling(20)`.
+              fix: |
+                ma20 = prices.rolling(20).mean()
+                print(ma20.tail())
+              explanation: pd.rolling_mean was removed; prices.rolling(20).mean() computes the same thing.
+            - type: debug
+              id: dbg-rolling-apply-raw
+              title: Indexing a window by position
+              prompt: |
+                `momentum` should be the return over each 5-day window (last value / first
+                value − 1). The custom function crashes. Fix it so it receives positions it
+                can index.
+              setup: |
+                import numpy as np
+                import pandas as pd
+                prices = pd.Series(np.arange(1.0, 11.0), index=pd.date_range("2020-01-01", periods=10, freq="B"))
+              code: |
+                def window_return(x):
+                    return x[-1] / x[0] - 1
+
+                momentum = prices.rolling(5).apply(window_return)
+                print(momentum)
+              error: KeyError
+              checks:
+                - id: last
+                  description: last momentum is 10/6 - 1
+                  code: assert abs(momentum.iloc[-1] - (10 / 6 - 1)) < 1e-12, momentum.iloc[-1]
+                - id: nans
+                  description: first 4 values are NaN
+                  code: assert int(momentum.isna().sum()) == 4
+              hints:
+                - By default each window arrives as a Series indexed by dates, so `x[-1]` is a label lookup.
+                - "Pass `raw=True` to get a NumPy array (or use `x.iloc[-1]`)."
+              fix: |
+                def window_return(x):
+                    return x[-1] / x[0] - 1
+
+                momentum = prices.rolling(5).apply(window_return, raw=True)
+                print(momentum)
+              explanation: With raw=False each window is a date-indexed Series and x[-1] looks for the label -1; raw=True passes a plain array where negative positions work.
+
+        - key: practice
+          label: Practice
+          blocks:
+            - type: exercise
+              id: ex-msft-windows
+              title: MSFT moving averages
+              prompt: |
+                Using `msft` (business-day MSFT closes), create `ma50` (50-day rolling mean),
+                `ewm20` (exponentially weighted mean with span 20) and `crossings`: the number
+                of days where `msft` closes **above** `ma50` (ignore days where `ma50` is NaN).
+              setup: |
+                import pandas as pd
+                px = pd.read_csv("/opt/opencs/datasets/pydata-book/v1/stock_px.csv", parse_dates=True, index_col=0)
+                msft = px["MSFT"].resample("B").ffill()
+              starter: |
+                ma50 = None       # TODO
+                ewm20 = None      # TODO
+                crossings = None  # TODO: count of days with msft > ma50
+                print(crossings)
+              checks:
+                - id: ma50
+                  description: ma50 is the 50-day rolling mean
+                  code: |
+                    assert int(ma50.isna().sum()) == 49
+                    assert abs(ma50.iloc[-1] - msft.iloc[-50:].mean()) < 1e-9
+                - id: ewm
+                  description: ewm20 matches ewm(span=20)
+                  code: assert abs(ewm20.iloc[-1] - msft.ewm(span=20).mean().iloc[-1]) < 1e-9
+                - id: crossings
+                  description: crossings counts days above the 50-day mean
+                  code: |
+                    expected = int((msft > msft.rolling(50).mean()).sum())
+                    assert crossings == expected, (crossings, expected)
+              hints:
+                - "`msft.rolling(50).mean()` and `msft.ewm(span=20).mean()`."
+                - Comparisons with NaN are False, so `(msft > ma50).sum()` already ignores the start.
+              solution: |
+                ma50 = msft.rolling(50).mean()
+                ewm20 = msft.ewm(span=20).mean()
+                crossings = int((msft > ma50).sum())
+                print(crossings)
+            - type: checklist
+              items:
+                - I can compute rolling statistics and control the warm-up with min_periods.
+                - I know when to use a fixed-count window versus a time-offset window like "20D".
+                - I can use expanding and ewm(span=...) windows.
+                - I can compute rolling correlations and apply my own function with raw=True.
+      takeaways:
+        - rolling(n).agg() recomputes a statistic over the last n rows; min_periods controls the NaN warm-up.
+        - Offset windows such as rolling("20D") follow calendar time on irregular data.
+        - expanding() grows from the start; ewm(span=n) weights recent observations more.
+        - rolling(n).corr(other) and rolling(n).apply(func, raw=True) cover pairwise and custom windows.
+      glossary:
+        - term: Rolling window
+          definition: A fixed-size (or fixed-duration) window that slides along a series, producing one statistic per position.
+        - term: Exponentially weighted mean
+          definition: An average where weights decay geometrically with age, controlled by span, halflife or alpha.
+        - term: min_periods
+          definition: The minimum number of non-missing observations a window needs before it produces a value.

@@ -1,0 +1,108 @@
+slug: book-clean-pipeline
+title: A Cleaning Pipeline of Functions
+topic: "Book Ch 3 · Data structures, functions, files"
+difficulty: Medium
+position: 1032
+estimated_minutes: 20
+datasets: []
+related_lesson: book-functions
+objective: Compose small functions, pass functions as values, write a generator and handle bad input with try/except.
+instructions:
+  markdown: |
+    `raw_prices` holds messy price strings scraped from a web page (adapted from the
+    string-cleaning example in *Python for Data Analysis* §3.2). Write:
+
+    * `strip_currency(value)` — removes `$` and `,` characters and surrounding spaces.
+    * `to_float(value)` — returns `float(value)`, or `None` if the conversion raises `ValueError`.
+    * `pipeline(values, ops)` — applies every function in the list `ops`, in order, to each value and returns the list of results.
+    * `batches(seq, size)` — a **generator** yielding consecutive lists of at most `size` items.
+
+    Then set:
+
+    * `prices = pipeline(raw_prices, [str.strip, strip_currency, to_float])`
+    * `valid = [p for p in prices if p is not None]`
+    * `batch_totals = [sum(b) for b in batches(valid, 2)]`
+starter_notebook:
+  intro_markdown: |
+    # A cleaning pipeline
+
+    Functions are values: put them in a list and apply them in turn.
+  cells:
+    - source: |
+        raw_prices = ["  $1,200.50", "$35", "n/a", " 7.25 ", "$1,000", "free", "$0.75"]
+    - source: |
+        def strip_currency(value):
+            return None  # TODO
+
+        def to_float(value):
+            return None  # TODO: try/except ValueError
+
+        def pipeline(values, ops):
+            return None  # TODO
+
+        def batches(seq, size):
+            yield None  # TODO
+
+        prices = None        # TODO
+        valid = None         # TODO
+        batch_totals = None  # TODO
+        print(prices, valid, batch_totals, sep="\n")
+hints:
+  - "`value.replace(\"$\", \"\").replace(\",\", \"\").strip()`"
+  - "In `pipeline`, loop over each value and reassign `value = op(value)` for every op, as in the book's `clean_strings`."
+  - "`for start in range(0, len(seq), size): yield seq[start:start + size]`"
+solution_code: |
+  def strip_currency(value):
+      return value.replace("$", "").replace(",", "").strip()
+
+  def to_float(value):
+      try:
+          return float(value)
+      except ValueError:
+          return None
+
+  def pipeline(values, ops):
+      result = []
+      for value in values:
+          for op in ops:
+              value = op(value)
+          result.append(value)
+      return result
+
+  def batches(seq, size):
+      for start in range(0, len(seq), size):
+          yield seq[start:start + size]
+
+  prices = pipeline(raw_prices, [str.strip, strip_currency, to_float])
+  valid = [p for p in prices if p is not None]
+  batch_totals = [sum(b) for b in batches(valid, 2)]
+evaluation:
+  type: python_assertions
+  timeout_seconds: 30
+  tests:
+    - id: helpers
+      description: strip_currency and to_float handle single values
+      sample: true
+      code: |
+        assert strip_currency(" $1,234 ") == "1234", strip_currency(" $1,234 ")
+        assert to_float("2.5") == 2.5 and to_float("n/a") is None
+    - id: prices
+      description: prices has a float or None for every raw value
+      code: |
+        assert prices == [1200.5, 35.0, None, 7.25, 1000.0, None, 0.75], prices
+        assert valid == [1200.5, 35.0, 7.25, 1000.0, 0.75], valid
+    - id: generator
+      description: batches is a generator yielding lists of at most size items
+      code: |
+        import types
+        g = batches([1, 2, 3, 4, 5], 2)
+        assert isinstance(g, types.GeneratorType), type(g)
+        assert list(g) == [[1, 2], [3, 4], [5]]
+    - id: totals
+      description: batch_totals sums pairs of valid prices
+      code: |
+        assert batch_totals == [1235.5, 1007.25, 0.75], batch_totals
+    - id: pipeline-general
+      description: pipeline applies any list of functions in order
+      code: |
+        assert pipeline(["a", "b"], [str.upper, lambda s: s * 2]) == ["AA", "BB"]

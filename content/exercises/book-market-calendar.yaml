@@ -1,0 +1,72 @@
+slug: book-market-calendar
+title: Building a Market Calendar
+topic: "Book Ch 11 · Time series"
+difficulty: Medium
+position: 1112
+estimated_minutes: 20
+datasets: []
+related_lesson: book-date-ranges-shifting-timezones
+objective: Generate calendar patterns with frequency aliases, roll dates to month ends and convert market times between time zones.
+instructions:
+  markdown: |
+    Build pieces of a 2012 trading calendar (*Python for Data Analysis* §11.3–11.4):
+
+    * `opex` — the third Friday of every month of 2012 (a DatetimeIndex with 12 dates).
+    * `bme_days` — the **day of month** of each business month end in 2012, as a list of 12 ints.
+    * `monthly_mean` — the mean of `daily` grouped by the month end each date rolls forward to
+      (use `MonthEnd().rollforward`).
+    * `open_utc` — the 09:30 New York market open on each of the 10 business days starting 2012-03-05,
+      as a tz-aware DatetimeIndex converted to **UTC**.
+    * `open_utc_hours` — the UTC hour of each of those opens, as a list of ints (notice the DST change).
+starter_notebook:
+  intro_markdown: |
+    # Building a market calendar
+
+    Frequency aliases, offsets and time zones.
+  cells:
+    - source: |
+        import numpy as np
+        import pandas as pd
+        from pandas.tseries.offsets import MonthEnd
+
+        daily = pd.Series(np.arange(60.0), index=pd.date_range("2012-01-15", periods=60, freq="D"))
+    - source: |
+        opex = None            # TODO: WOM-3FRI
+        bme_days = None        # TODO: BME
+        monthly_mean = None    # TODO
+        open_utc = None        # TODO: localise to America/New_York, convert to UTC
+        open_utc_hours = None  # TODO
+hints:
+  - "`pd.date_range(\"2012-01-01\", \"2012-12-31\", freq=\"WOM-3FRI\")`; business month end is `\"BME\"`."
+  - "`daily.groupby(MonthEnd().rollforward).mean()` groups each date by its month end."
+  - "`pd.date_range(\"2012-03-05 09:30\", periods=10, freq=\"B\", tz=\"America/New_York\").tz_convert(\"UTC\")`"
+solution_code: |
+  opex = pd.date_range("2012-01-01", "2012-12-31", freq="WOM-3FRI")
+  bme_days = pd.date_range("2012-01-01", "2012-12-31", freq="BME").day.tolist()
+  monthly_mean = daily.groupby(MonthEnd().rollforward).mean()
+  open_utc = pd.date_range("2012-03-05 09:30", periods=10, freq="B", tz="America/New_York").tz_convert("UTC")
+  open_utc_hours = open_utc.hour.tolist()
+evaluation:
+  type: python_assertions
+  timeout_seconds: 30
+  tests:
+    - id: opex
+      description: opex has 12 Fridays between the 15th and 21st
+      sample: true
+      code: |
+        assert len(opex) == 12, len(opex)
+        assert (opex.dayofweek == 4).all() and opex.day.min() >= 15 and opex.day.max() <= 21
+    - id: bme
+      description: bme_days lists the last business day of each month
+      code: |
+        assert bme_days == [31, 29, 30, 30, 31, 29, 31, 31, 28, 31, 30, 31], bme_days
+    - id: monthly
+      description: monthly_mean is grouped by month end
+      code: |
+        assert [str(d.date()) for d in monthly_mean.index] == ["2012-01-31", "2012-02-29", "2012-03-31"]
+        assert monthly_mean.tolist() == [8.0, 31.0, 52.5], monthly_mean.tolist()
+    - id: tz
+      description: open_utc is tz-aware UTC and the hour shifts after DST starts on 2012-03-11
+      code: |
+        assert str(open_utc.tz) == "UTC", open_utc.tz
+        assert open_utc_hours == [14] * 5 + [13] * 5, open_utc_hours

@@ -1,0 +1,80 @@
+slug: book-ipython-introspection
+title: Introspect, Run and Time
+topic: "Book Ch 2 · Python basics"
+difficulty: Easy
+position: 1021
+estimated_minutes: 12
+datasets: []
+related_lesson: book-ipython-jupyter-basics
+objective: Use plain-Python introspection, run a script file and time code — the portable versions of IPython's ?, %run and %timeit.
+instructions:
+  markdown: |
+    The first cell defines a function `describe`, a list `values` and writes a small script
+    to `/tmp/opencs_stats_script.py` (adapted from *Python for Data Analysis* §2.2). Produce:
+
+    * `doc_first_line` — the first line of `describe`'s docstring.
+    * `public_methods` — the names in `dir(values)` that do **not** start with an underscore, in `dir()` order.
+    * `script_result` — the value of the variable `result` after running the script file (use `runpy.run_path`).
+    * `per_call` — the average seconds per call of `sorted(values)`, measured with `timeit` over 1000 runs.
+starter_notebook:
+  intro_markdown: |
+    # Introspect, run and time
+
+    Plain-Python replacements for `obj?`, `%run` and `%timeit`.
+  cells:
+    - source: |
+        import runpy
+        import timeit
+        from pathlib import Path
+
+        def describe(seq):
+            """Return the minimum, maximum and mean of a sequence.
+
+            The sequence must contain at least one number.
+            """
+            return min(seq), max(seq), sum(seq) / len(seq)
+
+        values = [3, 1, 4, 1, 5, 9, 2, 6]
+
+        Path("/tmp/opencs_stats_script.py").write_text(
+            "data = [3, 1, 4, 1, 5, 9, 2, 6]\n"
+            "result = max(data) - min(data)\n"
+        )
+    - source: |
+        doc_first_line = None  # TODO: from describe.__doc__
+        public_methods = None  # TODO: filter dir(values)
+        script_result = None   # TODO: runpy.run_path(...)["result"]
+        per_call = None        # TODO: timeit.timeit(..., number=1000) / 1000
+        print(doc_first_line, public_methods, script_result, per_call, sep="\n")
+hints:
+  - "`describe.__doc__.splitlines()[0]` is the first line of the docstring."
+  - "`runpy.run_path(path)` returns a dict of the script's global variables."
+  - "`timeit.timeit(lambda: sorted(values), number=1000)` returns the total seconds for 1000 calls."
+solution_code: |
+  doc_first_line = describe.__doc__.splitlines()[0]
+  public_methods = [name for name in dir(values) if not name.startswith("_")]
+  script_result = runpy.run_path("/tmp/opencs_stats_script.py")["result"]
+  per_call = timeit.timeit(lambda: sorted(values), number=1000) / 1000
+evaluation:
+  type: python_assertions
+  timeout_seconds: 30
+  tests:
+    - id: doc
+      description: doc_first_line is the docstring's first line
+      sample: true
+      code: |
+        assert doc_first_line == "Return the minimum, maximum and mean of a sequence.", doc_first_line
+    - id: methods
+      description: public_methods lists the list methods without underscores
+      code: |
+        assert public_methods == [n for n in dir(list) if not n.startswith("_")], public_methods
+        assert "append" in public_methods and "sort" in public_methods
+    - id: script
+      description: script_result is 8 (9 - 1)
+      code: |
+        assert script_result == 8, script_result
+    - id: timing
+      description: per_call is a small positive float
+      code: |
+        assert isinstance(per_call, float), type(per_call)
+        assert 0 < per_call < 0.01, per_call

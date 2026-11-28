@@ -1,0 +1,73 @@
+slug: book-reindex-align
+title: Reindex, Align and Rank Sensor Readings
+topic: "Book Ch 5 · pandas basics"
+difficulty: Medium
+position: 1052
+estimated_minutes: 15
+datasets: []
+related_lesson: book-pandas-essential-functionality
+objective: Reindex sparse data with forward fill, combine two tables with fill_value, apply a function per column and rank the result.
+instructions:
+  markdown: |
+    Two sensors (`a` and `b`) report readings on some days only; a second batch `extra`
+    adds readings for a new sensor `c` and corrects nothing — it simply adds to what is there.
+    The mechanics follow *Python for Data Analysis* §5.2. Produce:
+
+    * `full` — `readings` reindexed to every day `0…7`, with gaps filled forward (`method="ffill"`).
+    * `combined` — `full + extra`, treating a value missing from **one** side as 0 (columns `a`, `b`, `c`).
+      Cells missing from both sides (for example column `c` on day 0) correctly stay `NaN`.
+    * `spread` — a Series with each column's `max - min` in `combined` (NaN skipped), computed with `apply`.
+    * `ranked` — `spread` ranked so the **largest** spread gets rank 1.0.
+starter_notebook:
+  intro_markdown: |
+    # Reindex, align and rank
+
+    Fill the gaps, combine two tables, then summarise each column.
+  cells:
+    - source: |
+        import numpy as np
+        import pandas as pd
+
+        readings = pd.DataFrame({"a": [1.0, 3.0, 2.0, 5.0], "b": [10.0, 12.0, 9.0, 11.0]},
+                                index=[0, 2, 5, 6])
+        extra = pd.DataFrame({"a": [0.5, 0.5], "c": [4.0, 9.0]}, index=[1, 7])
+    - source: |
+        full = None      # TODO: reindex to days 0..7 with forward fill
+        combined = None  # TODO: full + extra with fill_value=0
+        spread = None    # TODO: max - min per column via apply
+        ranked = None    # TODO: rank, largest spread = 1
+        print(full, combined, spread, ranked, sep="\n\n")
+hints:
+  - "`readings.reindex(np.arange(8), method=\"ffill\")`"
+  - "`full.add(extra, fill_value=0)` keeps every label from both sides."
+  - "`combined.apply(lambda col: col.max() - col.min())`, then `rank(ascending=False)`."
+solution_code: |
+  full = readings.reindex(np.arange(8), method="ffill")
+  combined = full.add(extra, fill_value=0)
+  spread = combined.apply(lambda col: col.max() - col.min())
+  ranked = spread.rank(ascending=False)
+evaluation:
+  type: python_assertions
+  timeout_seconds: 30
+  tests:
+    - id: full-index
+      description: full covers days 0 to 7
+      sample: true
+      code: |
+        assert list(full.index) == list(range(8)), list(full.index)
+    - id: full-ffill
+      description: gaps are forward-filled
+      code: |
+        assert full.loc[1, "a"] == 1.0 and full.loc[4, "b"] == 12.0 and full.loc[7, "a"] == 5.0, full
+    - id: combined
+      description: combined has columns a, b, c with the extra values added
+      code: |
+        assert list(combined.columns) == ["a", "b", "c"], list(combined.columns)
+        assert combined[["a", "b"]].isna().sum().sum() == 0
+        assert combined.loc[1, "a"] == 1.5 and combined.loc[7, "c"] == 9.0 and combined.loc[1, "c"] == 4.0
+        assert np.isnan(combined.loc[0, "c"])
+    - id: spread-rank
+      description: spread and ranked are correct
+      code: |
+        assert abs(spread["a"] - 4.5) < 1e-9 and abs(spread["b"] - 3.0) < 1e-9 and abs(spread["c"] - 5.0) < 1e-9, spread
+        assert ranked.to_dict() == {"a": 2.0, "b": 3.0, "c": 1.0}, ranked.to_dict()
