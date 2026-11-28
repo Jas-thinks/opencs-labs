@@ -1,5 +1,14 @@
 [
   {
+    "slug": "bitly-usagov",
+    "title": "1.USA.gov clicks via Bitly (2011)",
+    "category": "Book",
+    "license_status": "review-required",
+    "version": 1,
+    "sha256": "afb1b1bc47801c0d8f26cf553bdbc97f1d1ae5f747ffc4da4cb9e8b91549213a",
+    "row_count": 3560
+  },
+  {
     "slug": "california-housing",
     "title": "California Housing",
     "category": "Regression",
@@ -16,6 +25,15 @@
     "version": 1,
     "sha256": "657a9d35d7858f507f46edf723631c5b8cee302a0f1673fb91a6dc0c44414dfb",
     "row_count": 442
+  },
+  {
+    "slug": "fec-2012",
+    "title": "2012 US presidential campaign contributions (sample)",
+    "category": "Book",
+    "license_status": "public-domain",
+    "version": 1,
+    "sha256": "8f2788f660bebff885379df70da67f958b1ca9b497abf7d54a4fe4341a267f36",
+    "row_count": 120000
   },
   {
     "slug": "gapminder",
@@ -36,6 +54,15 @@
     "row_count": 150
   },
   {
+    "slug": "movielens-1m",
+    "title": "MovieLens 1M",
+    "category": "Book",
+    "license_status": "restricted",
+    "version": 1,
+    "sha256": "97c57ebefc5d97e8115e795bb03ca42d9f0a77636df2c2b2be56c903db8f5ad0",
+    "row_count": 1000209
+  },
+  {
     "slug": "nyc-taxi-sample",
     "title": "NYC Taxi Sample",
     "category": "Large data",
@@ -52,6 +79,15 @@
     "version": 1,
     "sha256": "f2d6493fc64ad958edbabd55eb0fc989af2c5a0458a2c79ccffe7985606feb60",
     "row_count": 344
+  },
+  {
+    "slug": "pydata-book",
+    "title": "Python for Data Analysis \u2014 companion files",
+    "category": "Book",
+    "license_status": "review-required",
+    "version": 1,
+    "sha256": "242dee4a4188894324cf152b49e31e1687e359cfdbc2ea5a2f8a69a9d0e1a849",
+    "row_count": 203
   },
   {
     "slug": "retail-sales",
@@ -79,6 +115,24 @@
     "version": 1,
     "sha256": "81787d320d7f7b03df935e91de8bd19e11d45c5bbcab86ef4d4a76dc91b7d4f2",
     "row_count": 891
+  },
+  {
+    "slug": "us-baby-names",
+    "title": "US baby names 1880\u20132010",
+    "category": "Book",
+    "license_status": "public-domain",
+    "version": 1,
+    "sha256": "da5208986db07b1ecabf9e78ffb37d05c3f9a0c77ad16a2ec0362d7f84a28291",
+    "row_count": 1690784
+  },
+  {
+    "slug": "usda-food",
+    "title": "USDA food nutrient database (subset)",
+    "category": "Book",
+    "license_status": "public-domain",
+    "version": 1,
+    "sha256": "005c9fc9dfe19fea1f6eebe91737dbaa12b057b57a9b78a89c54b319e1a5a04f",
+    "row_count": 6636
   },
   {
     "slug": "wine-quality",
