@@ -19,6 +19,7 @@ from app.grading.schemas import (
     GradeRequest,
     MyGradeOut,
     MyGradesResponse,
+    OpenCopyOut,
     ReturnResult,
     RubricOut,
     RubricUpsert,
@@ -240,6 +241,16 @@ def submission_notebook(
     if download:
         headers["Content-Disposition"] = f'attachment; filename="{file_stem}.ipynb"'
     return JSONResponse(content=document, media_type="application/json", headers=headers)
+
+
+@router.post("/submissions/{submission_id}/open-copy", response_model=OpenCopyOut)
+def open_submission_copy(
+    submission_id: str,
+    user: User = Depends(get_current_user),
+    service: GradingService = Depends(_service),
+):
+    """Staff: copy the submitted notebook into my workspace and open it to run."""
+    return OpenCopyOut(**service.open_submission_copy(user, submission_id))
 
 
 @router.post("/submissions/{submission_id}/grade", response_model=GradeOut)

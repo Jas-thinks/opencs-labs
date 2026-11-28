@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { ApiError, api } from "../../api/client";
 import type { AssignmentInput, AssignmentOut, RubricOut } from "../../api/types";
+import { PRESETS, RubricBuilder, rubricTotal, toRubricInput, type RubricDraft } from "./RubricBuilder";
 import { useAsync } from "../../app/useAsync";
 import { Badge, ErrorBox, Loading } from "../../components/ui";
 import { ConfirmButton, MarkdownField, errorMessage, fromLocalInput, toLocalInput } from "../../components/kit";
@@ -10,7 +11,7 @@ import { visibilityBadge } from "./ClassworkTab";
 
 type PublishMode = "draft" | "now" | "schedule";
 
-/** Create or edit an assignment (instructors). The rubric is edited below once saved. */
+/** Create or edit an assignment (instructors). The rubric is part of the create form. */
 export function AssignmentEditor() {
   const { assignmentId } = useParams();
   const { course, isInstructor } = useCourse();
@@ -29,7 +30,7 @@ export function AssignmentEditor() {
         ← Classwork
       </Link>
       <AssignmentForm key={existing.data?.id ?? "new"} existing={existing.data} onSaved={existing.reload} />
-      {existing.data && <RubricEditor assignment={existing.data} />}
+      {existing.data && <RubricEditor assignment={existing.data} onSaved={existing.reload} />}
     </div>
   );
 }
@@ -52,7 +53,8 @@ function AssignmentForm({ existing, onSaved }: { existing: AssignmentOut | null;
   const [dueAt, setDueAt] = useState(toLocalInput(existing?.due_at));
   const [mode, setMode] = useState<PublishMode>(initialMode);
   const [publishAt, setPublishAt] = useState(toLocalInput(existing?.publish_at));
-  const [maxPoints, setMaxPoints] = useState(String(existing?.max_points ?? 100));
+  const [rubric, setRubric] = useState<RubricDraft>(() => PRESETS[0].build(100));
+  const others = useAsync(() => (existing ? Promise.resolve(null) : api.assignments(course.id)), [course.id, existing]);
   const [weight, setWeight] = useState(String(existing?.weight ?? 1));
   const [allowLate, setAllowLate] = useState(existing?.allow_late ?? true);
   const [penalty, setPenalty] = useState(String(existing?.late_penalty_pct ?? 0));
@@ -76,12 +78,12 @@ function AssignmentForm({ existing, onSaved }: { existing: AssignmentOut | null;
       due_at: fromLocalInput(dueAt),
       is_published: mode !== "draft",
       publish_at: mode === "schedule" ? fromLocalInput(publishAt) : null,
-      max_points: Number(maxPoints),
       weight: Number(weight),
       allow_late: allowLate,
       late_penalty_pct: Number(penalty),
       exercise_slug: exercise.trim() || null,
     };
+    if (!existing) payload.rubric = toRubricInput(rubric);
     if (starter) payload.starter_notebook_id = starter;
     if (clearStarter) payload.clear_starter = true;
     try {
@@ -130,10 +132,13 @@ function AssignmentForm({ existing, onSaved }: { existing: AssignmentOut | null;
           <span className="label">Due</span>
           <input className="input" type="datetime-local" value={dueAt} onChange={(e) => setDueAt(e.target.value)} />
         </label>
-        <label className="field">
-          <span className="label">Points</span>
-          <input className="input" type="number" min={1} step="1" value={maxPoints} onChange={(e) => setMaxPoints(e.target.value)} />
-        </label>
+        <div className="field">
+          <span className="label">Total marks</span>
+          <div className="input" style={{ background: "var(--bg-raised)" }} aria-label="Total marks (from rubric)">
+            {existing ? existing.max_points : rubricTotal(rubric.rows)}{" "}
+            <span className="small dim">from the rubric</span>
+          </div>
+        </div>
         <label className="field">
           <span className="label">Weight in gradebook</span>
           <input className="input" type="number" min={0} step="0.5" value={weight} onChange={(e) => setWeight(e.target.value)} />
@@ -199,19 +204,36 @@ function AssignmentForm({ existing, onSaved }: { existing: AssignmentOut | null;
         {locked && <span className="small dim">Students have turned in work, so this cannot go back to draft. Archive it instead.</span>}
       </fieldset>
 
+      {!existing && (
+        <fieldset className="fieldset">
+          <legend className="label">Rubric and total marks</legend>
+          <RubricBuilder
+            value={rubric}
+            onChange={setRubric}
+            courseAssignments={others.data?.assignments ?? []}
+          />
+        </fieldset>
+      )}
+
       {error && <div className="notice notice-error">{error}</div>}
       <div className="spread">
         <span>{saved && <Badge tone="green">{saved}</Badge>}</span>
         <div className="row" style={{ gap: 8 }}>
           {existing && <DangerZone assignment={existing} />}
-          <button className="btn btn-primary" type="button" onClick={save} disabled={busy || !title.trim()}>
+          <button
+            className="btn btn-primary"
+            type="button"
+            onClick={save}
+            disabled={
+              busy ||
+              !title.trim() ||
+              (!existing && (rubricTotal(rubric.rows) <= 0 || rubric.rows.some((r) => !r.label.trim())))
+            }
+          >
             {busy ? "Saving…" : existing ? "Save changes" : "Create assignment"}
           </button>
         </div>
       </div>
-      {!existing && (
-        <span className="small dim">A one-criterion &ldquo;Overall&rdquo; rubric is created automatically; refine it after saving.</span>
-      )}
     </section>
   );
 }
@@ -234,29 +256,12 @@ function DangerZone({ assignment }: { assignment: AssignmentOut }) {
   );
 }
 
-interface CriterionDraft {
-  id?: string;
-  key: string;
-  label: string;
-  description: string;
-  max_points: string;
-}
-
-function slugKey(label: string, taken: Set<string>): string {
-  const base = label.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 50) || "criterion";
-  let key = base;
-  let n = 2;
-  while (taken.has(key)) key = `${base}-${n++}`;
-  return key;
-}
-
-function RubricEditor({ assignment }: { assignment: AssignmentOut }) {
+function RubricEditor({ assignment, onSaved }: { assignment: AssignmentOut; onSaved: () => void }) {
   const rubric = useAsync(() => api.rubric(assignment.id).catch((cause) => {
     if (cause instanceof ApiError && cause.status === 404) return null;
     throw cause;
   }), [assignment.id]);
-  const [title, setTitle] = useState("");
-  const [rows, setRows] = useState<CriterionDraft[]>([]);
+  const [draft, setDraft] = useState<RubricDraft>({ title: "", rows: [] });
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -265,46 +270,36 @@ function RubricEditor({ assignment }: { assignment: AssignmentOut }) {
 
   useEffect(() => {
     const data: RubricOut | null = rubric.data ?? null;
-    setTitle(data?.title ?? "Rubric");
-    setRows(
-      data?.criteria.map((c) => ({ id: c.id, key: c.key, label: c.label, description: c.description, max_points: String(c.max_points) })) ?? [
-        { key: "overall", label: "Overall", description: "", max_points: String(assignment.max_points) },
-      ],
-    );
+    setDraft({
+      title: data?.title ?? "Rubric",
+      rows:
+        data?.criteria.map((c) => ({
+          id: c.id,
+          key: c.key,
+          label: c.label,
+          description: c.description ?? "",
+          max_points: String(c.max_points),
+        })) ?? [{ key: "overall", label: "Overall", description: "", max_points: String(assignment.max_points) }],
+    });
   }, [rubric.data, assignment.max_points]);
 
   if (rubric.loading) return <Loading label="Loading rubric…" />;
   if (rubric.error) return <ErrorBox error={rubric.error} retry={rubric.reload} />;
-
-  const total = rows.reduce((sum, r) => sum + (Number(r.max_points) || 0), 0);
-  const update = (index: number, patch: Partial<CriterionDraft>) =>
-    setRows((cur) => cur.map((r, i) => (i === index ? { ...r, ...patch } : r)));
-  const move = (index: number, delta: number) =>
-    setRows((cur) => {
-      const next = [...cur];
-      const [row] = next.splice(index, 1);
-      next.splice(index + delta, 0, row);
-      return next;
-    });
+  const total = rubricTotal(draft.rows);
 
   async function save() {
     setBusy(true);
     setError(null);
     setMessage(null);
     try {
-      await api.upsertRubric(assignment.id, {
-        title,
-        criteria: rows.map((r, position) => ({
-          id: r.id,
-          key: r.key,
-          label: r.label,
-          description: r.description,
-          max_points: Number(r.max_points),
-          position,
-        })),
-      });
+      await api.upsertRubric(assignment.id, toRubricInput(draft));
+      // Keep total marks equal to the rubric even after grading has started.
+      if (total > 0 && total !== assignment.max_points) {
+        await api.updateAssignment(assignment.id, { max_points: total });
+      }
       setMessage("Rubric saved");
       rubric.reload();
+      onSaved();
     } catch (cause) {
       setError(
         cause instanceof ApiError && cause.code === "RUBRIC_IN_USE"
@@ -319,70 +314,23 @@ function RubricEditor({ assignment }: { assignment: AssignmentOut }) {
   return (
     <section className="card stack">
       <div className="spread">
-        <h2 style={{ fontSize: 17, margin: 0 }}>Rubric</h2>
-        <span className={`small ${total === assignment.max_points ? "dim" : ""}`} style={total === assignment.max_points ? undefined : { color: "var(--amber)" }}>
-          Total {total} / {assignment.max_points} assignment points
-        </span>
+        <h2 style={{ fontSize: 17, margin: 0 }}>Rubric and total marks</h2>
+        {total !== assignment.max_points && (
+          <span className="small" style={{ color: "var(--amber)" }}>
+            Unsaved: total changes from {assignment.max_points} to {total}
+          </span>
+        )}
       </div>
-      <input className="input" value={title} onChange={(e) => setTitle(e.target.value)} aria-label="Rubric title" />
-      {rows.map((row, index) => (
-        <div key={row.id ?? `new-${index}`} className="rubric-row">
-          <div className="stack-sm" style={{ flex: 1 }}>
-            <input
-              className="input"
-              value={row.label}
-              placeholder="Criterion"
-              onChange={(e) => update(index, { label: e.target.value })}
-            />
-            <input
-              className="input"
-              value={row.description}
-              placeholder="What earns full marks (shown to graders)"
-              onChange={(e) => update(index, { description: e.target.value })}
-            />
-          </div>
-          <input
-            className="input"
-            type="number"
-            min={0}
-            step="0.5"
-            style={{ width: 90 }}
-            value={row.max_points}
-            onChange={(e) => update(index, { max_points: e.target.value })}
-            aria-label="Points"
-          />
-          <div className="stack-sm">
-            <button className="btn btn-ghost btn-sm" type="button" disabled={index === 0} onClick={() => move(index, -1)} aria-label="Move up">↑</button>
-            <button className="btn btn-ghost btn-sm" type="button" disabled={index === rows.length - 1} onClick={() => move(index, 1)} aria-label="Move down">↓</button>
-          </div>
-          {!structureLocked && rows.length > 1 && (
-            <button className="btn btn-ghost btn-sm" type="button" onClick={() => setRows((cur) => cur.filter((_, i) => i !== index))} aria-label="Remove criterion">
-              ✕
-            </button>
-          )}
-        </div>
-      ))}
-      {!structureLocked ? (
-        <button
-          className="btn btn-ghost btn-sm"
-          style={{ alignSelf: "flex-start" }}
-          type="button"
-          onClick={() =>
-            setRows((cur) => [
-              ...cur,
-              { key: slugKey("criterion", new Set(cur.map((r) => r.key))), label: "", description: "", max_points: "10" },
-            ])
-          }
-        >
-          + Add criterion
-        </button>
-      ) : (
-        <span className="small dim">Students have submitted: criteria can be edited but not added or removed.</span>
-      )}
+      <RubricBuilder value={draft} onChange={setDraft} structureLocked={structureLocked} showPresets={!structureLocked} />
       {error && <div className="notice notice-error">{error}</div>}
       <div className="row" style={{ justifyContent: "flex-end", gap: 8 }}>
         {message && <Badge tone="green">{message}</Badge>}
-        <button className="btn btn-primary" type="button" disabled={busy || rows.some((r) => !r.label.trim())} onClick={save}>
+        <button
+          className="btn btn-primary"
+          type="button"
+          disabled={busy || total <= 0 || draft.rows.some((r) => !r.label.trim())}
+          onClick={save}
+        >
           Save rubric
         </button>
       </div>

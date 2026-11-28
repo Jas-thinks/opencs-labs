@@ -6,6 +6,7 @@ import { useAsync } from "../../app/useAsync";
 import { Badge, Empty, ErrorBox, Loading } from "../../components/ui";
 import { formatDateTime, errorMessage } from "../../components/kit";
 import { NotebookView } from "../../components/NotebookView";
+import { NotebookRunner } from "../../components/code/NotebookRunner";
 
 type Filter = "all" | "submitted" | "draft" | "returned" | "late";
 
@@ -218,6 +219,28 @@ function SubmissionPanes({
 }) {
   const detail = useAsync(() => api.submission(submissionId), [submissionId]);
   const notebook = useAsync(() => api.submissionNotebook(submissionId), [submissionId]);
+  const [view, setView] = useState<"snapshot" | "run">("snapshot");
+  const [opening, setOpening] = useState(false);
+  const [openError, setOpenError] = useState<string | null>(null);
+
+  async function openInWorkspace() {
+    setOpening(true);
+    setOpenError(null);
+    const tab = window.open("about:blank", "_blank"); // inside the click: not popup-blocked
+    try {
+      const copy = await api.openSubmissionCopy(submissionId);
+      if (tab) {
+        tab.opener = null;
+        tab.location.href = copy.url;
+      }
+    } catch (cause) {
+      tab?.close();
+      setOpenError(errorMessage(cause));
+    } finally {
+      setOpening(false);
+    }
+  }
+
   return (
     <>
       <section className="card grader-notebook">
@@ -246,15 +269,36 @@ function SubmissionPanes({
                   ))}
                 </select>
               )}
+              <button
+                className="btn btn-primary btn-sm"
+                type="button"
+                onClick={openInWorkspace}
+                disabled={opening}
+                title="Copies this submission into your own notebook workspace and opens JupyterLab to run every cell. The student's file is never changed."
+              >
+                {opening ? "Opening…" : "Open in my workspace ↗"}
+              </button>
+              <button
+                className={`btn btn-sm${view === "run" ? " is-on" : ""}`}
+                type="button"
+                onClick={() => setView(view === "run" ? "snapshot" : "run")}
+                title="Quick check: run the code cells with Python in this browser"
+              >
+                {view === "run" ? "Show submitted view" : "▶ Run in browser"}
+              </button>
               <a className="btn btn-ghost btn-sm" href={api.submissionDownloadUrl(submissionId)}>
                 Download .ipynb
               </a>
             </div>
           </div>
         )}
+        {openError && <div className="notice notice-error">{openError}</div>}
         {notebook.loading && <Loading label="Loading notebook…" />}
         {notebook.error && <ErrorBox error={notebook.error} retry={notebook.reload} />}
-        {notebook.data && <NotebookView document={notebook.data} />}
+        {notebook.data && view === "snapshot" && <NotebookView document={notebook.data} />}
+        {notebook.data && view === "run" && (
+          <NotebookRunner key={submissionId} document={notebook.data} namespace={`submission:${submissionId}`} />
+        )}
       </section>
       <section className="card grader-rubric">
         {detail.loading && <Loading label="Loading rubric…" />}

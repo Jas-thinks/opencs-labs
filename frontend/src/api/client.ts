@@ -1,6 +1,7 @@
 import type {
   AddMembersResponse,
   AssignmentInput,
+  RubricInput,
   AssignmentListResponse,
   AssignmentOut,
   AttemptCreateResponse,
@@ -304,7 +305,7 @@ export const api = {
     request<{ returned: number }>(`/assignments/${encodeURIComponent(id)}/return`, { method: "POST" }),
   rubric: (assignmentId: string) =>
     request<RubricOut>(`/assignments/${encodeURIComponent(assignmentId)}/rubric`),
-  upsertRubric: (assignmentId: string, payload: Record<string, unknown>) =>
+  upsertRubric: (assignmentId: string, payload: RubricInput) =>
     request<RubricOut>(`/assignments/${encodeURIComponent(assignmentId)}/rubric`, {
       method: "PUT",
       body: JSON.stringify(payload),
@@ -327,6 +328,8 @@ export const api = {
     request<SubmissionDetailOut>(`/submissions/${encodeURIComponent(id)}`),
   submissionNotebook: (id: string) =>
     request<NotebookDocument>(`/submissions/${encodeURIComponent(id)}/notebook`),
+  openSubmissionCopy: (id: string) =>
+    request<StartAssignmentOut>(`/submissions/${encodeURIComponent(id)}/open-copy`, { method: "POST" }),
   submissionDownloadUrl: (id: string) =>
     `${API_BASE}/submissions/${encodeURIComponent(id)}/notebook?download=1`,
   returnSubmission: (id: string) =>

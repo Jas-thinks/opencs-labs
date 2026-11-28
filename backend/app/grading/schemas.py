@@ -28,6 +28,10 @@ class AssignmentCreate(BaseModel):
     # One of the instructor's own notebooks; snapshotted immutably as the
     # starter every student copies.
     starter_notebook_id: uuid.UUID | None = None
+    # Optional custom rubric created in the same transaction. Total marks
+    # (max_points) is derived from its criteria; an explicit max_points must
+    # match the sum. Omitted: a single "Overall" criterion worth max_points.
+    rubric: "RubricUpsert | None" = None
 
 
 class AssignmentUpdate(BaseModel):
@@ -85,6 +89,13 @@ class MySubmissionRef(BaseModel):
     is_late: bool
     final_score: float | None = None
     submitted_at: dt.datetime
+
+
+class OpenCopyOut(BaseModel):
+    notebook_id: uuid.UUID
+    title: str
+    url: str
+    created: bool
 
 
 class AssignmentListResponse(BaseModel):
@@ -251,3 +262,6 @@ class MyGradesResponse(BaseModel):
 
 AssignmentOut.model_rebuild()
 SubmissionDetailOut.model_rebuild()
+
+
+AssignmentCreate.model_rebuild()

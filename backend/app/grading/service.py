@@ -267,33 +267,63 @@ class GradingService:
             publish_at=ensure_utc(payload.publish_at),
             created_by=user.id,
         )
+        criteria = self._initial_criteria(payload)
+        assignment.max_points = sum(c["max_points"] for c in criteria)
         if payload.starter_notebook_id is not None:
             assignment.starter_version_id = self._snapshot_starter(user, payload.starter_notebook_id)
         self.db.add(assignment)
         self.db.flush()
-        # A default single-criterion rubric means a new assignment can be
-        # graded immediately; the instructor can refine it until grades exist.
+        # Every assignment has a rubric from the start so it can be graded
+        # immediately; the instructor can refine it until grades exist.
         rubric = Rubric(
             assignment_id=assignment.id,
-            title="Overall",
+            title=payload.rubric.title if payload.rubric else "Overall",
             total_points=assignment.max_points,
             created_by=user.id,
         )
         self.db.add(rubric)
         self.db.flush()
-        self.db.add(
-            RubricCriterion(
-                rubric_id=rubric.id,
-                key="overall",
-                label="Overall",
-                description="",
-                max_points=assignment.max_points,
-                position=0,
-            )
-        )
+        for criterion in criteria:
+            self.db.add(RubricCriterion(rubric_id=rubric.id, **criterion))
         self.db.commit()
         self.db.refresh(assignment)
         return self._assignment_out(assignment, submission_count=0)
+
+    @staticmethod
+    def _initial_criteria(payload) -> list[dict]:
+        """Criteria for a new assignment: the posted rubric, or one 'Overall'."""
+        if payload.rubric is None:
+            return [
+                {
+                    "key": "overall",
+                    "label": "Overall",
+                    "description": "",
+                    "max_points": float(payload.max_points),
+                    "position": 0,
+                }
+            ]
+        keys = [criterion.key for criterion in payload.rubric.criteria]
+        if len(keys) != len(set(keys)):
+            raise Conflict("DUPLICATE_CRITERION_KEY", "Rubric criterion keys must be unique")
+        total = round(sum(c.max_points for c in payload.rubric.criteria), 4)
+        if total <= 0:
+            raise Conflict("RUBRIC_TOTAL_ZERO", "The rubric must be worth more than 0 points")
+        if "max_points" in payload.model_fields_set and abs(payload.max_points - total) > 1e-6:
+            raise Conflict(
+                "RUBRIC_TOTAL_MISMATCH",
+                f"Total marks ({payload.max_points:g}) must equal the sum of the rubric criteria ({total:g})",
+                details={"max_points": payload.max_points, "rubric_total": total},
+            )
+        return [
+            {
+                "key": c.key,
+                "label": c.label,
+                "description": c.description,
+                "max_points": float(c.max_points),
+                "position": index,
+            }
+            for index, c in enumerate(payload.rubric.criteria)
+        ]
 
     def _snapshot_starter(self, user: User, notebook_id: uuid.UUID) -> uuid.UUID:
         notebook = self.notebook_service.get_owned(user, str(notebook_id))
@@ -545,9 +575,56 @@ class GradingService:
             or 0
         )
         rubric.total_points = total
+        if total > 0 and not self._has_grades(assignment.id):
+            # Total marks follows the rubric until grades exist (then the
+            # instructor changes max_points explicitly and grades are scaled
+            # by the existing override flow).
+            assignment.max_points = total
         self.db.commit()
         self.db.refresh(rubric)
         return self.get_rubric(user, str(assignment.id))
+
+    def _has_grades(self, assignment_id: uuid.UUID) -> bool:
+        return (
+            self.db.scalar(
+                select(SubmissionGrade.id)
+                .join(Submission, Submission.id == SubmissionGrade.submission_id)
+                .where(Submission.assignment_id == assignment_id)
+                .limit(1)
+            )
+            is not None
+        )
+
+    # -- teacher: run a submission ------------------------------------------
+    def open_submission_copy(self, user: User, submission_id: str) -> dict:
+        """Copy a submitted snapshot into the staff member's own workspace.
+
+        Idempotent per submission attempt (source_ref), never touches the
+        student's files, and opens JupyterLab so every cell can be re-run.
+        """
+        submission = self._load_submission(submission_id)
+        if self._submission_access(user, submission) != "staff":
+            raise Forbidden("Only course staff can open a copy of a submission")
+        _, document, _, stem = self.submission_notebook_file(user, submission_id)
+        source_ref = f"submission:{submission.id}"
+        existing = self.db.scalar(
+            select(Notebook)
+            .where(Notebook.user_id == user.id, Notebook.source_ref == source_ref)
+            .order_by(Notebook.created_at.desc())
+            .limit(1)
+        )
+        created = False
+        if existing is None:
+            document = dict(document)
+            metadata = dict(document.get("metadata") or {})
+            metadata.pop("opencs", None)  # never inherit the student's notebook identity
+            document["metadata"] = metadata
+            existing = self.notebook_service.create(
+                user, title=stem, kind="material", source_ref=source_ref, notebook=document
+            )
+            created = True
+        notebook, url = self.notebook_service.open(user, str(existing.id))
+        return {"notebook_id": notebook.id, "title": notebook.title, "url": url, "created": created}
 
     # -- submissions -----------------------------------------------------
     def _submission_context(self, user: User, assignment_id: str):

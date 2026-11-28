@@ -462,6 +462,22 @@ export interface AssignmentInput {
   exercise_slug?: string | null;
   starter_notebook_id?: string | null;
   clear_starter?: boolean;
+  /** Create only: custom rubric; max_points is derived from (and must match) its criteria. */
+  rubric?: RubricInput;
+}
+
+export interface RubricCriterionInput {
+  id?: string;
+  key: string;
+  label: string;
+  description?: string;
+  max_points: number;
+  position?: number;
+}
+
+export interface RubricInput {
+  title: string;
+  criteria: RubricCriterionInput[];
 }
 
 export interface AssignmentListResponse {
