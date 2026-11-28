@@ -125,13 +125,13 @@ lessons:
           blocks:
             - type: code
               language: python
-              caption: A box plot shows median, quartiles and outliers.
+              caption: A box plot shows median, quartiles and outliers (pandas + matplotlib; in a notebook `sns.boxplot(data=df, x="species", y="flipper_length_mm")` draws the same).
               source: |
-                import seaborn as sns
                 import matplotlib.pyplot as plt
 
-                sns.boxplot(data=df, x="species", y="flipper_length_mm")
+                df.boxplot(column="flipper_length_mm", by="species", grid=False)
                 plt.title("Flipper length by species")
+                plt.suptitle("")
                 plt.show()
             - type: markdown
               text: |
@@ -140,9 +140,14 @@ lessons:
                 the group means.
             - type: code
               language: python
-              caption: A scatter plot with a hue reveals clusters.
+              caption: A scatter plot coloured by group reveals clusters (seaborn's `hue=` does this in one call).
               source: |
-                sns.scatterplot(data=df, x="bill_length_mm", y="bill_depth_mm", hue="species")
+                fig, ax = plt.subplots()
+                for species, group in df.groupby("species"):
+                    ax.scatter(group["bill_length_mm"], group["bill_depth_mm"], label=species, s=14)
+                ax.set_xlabel("bill_length_mm")
+                ax.set_ylabel("bill_depth_mm")
+                ax.legend(title="species")
                 plt.title("Bill dimensions by species")
                 plt.show()
             - type: callout

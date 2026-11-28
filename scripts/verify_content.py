@@ -33,7 +33,6 @@ import time
 import traceback
 from pathlib import Path
 
-import yaml
 
 REPO = Path(__file__).resolve().parents[1]
 CONTENT = REPO / "content"
@@ -42,7 +41,14 @@ SERVING = str(REPO / "datasets" / "serving")
 TIME_LIMIT = int(os.environ.get("VERIFY_TIME_LIMIT", "90"))
 
 os.environ.setdefault("MPLBACKEND", "Agg")
+import warnings  # noqa: E402
 
+# plt.show() under Agg warns "FigureCanvasAgg is non-interactive"; the browser
+# runtime suppresses the same warning, so it must not count as printed output.
+warnings.filterwarnings("ignore", message=".*non-interactive.*")
+
+
+DUMPED: list[dict] = []
 
 # (lesson slug, old expected text, new printed text) collected by --update-expected
 UPDATE_EXPECTED: list[tuple[str, str, str]] | None = None
@@ -92,10 +98,14 @@ def localise(code: str) -> str:
     return code.replace(MOUNT, SERVING)
 
 
+HAS_ALARM = hasattr(signal, "SIGALRM") and hasattr(signal, "alarm")  # not in Pyodide (scripts/verify_content_pyodide.mjs)
+
+
 def run(code: str, ns: dict, label: str) -> tuple[str, BaseException | None]:
     out = io.StringIO()
-    signal.signal(signal.SIGALRM, _alarm)
-    signal.alarm(TIME_LIMIT)
+    if HAS_ALARM:
+        signal.signal(signal.SIGALRM, _alarm)
+        signal.alarm(TIME_LIMIT)
     error: BaseException | None = None
     try:
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
@@ -104,7 +114,8 @@ def run(code: str, ns: dict, label: str) -> tuple[str, BaseException | None]:
     except BaseException as exc:  # noqa: BLE001
         error = exc
     finally:
-        signal.alarm(0)
+        if HAS_ALARM:
+            signal.alarm(0)
         try:
             import matplotlib.pyplot as plt
 
@@ -214,6 +225,8 @@ def verify_lesson(lesson: dict, report: Report, strict_output: bool) -> None:
 
 
 def verify_exercise_file(path: Path, report: Report) -> None:
+    import yaml
+
     spec = yaml.safe_load(path.read_text())
     solution = spec.get("solution_code")
     tests = (spec.get("evaluation") or {}).get("tests") or []
@@ -233,6 +246,8 @@ def verify_exercise_file(path: Path, report: Report) -> None:
 
 
 def main() -> int:
+    import yaml
+
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--lesson", action="append", default=[])
     parser.add_argument("--module", action="append", default=[])
@@ -241,6 +256,7 @@ def main() -> int:
     parser.add_argument("--strict-output", action="store_true")
     parser.add_argument("--skip-exercises", action="store_true")
     parser.add_argument("--update-expected", action="store_true", help="rewrite stale output blocks")
+    parser.add_argument("--dump", metavar="JSON", help="write the selected lessons as JSON and exit (for the Pyodide run)")
     args = parser.parse_args()
     global UPDATE_EXPECTED
     if args.update_expected:
@@ -254,7 +270,10 @@ def main() -> int:
             for lesson in module.get("lessons", []):
                 if args.lesson and lesson["slug"] not in args.lesson:
                     continue
-                verify_lesson(lesson, report, args.strict_output)
+                if args.dump:
+                    DUMPED.append(lesson)
+                else:
+                    verify_lesson(lesson, report, args.strict_output)
         for file in args.exercise:
             verify_exercise_file(Path(file), report)
         paths = {"paths": []}
@@ -266,7 +285,16 @@ def main() -> int:
             for lesson in module.get("lessons", []):
                 if args.lesson and lesson["slug"] not in args.lesson:
                     continue
-                verify_lesson(lesson, report, args.strict_output)
+                if args.dump:
+                    DUMPED.append(lesson)
+                else:
+                    verify_lesson(lesson, report, args.strict_output)
+    if args.dump:
+        import json
+
+        Path(args.dump).write_text(json.dumps(DUMPED))
+        print(f"wrote {len(DUMPED)} lessons to {args.dump}")
+        return 0
     if not args.skip_exercises and not args.lesson and not args.module and not args.file and not args.exercise:
         for path in sorted((CONTENT / "exercises").glob("*.yaml")):
             verify_exercise_file(path, report)
