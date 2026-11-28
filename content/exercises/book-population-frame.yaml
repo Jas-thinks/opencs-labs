@@ -1,0 +1,69 @@
+slug: book-population-frame
+title: Population Table by Label
+topic: "Book Ch 5 · pandas basics"
+difficulty: Easy
+position: 1005
+estimated_minutes: 12
+datasets: []
+related_lesson: book-pandas-data-structures
+objective: Build a DataFrame from a dict, add a derived column and select rows and columns by label.
+instructions:
+  markdown: |
+    Starting from the `data` dict in the starter code (adapted from *Python for Data Analysis* §5.1):
+
+    * `frame` — a DataFrame built from `data`, with columns in the order `year, state, pop`.
+    * `frame["debt"]` — a new column equal to `pop * 2.5`.
+    * `nevada` — the rows for Nevada only, columns `year` and `debt`, indexed by `year`.
+    * `total_pop` — the total `pop` across all rows (a float).
+starter_notebook:
+  intro_markdown: |
+    # Population table by label
+
+    Build, extend and slice a DataFrame using labels only.
+  cells:
+    - source: |
+        import pandas as pd
+
+        data = {
+            "state": ["Ohio", "Ohio", "Ohio", "Nevada", "Nevada", "Nevada"],
+            "year": [2000, 2001, 2002, 2001, 2002, 2003],
+            "pop": [1.5, 1.7, 3.6, 2.4, 2.9, 3.2],
+        }
+    - source: |
+        frame = None      # TODO: columns year, state, pop
+        # TODO: add the debt column
+        nevada = None     # TODO: Nevada rows, year + debt, indexed by year
+        total_pop = None  # TODO
+        print(frame, nevada, total_pop, sep="\n\n")
+hints:
+  - "`pd.DataFrame(data, columns=[...])` chooses the column order."
+  - "A new column is an assignment: `frame[\"debt\"] = frame[\"pop\"] * 2.5`."
+  - "Filter with a boolean mask, pick columns with `loc`, then `set_index(\"year\")`."
+solution_code: |
+  frame = pd.DataFrame(data, columns=["year", "state", "pop"])
+  frame["debt"] = frame["pop"] * 2.5
+  nevada = frame.loc[frame["state"] == "Nevada", ["year", "debt"]].set_index("year")
+  total_pop = float(frame["pop"].sum())
+evaluation:
+  type: python_assertions
+  timeout_seconds: 30
+  tests:
+    - id: columns
+      description: frame has columns year, state, pop, debt in that order
+      sample: true
+      code: |
+        assert list(frame.columns) == ["year", "state", "pop", "debt"], list(frame.columns)
+    - id: debt
+      description: debt is pop * 2.5
+      code: |
+        assert (frame["debt"] - frame["pop"] * 2.5).abs().max() < 1e-9
+    - id: nevada
+      description: nevada has 3 rows indexed by year with only the debt column
+      code: |
+        assert list(nevada.index) == [2001, 2002, 2003], list(nevada.index)
+        assert list(nevada.columns) == ["debt"], list(nevada.columns)
+        assert abs(nevada.loc[2003, "debt"] - 8.0) < 1e-9
+    - id: total
+      description: total_pop is 15.3
+      code: |
+        assert abs(total_pop - 15.3) < 1e-9, total_pop

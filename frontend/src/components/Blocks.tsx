@@ -180,6 +180,7 @@ function RunnableCode({
         datasets={[...lesson.datasets, ...(block.datasets ?? [])]}
         setup={block.setup}
         expected={block.expected ?? expected}
+        timeoutMs={block.timeout_seconds ? Math.min(block.timeout_seconds, 120) * 1000 : undefined}
         onRun={() => lesson.track("run", blockId)}
       />
     </div>

@@ -1,0 +1,336 @@
+slug: book-ch05-pandas
+title: "Ch 5 · Getting Started with pandas"
+description: Series, DataFrame and Index objects, the essential operations on them, and descriptive statistics — following chapter 5 of Python for Data Analysis.
+
+lessons:
+  - slug: book-pandas-data-structures
+    title: Series, DataFrame and Index
+    objective: Build Series and DataFrames from Python data, understand how the index labels every value, and select columns and rows by label.
+    summary: Book §5.1. Create the two core pandas structures from lists and dicts, see automatic index alignment, and inspect Index objects.
+    estimated_minutes: 20
+    datasets: [pydata-book]
+    exercises: [book-population-frame]
+    notebook_activity:
+      title: pandas data structures
+      intro_markdown: |
+        # Series, DataFrame and Index
+
+        Companion notebook for *Python for Data Analysis* §5.1. Run each cell,
+        then change the data and predict the result before you re-run it.
+      cells:
+        - source: |
+            import numpy as np
+            import pandas as pd
+
+            obj = pd.Series([4, 7, -5, 3], index=["d", "b", "a", "c"])
+            obj
+        - source: |
+            sdata = {"Ohio": 35000, "Texas": 71000, "Oregon": 16000, "Utah": 5000}
+            states = ["California", "Ohio", "Oregon", "Texas"]
+            obj4 = pd.Series(sdata, index=states)
+            obj4.isna()
+        - source: |
+            data = {
+                "state": ["Ohio", "Ohio", "Ohio", "Nevada", "Nevada", "Nevada"],
+                "year": [2000, 2001, 2002, 2001, 2002, 2003],
+                "pop": [1.5, 1.7, 3.6, 2.4, 2.9, 3.2],
+            }
+            frame = pd.DataFrame(data)
+            frame.loc[frame["state"] == "Ohio", ["year", "pop"]]
+    content:
+      stages:
+        - key: explore
+          label: Explore
+          blocks:
+            - type: book_ref
+              chapter: 5
+              section: "5.1"
+              title: Introduction to pandas Data Structures
+              page: 124
+              url: https://wesmckinney.com/book/pandas-basics.html
+            - type: markdown
+              text: |
+                pandas gives you two workhorses. A **Series** is a single column of
+                values where every value carries a label. A **DataFrame** is a table:
+                several Series that share the same row labels.
+
+                The labels are the point. When two Series meet in an arithmetic
+                expression, pandas lines values up **by label, not by position** — the
+                feature that makes messy real-world data safe to combine.
+            - type: code
+              source: |
+                import pandas as pd
+
+                obj = pd.Series([4, 7, -5, 3], index=["d", "b", "a", "c"])
+                print(obj)
+                print(obj["a"], obj[["c", "a", "d"]].tolist())
+            - type: output
+              kind: text
+              text: |
+                d    4
+                b    7
+                a   -5
+                c    3
+                dtype: int64
+                -5 [3, -5, 4]
+
+        - key: understand
+          label: Understand
+          blocks:
+            - type: steps
+              items:
+                - title: Series = values + index
+                  text: "`obj.array` holds the data, `obj.index` the labels. Without an index you get 0…n-1."
+                - title: Dicts become Series
+                  text: Keys become the index. Pass `index=` to choose (and order) the labels you want.
+                - title: Missing labels become NaN
+                  text: A requested label with no value is filled with `NaN`; `isna()` finds it.
+                - title: Arithmetic aligns
+                  text: "`s1 + s2` matches labels; a label present in only one side gives `NaN`."
+                - title: DataFrame = dict of Series
+                  text: Each column is a Series sharing one row index. `frame["col"]` returns that Series.
+            - type: callout
+              variant: info
+              title: Book vs today
+              text: |
+                The book shows `obj.values`. In pandas 3 prefer `obj.to_numpy()` for a
+                NumPy array, or `obj.array` for the pandas-native array. Text columns now
+                default to the `str` dtype instead of `object`.
+            - type: quiz
+              id: q-align
+              question: |
+                `a = pd.Series([1, 2], index=["x", "y"])` and `b = pd.Series([10, 20], index=["y", "z"])`.
+                What is `(a + b)["y"]`?
+              options:
+                - text: "12"
+                  correct: true
+                  explain: "Values are matched by label: `a[\"y\"]` is 2 and `b[\"y\"]` is 10."
+                - text: "11"
+                  explain: That would be matching by position (1 + 10). pandas aligns on labels.
+                - text: "NaN"
+                  explain: "`y` exists in both Series, so it gets a value. Only `x` and `z` become NaN."
+
+        - key: inspect
+          label: Inspect
+          blocks:
+            - type: markdown
+              text: |
+                Build a Series from a dict, then ask for a label it doesn't have.
+                Edit `states` and re-run to see how the result changes.
+            - type: code
+              source: |
+                sdata = {"Ohio": 35000, "Texas": 71000, "Oregon": 16000, "Utah": 5000}
+                states = ["California", "Ohio", "Oregon", "Texas"]
+                obj4 = pd.Series(sdata, index=states)
+                print(obj4)
+                print(obj4.isna().sum(), "missing")
+            - type: output
+              kind: text
+              text: |
+                California        NaN
+                Ohio          35000.0
+                Oregon        16000.0
+                Texas         71000.0
+                dtype: float64
+                1 missing
+            - type: code
+              caption: Alignment in arithmetic — Utah and California exist on one side only.
+              source: |
+                obj3 = pd.Series(sdata)
+                print(obj3 + obj4)
+            - type: output
+              kind: text
+              text: |
+                California         NaN
+                Ohio           70000.0
+                Oregon         32000.0
+                Texas         142000.0
+                Utah               NaN
+                dtype: float64
+
+        - key: execute
+          label: Execute
+          blocks:
+            - type: code
+              caption: A DataFrame from a dict of equal-length lists.
+              source: |
+                data = {
+                    "state": ["Ohio", "Ohio", "Ohio", "Nevada", "Nevada", "Nevada"],
+                    "year": [2000, 2001, 2002, 2001, 2002, 2003],
+                    "pop": [1.5, 1.7, 3.6, 2.4, 2.9, 3.2],
+                }
+                frame = pd.DataFrame(data)
+                print(frame.head(3))
+                print(frame.columns.tolist(), frame.shape)
+            - type: output
+              kind: text
+              text: |2
+                  state  year  pop
+                0  Ohio  2000  1.5
+                1  Ohio  2001  1.7
+                2  Ohio  2002  3.6
+                ['state', 'year', 'pop'] (6, 3)
+            - type: code
+              caption: Add a column from a boolean expression, select by label with loc.
+              source: |
+                frame["eastern"] = frame["state"] == "Ohio"
+                print(frame.loc[frame["pop"] > 2.5, ["state", "year", "eastern"]])
+            - type: output
+              kind: text
+              text: |2
+                    state  year  eastern
+                2    Ohio  2002     True
+                4  Nevada  2002    False
+                5  Nevada  2003    False
+            - type: code
+              caption: Index objects are immutable and set-like.
+              source: |
+                labels = frame.index
+                print(type(labels).__name__, labels.tolist())
+                print(pd.Index(["c", "a", "b"]).union(pd.Index(["b", "d"])).tolist())
+            - type: output
+              kind: text
+              text: |
+                RangeIndex [0, 1, 2, 3, 4, 5]
+                ['a', 'b', 'c', 'd']
+
+        - key: visualize
+          label: Visualize
+          blocks:
+            - type: code
+              caption: Pivot the long table so each state is a column, then plot.
+              source: |
+                import matplotlib.pyplot as plt
+
+                wide = frame.pivot(index="year", columns="state", values="pop")
+                ax = wide.plot(marker="o", title="Population (millions)")
+                ax.set_xlabel("year")
+                plt.show()
+            - type: chart
+              title: Population by state and year
+              caption: The same data as the plot above, drawn without running Python.
+              spec:
+                type: line
+                x: year
+                y: pop
+                series: state
+                data:
+                  - {state: Ohio, year: 2000, pop: 1.5}
+                  - {state: Ohio, year: 2001, pop: 1.7}
+                  - {state: Ohio, year: 2002, pop: 3.6}
+                  - {state: Nevada, year: 2001, pop: 2.4}
+                  - {state: Nevada, year: 2002, pop: 2.9}
+                  - {state: Nevada, year: 2003, pop: 3.2}
+
+        - key: debug
+          label: Debug
+          blocks:
+            - type: debug
+              id: dbg-column-typo
+              title: A column that "doesn't exist"
+              prompt: |
+                This code should print the mean population, but it crashes. Run it, read
+                the last line of the traceback, then fix the selection.
+              setup: |
+                import pandas as pd
+                frame = pd.DataFrame({"state": ["Ohio", "Nevada"], "year": [2000, 2001], "pop": [1.5, 2.4]})
+              code: |
+                mean_pop = frame["population"].mean()
+                print(mean_pop)
+              error: KeyError
+              checks:
+                - id: value
+                  description: mean_pop is the mean of the pop column
+                  code: |
+                    assert abs(mean_pop - 1.95) < 1e-9, mean_pop
+              hints:
+                - A `KeyError` on a DataFrame means the column label you asked for is not in `frame.columns`.
+                - Print `frame.columns.tolist()` to see the real names.
+              fix: |
+                mean_pop = frame["pop"].mean()
+                print(mean_pop)
+              explanation: The column is called "pop"; selecting a label that is not in frame.columns raises KeyError.
+            - type: debug
+              id: dbg-positional-sum
+              title: Adding Series by position
+              prompt: |
+                Two Series of sales use different label orders. The author wanted per-store
+                totals, but the result is wrong for some stores. Fix the line that builds
+                `total` so every store is matched correctly.
+              setup: |
+                import pandas as pd
+                jan = pd.Series([10, 20, 30], index=["north", "south", "east"])
+                feb = pd.Series([3, 1, 2], index=["east", "north", "south"])
+              code: |
+                total = pd.Series(jan.to_numpy() + feb.to_numpy(), index=jan.index)
+                print(total)
+              checks:
+                - id: north
+                  description: north = 10 + 1
+                  code: assert total["north"] == 11, total["north"]
+                - id: east
+                  description: east = 30 + 3
+                  code: assert total["east"] == 33, total["east"]
+              hints:
+                - "`to_numpy()` throws the labels away, so values are added by position."
+                - Let pandas align the labels for you.
+              fix: |
+                total = jan + feb
+                print(total)
+              explanation: Converting to NumPy drops the index; jan + feb aligns on labels.
+
+        - key: practice
+          label: Practice
+          blocks:
+            - type: exercise
+              id: ex-growth
+              title: Year-over-year growth
+              prompt: |
+                Using `frame`, create a Series `growth` holding each **Ohio** year's population
+                change from the previous Ohio year (the first year is `NaN`). Index it by `year`.
+              setup: |
+                import pandas as pd
+                frame = pd.DataFrame({
+                    "state": ["Ohio", "Ohio", "Ohio", "Nevada", "Nevada", "Nevada"],
+                    "year": [2000, 2001, 2002, 2001, 2002, 2003],
+                    "pop": [1.5, 1.7, 3.6, 2.4, 2.9, 3.2],
+                })
+              starter: |
+                ohio = frame[frame["state"] == "Ohio"]
+                growth = None  # TODO: index by year, then take the difference
+                print(growth)
+              checks:
+                - id: type
+                  description: growth is a Series indexed by year
+                  code: |
+                    import pandas as pd
+                    assert isinstance(growth, pd.Series), type(growth)
+                    assert list(growth.index) == [2000, 2001, 2002], list(growth.index)
+                - id: values
+                  description: values are NaN, 0.2, 1.9
+                  code: |
+                    import math
+                    assert math.isnan(growth.iloc[0])
+                    assert abs(growth.loc[2001] - 0.2) < 1e-9 and abs(growth.loc[2002] - 1.9) < 1e-9
+              hints:
+                - "`ohio.set_index(\"year\")[\"pop\"]` gives a Series indexed by year."
+                - "`Series.diff()` subtracts the previous value."
+              solution: |
+                ohio = frame[frame["state"] == "Ohio"]
+                growth = ohio.set_index("year")["pop"].diff()
+                print(growth)
+            - type: checklist
+              items:
+                - I can build a Series or DataFrame from lists and dicts and choose its index.
+                - I can predict where NaN appears after alignment.
+                - I can select columns by name and rows with boolean masks and loc.
+      takeaways:
+        - A Series is values plus an index; a DataFrame is a dict of Series sharing one index.
+        - Arithmetic aligns on labels; unmatched labels become NaN.
+        - Use frame["col"] for a column, frame.loc[rows, cols] for labelled selection.
+        - Index objects are immutable and support set operations.
+      glossary:
+        - term: Index
+          definition: The immutable labels attached to the rows (or columns) of a pandas object.
+        - term: Alignment
+          definition: Matching values by label before combining two pandas objects.

@@ -1,8 +1,17 @@
 {
   "paths": [
     {
+      "slug": "book-track",
+      "title": "Data Analysis with Python (book track)",
+      "description": "Learn complete data analysis by following Python for Data Analysis (Wes McKinney, 2nd ed.) chapter by chapter: runnable examples, debug drills and practice problems for every section, modernised for pandas 3.",
+      "position": 0,
+      "modules": [
+        "book-ch05-pandas"
+      ]
+    },
+    {
       "slug": "data-analysis",
-      "title": "Data Analysis & Data Science",
+      "title": "Machine Learning Track (elective)",
       "description": "A beginner-first path from reading your first table to evaluating a boosted model. Every concept is paired with a real dataset, runnable code, and a notebook activity.",
       "position": 1,
       "modules": [

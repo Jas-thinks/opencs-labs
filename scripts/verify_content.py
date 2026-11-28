@@ -236,6 +236,8 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--lesson", action="append", default=[])
     parser.add_argument("--module", action="append", default=[])
+    parser.add_argument("--file", action="append", default=[], help="verify module YAML files directly (not via paths.json)")
+    parser.add_argument("--exercise", action="append", default=[], help="verify exercise YAML files' solution_code")
     parser.add_argument("--strict-output", action="store_true")
     parser.add_argument("--skip-exercises", action="store_true")
     parser.add_argument("--update-expected", action="store_true", help="rewrite stale output blocks")
@@ -246,6 +248,16 @@ def main() -> int:
     report = Report()
     started = time.time()
     paths = yaml.safe_load((CONTENT / "paths.json").read_text())
+    if args.file or args.exercise:
+        for file in args.file:
+            module = yaml.safe_load(Path(file).read_text())
+            for lesson in module.get("lessons", []):
+                if args.lesson and lesson["slug"] not in args.lesson:
+                    continue
+                verify_lesson(lesson, report, args.strict_output)
+        for file in args.exercise:
+            verify_exercise_file(Path(file), report)
+        paths = {"paths": []}
     for path in paths["paths"]:
         for module_slug in path["modules"]:
             if args.module and module_slug not in args.module:
@@ -255,7 +267,7 @@ def main() -> int:
                 if args.lesson and lesson["slug"] not in args.lesson:
                     continue
                 verify_lesson(lesson, report, args.strict_output)
-    if not args.skip_exercises and not args.lesson and not args.module:
+    if not args.skip_exercises and not args.lesson and not args.module and not args.file and not args.exercise:
         for path in sorted((CONTENT / "exercises").glob("*.yaml")):
             verify_exercise_file(path, report)
     if UPDATE_EXPECTED:

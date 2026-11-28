@@ -73,6 +73,7 @@ function CheckedCell({
   solution,
   revealAfter,
   solutionLabel,
+  timeoutMs = 20_000,
 }: {
   blockId: string;
   label: string;
@@ -84,6 +85,7 @@ function CheckedCell({
   solution?: string;
   revealAfter: number;
   solutionLabel: string;
+  timeoutMs?: number;
 }) {
   const lesson = useLesson();
   const runtime = getRuntime();
@@ -101,7 +103,7 @@ function CheckedCell({
     setErrorText(null);
     try {
       const source = setup ? `${setup}\n\n${code}` : code;
-      const result = await runtime.check(source, checks, { namespace, datasets: allDatasets, timeoutMs: 20_000 });
+      const result = await runtime.check(source, checks, { namespace, datasets: allDatasets, timeoutMs });
       const tests = result.tests ?? [];
       setResults(tests);
       if (result.error && !tests.length) setErrorText(`${result.error.ename}: ${result.error.evalue}`);
@@ -124,6 +126,7 @@ function CheckedCell({
       datasets={allDatasets}
       setup={setup}
       label={label}
+      timeoutMs={timeoutMs}
       onRun={() => lesson?.track("run", blockId)}
       actions={(code) => (
         <button className="btn btn-sm" type="button" disabled={checking} onClick={() => check(code)}>
@@ -171,6 +174,7 @@ export function ExerciseBlockView({ block }: { block: ExerciseBlock }) {
         solution={block.solution}
         revealAfter={block.reveal_after ?? 2}
         solutionLabel="Show a solution"
+        timeoutMs={block.timeout_seconds ? Math.min(block.timeout_seconds, 120) * 1000 : undefined}
       />
     </section>
   );

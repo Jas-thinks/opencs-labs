@@ -121,6 +121,8 @@ export type Block =
       datasets?: string[];
       /** Expected output text (otherwise taken from a following `output` block). */
       expected?: string;
+      /** Per-cell time limit in the browser (default 10 s). */
+      timeout_seconds?: number;
     }
   | ExerciseBlock
   | DebugBlock
@@ -176,6 +178,7 @@ export interface ExerciseBlock {
   solution?: string;
   /** Failed checks before "Show solution" is offered (default 2). */
   reveal_after?: number;
+  timeout_seconds?: number;
 }
 
 export interface DebugBlock {
