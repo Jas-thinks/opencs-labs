@@ -348,9 +348,10 @@ http {{
             try_files $uri =404;
         }}
 
-        # Read-only dataset files for the browser runtime: /datasets/<slug>/v<N>/<file>.
+        # Read-only dataset files for the browser runtime: /dataset-files/<slug>/v<N>/<file>
+        # (/datasets/... is the SPA catalogue page).
         # Versions are immutable (a change is a new v<N>).
-        location /datasets/ {{
+        location /dataset-files/ {{
             alias {ROOT}/datasets/serving/;
             add_header Cache-Control "public, max-age=31536000, immutable";
             add_header X-Content-Type-Options "nosniff" always;

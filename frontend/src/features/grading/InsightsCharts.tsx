@@ -153,7 +153,7 @@ export default function InsightsCharts({ courseId }: { courseId: string }) {
                     <XAxis dataKey="label" {...axisProps} interval={0} fontSize={10} />
                     <YAxis allowDecimals={false} {...axisProps} />
                     <Tooltip {...tip} formatter={(v: number) => [v, "Students"]} labelFormatter={(l) => `${l}%`} />
-                    <Bar dataKey="count" radius={[4, 4, 0, 0]} style={{ cursor: "pointer" }}>
+                    <Bar isAnimationActive={false} dataKey="count" radius={[4, 4, 0, 0]} style={{ cursor: "pointer" }}>
                       {bins.map((b) => (
                         <Cell key={b.index} fill={bin === b.index ? "#1a56a3" : VIZ.s1} />
                       ))}
@@ -186,7 +186,7 @@ export default function InsightsCharts({ courseId }: { courseId: string }) {
                     "Count",
                   ]}
                 />
-                <Bar dataKey="value" fill={VIZ.s1} radius={[0, 4, 4, 0]} label={{ position: "right", fontSize: 11, fill: VIZ.axis }} />
+                <Bar isAnimationActive={false} dataKey="value" fill={VIZ.s1} radius={[0, 4, 4, 0]} label={{ position: "right", fontSize: 11, fill: VIZ.axis }} />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -205,8 +205,8 @@ export default function InsightsCharts({ courseId }: { courseId: string }) {
                 <YAxis allowDecimals={false} {...axisProps} />
                 <Tooltip {...tip} />
                 <Legend iconType="circle" wrapperStyle={{ fontSize: 12 }} />
-                <Bar name="On time" dataKey="on_time" stackId="s" fill={VIZ.s1} />
-                <Bar name="Late" dataKey="late" stackId="s" fill={STATUS_LATE} radius={[4, 4, 0, 0]} />
+                <Bar isAnimationActive={false} name="On time" dataKey="on_time" stackId="s" fill={VIZ.s1} />
+                <Bar isAnimationActive={false} name="Late" dataKey="late" stackId="s" fill={STATUS_LATE} radius={[4, 4, 0, 0]} />
                 {dueLabels.map((d) => (
                   <ReferenceLine key={d.assignment_id} x={d.label} stroke={VIZ.axis} strokeDasharray="4 4" label={{ value: `due: ${d.title}`, fontSize: 10, fill: VIZ.axis, position: "top" }} />
                 ))}
@@ -237,7 +237,7 @@ export default function InsightsCharts({ courseId }: { courseId: string }) {
                     <XAxis type="number" domain={[0, 100]} unit="%" {...axisProps} />
                     <YAxis type="category" dataKey="label" width={150} {...axisProps} />
                     <Tooltip {...tip} formatter={(v: number) => [`${v}%`, "Class average"]} />
-                    <Bar dataKey="value" radius={[0, 4, 4, 0]} style={{ cursor: "pointer" }} label={{ position: "right", fontSize: 11, fill: VIZ.axis, formatter: (v: number) => `${v}%` }}>
+                    <Bar isAnimationActive={false} dataKey="value" radius={[0, 4, 4, 0]} style={{ cursor: "pointer" }} label={{ position: "right", fontSize: 11, fill: VIZ.axis, formatter: (v: number) => `${v}%` }}>
                       {data.criteria.map((c) => (
                         <Cell key={c.key} fill={criterion === c.key ? "#1a56a3" : VIZ.s1} />
                       ))}
@@ -277,7 +277,7 @@ export default function InsightsCharts({ courseId }: { courseId: string }) {
                       );
                     }}
                   />
-                  <Scatter
+                  <Scatter isAnimationActive={false}
                     data={scatter.map((s) => ({ ...s, average_percent: s.average_percent ?? 0 }))}
                     fill={VIZ.s1}
                     stroke="#fff"

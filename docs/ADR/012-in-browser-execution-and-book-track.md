@@ -20,7 +20,7 @@ and 8 notebook slots, so one server kernel per page or cell is not affordable.
    - One worker per page; each lesson has its own namespace. A run that exceeds
      its time limit (10 s by default, per-block `timeout_seconds`) or is
      stopped terminates the worker.
-   - Datasets are fetched from `/datasets/<slug>/v<N>/…` into the worker's file
+   - Datasets are fetched from `/dataset-files/<slug>/v<N>/…` into the worker's file
      system at the notebook mount path (`/opt/opencs/datasets/…`), so the same
      code runs on the page, in Open in Notebook and in the grader.
    - Output uses the nbformat shape and the existing sandboxed renderers.

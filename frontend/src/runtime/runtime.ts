@@ -67,7 +67,7 @@ export function datasetFile(slug: string, fetcher: typeof fetch = fetch): Promis
   const key = slug.includes("/v") ? slug : `${slug}/v1`;
   let pending = manifestFiles.get(key);
   if (!pending) {
-    pending = fetcher(`/datasets/${key}/manifest.json`)
+    pending = fetcher(`/dataset-files/${key}/manifest.json`)
       .then((response) => {
         if (!response.ok) throw new Error(`unknown dataset ${slug}`);
         return response.json() as Promise<{ file: string }>;

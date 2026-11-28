@@ -80,7 +80,7 @@ export function LearnerKpis({ data }: { data: LearnerDashboard }) {
   );
 }
 
-/** GitHub-style activity calendar for the last 26 weeks; click a day for details. */
+/** GitHub-style activity calendar for the last 40 weeks; click a day for details. */
 export function ActivityCalendar({ data }: { data: LearnerDashboard }) {
   const [selected, setSelected] = useState<string | null>(null);
   const byDate = useMemo(() => new Map(data.activity.map((d) => [d.date, d])), [data.activity]);
@@ -88,9 +88,9 @@ export function ActivityCalendar({ data }: { data: LearnerDashboard }) {
     const today = new Date();
     today.setUTCHours(0, 0, 0, 0);
     const start = new Date(today);
-    start.setUTCDate(start.getUTCDate() - 7 * 25 - ((today.getUTCDay() + 6) % 7));
+    start.setUTCDate(start.getUTCDate() - 7 * 39 - ((today.getUTCDay() + 6) % 7));
     const cols: { date: string; future: boolean }[][] = [];
-    for (let w = 0; w < 26; w++) {
+    for (let w = 0; w < 40; w++) {
       const col = [];
       for (let d = 0; d < 7; d++) {
         const day = new Date(start);
@@ -112,7 +112,7 @@ export function ActivityCalendar({ data }: { data: LearnerDashboard }) {
         <h2 style={{ fontSize: 16, margin: 0 }}>Activity</h2>
         <span className="small dim">{total} interactions in the last year</span>
       </div>
-      <div className="heatmap" role="grid" aria-label="Activity calendar, last 26 weeks">
+      <div className="heatmap" role="grid" aria-label="Activity calendar, last 40 weeks">
         {weeks.map((col, w) => (
           <div key={w} className="heatmap-col" role="row">
             {col.map(({ date, future }) => {
@@ -189,7 +189,7 @@ export function TimeOnTask({ data }: { data: LearnerDashboard }) {
             <XAxis dataKey="label" {...axisProps} />
             <YAxis allowDecimals={false} {...axisProps} />
             <Tooltip {...tooltipStyle()} formatter={(v: number) => [`${v} min`, "Study time"]} labelFormatter={(l) => `Week of ${l}`} />
-            <Area type="monotone" dataKey="minutes" stroke={VIZ.s1} strokeWidth={2} fill="url(#tot)" activeDot={{ r: 5 }} />
+            <Area isAnimationActive={false} type="monotone" dataKey="minutes" stroke={VIZ.s1} strokeWidth={2} fill="url(#tot)" activeDot={{ r: 5 }} />
           </AreaChart>
         </ResponsiveContainer>
       </div>
@@ -235,8 +235,8 @@ export function CurriculumProgress({ data, path }: { data: LearnerDashboard; pat
               formatter={(value: number, name: string) => [value, name === "done" ? "Completed lessons" : "Remaining"]}
             />
             <Legend formatter={(v) => (v === "done" ? "Completed" : "Remaining")} iconType="circle" wrapperStyle={{ fontSize: 12 }} />
-            <Bar dataKey="done" stackId="a" fill={VIZ.s1} radius={[4, 0, 0, 4]} style={{ cursor: "pointer" }} />
-            <Bar dataKey="remaining" stackId="a" fill="#dfe3ea" radius={[0, 4, 4, 0]} style={{ cursor: "pointer" }} />
+            <Bar isAnimationActive={false} dataKey="done" stackId="a" fill={VIZ.s1} radius={[4, 0, 0, 4]} style={{ cursor: "pointer" }} />
+            <Bar isAnimationActive={false} dataKey="remaining" stackId="a" fill="#dfe3ea" radius={[0, 4, 4, 0]} style={{ cursor: "pointer" }} />
           </BarChart>
         </ResponsiveContainer>
       </div>
@@ -280,9 +280,9 @@ export function PracticeByTopic({ data }: { data: LearnerDashboard }) {
               <YAxis type="category" dataKey="short" width={190} {...axisProps} />
               <Tooltip {...tooltipStyle()} />
               <Legend iconType="circle" wrapperStyle={{ fontSize: 12 }} />
-              <Bar name="Solved" dataKey="solved" stackId="p" fill={VIZ.s3} style={{ cursor: "pointer" }} />
-              <Bar name="Attempted" dataKey="tried" stackId="p" fill={VIZ.s2} style={{ cursor: "pointer" }} />
-              <Bar name="Not started" dataKey="untouched" stackId="p" fill="#dfe3ea" radius={[0, 4, 4, 0]} style={{ cursor: "pointer" }} />
+              <Bar isAnimationActive={false} name="Solved" dataKey="solved" stackId="p" fill={VIZ.s3} style={{ cursor: "pointer" }} />
+              <Bar isAnimationActive={false} name="Attempted" dataKey="tried" stackId="p" fill={VIZ.s2} style={{ cursor: "pointer" }} />
+              <Bar isAnimationActive={false} name="Not started" dataKey="untouched" stackId="p" fill="#dfe3ea" radius={[0, 4, 4, 0]} style={{ cursor: "pointer" }} />
             </BarChart>
           </ResponsiveContainer>
         </div>
@@ -314,7 +314,7 @@ export function ScoreTrend({ data }: { data: LearnerDashboard }) {
                 formatter={(v: number) => [`${v}%`, "Score"]}
                 labelFormatter={(_l, payload) => payload?.[0]?.payload?.title ?? ""}
               />
-              <Line type="monotone" dataKey="percent" stroke={VIZ.s1} strokeWidth={2} dot={{ r: 4, strokeWidth: 2, fill: "#fff" }} activeDot={{ r: 6 }} />
+              <Line isAnimationActive={false} type="monotone" dataKey="percent" stroke={VIZ.s1} strokeWidth={2} dot={{ r: 4, strokeWidth: 2, fill: "#fff" }} activeDot={{ r: 6 }} />
             </LineChart>
           </ResponsiveContainer>
         </div>
@@ -346,7 +346,7 @@ export function RubricRadar({ criteria }: { criteria: StudentDashboard["criteria
               <PolarAngleAxis dataKey="label" tick={{ fontSize: 11, fill: VIZ.axis }} />
               <PolarRadiusAxis domain={[0, 100]} tick={{ fontSize: 10, fill: VIZ.axis }} angle={90} />
               <Tooltip {...tooltipStyle()} formatter={(v: number) => [`${v}%`, "Mastery"]} />
-              <Radar dataKey="percent" stroke={VIZ.s1} strokeWidth={2} fill={VIZ.s1} fillOpacity={0.18} />
+              <Radar isAnimationActive={false} dataKey="percent" stroke={VIZ.s1} strokeWidth={2} fill={VIZ.s1} fillOpacity={0.18} />
             </RadarChart>
           </ResponsiveContainer>
         </div>

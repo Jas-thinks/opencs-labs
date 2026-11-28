@@ -2179,8 +2179,8 @@ a.work-row:hover,
 }
 .heatmap-col { display: flex; flex-direction: column; gap: 3px; }
 .heatmap-cell {
-  width: 13px;
-  height: 13px;
+  width: 16px;
+  height: 16px;
   border-radius: 3px;
   border: none;
   padding: 0;

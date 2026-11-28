@@ -215,7 +215,7 @@ async function boot(): Promise<Pyodide> {
 async function mount(py: Pyodide, files: string[]) {
   for (const rel of files) {
     if (mounted.has(rel)) continue;
-    const response = await fetch(new URL(`/datasets/${rel}`, self.location.origin).href);
+    const response = await fetch(new URL(`/dataset-files/${rel}`, self.location.origin).href);
     if (!response.ok) throw new Error(`dataset file not available: ${rel} (HTTP ${response.status})`);
     const bytes = new Uint8Array(await response.arrayBuffer());
     const target = `${DATASET_MOUNT}/${rel}`;

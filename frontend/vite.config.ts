@@ -7,14 +7,14 @@ const apiTarget = process.env.VITE_DEV_API_TARGET ?? "http://localhost:8000";
 const datasetRoot = resolve(__dirname, process.env.OPENCE_DATASET_SERVING_DIR ?? "../datasets/serving");
 
 /**
- * Dev-only: serve /datasets/<slug>/v<N>/<file> from the dataset serving tree,
+ * Dev-only: serve /dataset-files/<slug>/v<N>/<file> from the dataset serving tree,
  * matching what the nginx edge does in production (read-only, static).
  */
 function serveDatasets(): Plugin {
   return {
     name: "opencs-serve-datasets",
     configureServer(server) {
-      server.middlewares.use("/datasets", (req, res, next) => {
+      server.middlewares.use("/dataset-files", (req, res, next) => {
         const path = decodeURIComponent((req.url ?? "/").split("?")[0]);
         const file = resolve(datasetRoot, `.${path}`);
         if (!file.startsWith(datasetRoot + sep)) return next();

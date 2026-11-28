@@ -36,6 +36,17 @@ MIN_SESSION = dt.timedelta(minutes=1)
 BOOK_PATH = "book-track"
 
 
+def topic_key(topic: str) -> tuple:
+    """Natural order for practice topics: book chapters numerically, appendix last."""
+    import re
+
+    match = re.match(r"Book (Ch|App) (\w+)", topic)
+    if not match:
+        return (2, topic)
+    kind, number = match.groups()
+    return (0 if kind == "Ch" else 1, int(number) if number.isdigit() else 0, topic)
+
+
 def _day(value: dt.datetime) -> dt.date:
     return ensure_utc(value).date()
 
@@ -215,7 +226,7 @@ class LearningAnalytics:
                 "solved": len(solved.get(topic, ())),
                 "attempted": len(tried.get(topic, ())),
             }
-            for topic, total in sorted(total_by_topic.items())
+            for topic, total in sorted(total_by_topic.items(), key=lambda item: topic_key(item[0]))
         ]
         weakest = sorted(
             (p for p in practice if p["attempted"] > p["solved"]),
