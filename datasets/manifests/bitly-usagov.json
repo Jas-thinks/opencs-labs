@@ -1,0 +1,143 @@
+{
+  "schema_version": 1,
+  "dataset_id": "bitly-usagov",
+  "slug": "bitly-usagov",
+  "title": "1.USA.gov clicks via Bitly (2011)",
+  "category": "Book",
+  "summary": "3,560 anonymised click records shortened through bit.ly for .gov URLs; JSON lines plus a flattened CSV.",
+  "description": "Each record is one click on a bit.ly-shortened .gov/.mil link: time zone, browser agent, country, city. example.txt is the raw JSON-lines file the book parses; records.csv is a flattened convenience copy.",
+  "teaching_tags": [
+    "book",
+    "json",
+    "capstone",
+    "value_counts"
+  ],
+  "position": 210,
+  "license": "US Government open data feed (1.USA.gov), redistributed in the book repository",
+  "license_url": "https://github.com/wesm/pydata-book/tree/2nd-edition",
+  "license_status": "review-required",
+  "source_url": "https://github.com/wesm/pydata-book/tree/2nd-edition/datasets/bitly_usagov",
+  "attribution": "USA.gov / Bitly via Python for Data Analysis companion repository.",
+  "notes": "",
+  "generated_at": "2026-11-28T11:26:51.450439+00:00",
+  "generator": "scripts/fetch_book_datasets.py",
+  "versions": [
+    {
+      "version": 1,
+      "format": "csv",
+      "file": "records.csv",
+      "object_key": "bitly-usagov/v1/records.csv",
+      "relative_mount_path": "bitly-usagov/v1/records.csv",
+      "sha256": "afb1b1bc47801c0d8f26cf553bdbc97f1d1ae5f747ffc4da4cb9e8b91549213a",
+      "size_bytes": 892335,
+      "row_count": 3560,
+      "columns": [
+        {
+          "name": "tz",
+          "dtype": "str"
+        },
+        {
+          "name": "agent",
+          "dtype": "str"
+        },
+        {
+          "name": "country",
+          "dtype": "str"
+        },
+        {
+          "name": "known_user",
+          "dtype": "float64"
+        },
+        {
+          "name": "url",
+          "dtype": "str"
+        },
+        {
+          "name": "referrer",
+          "dtype": "str"
+        },
+        {
+          "name": "timestamp",
+          "dtype": "float64"
+        },
+        {
+          "name": "host",
+          "dtype": "str"
+        },
+        {
+          "name": "city",
+          "dtype": "str"
+        }
+      ],
+      "preview": [
+        {
+          "tz": "America/New_York",
+          "agent": "Mozilla/5.0 (Windows NT 6.1; WOW64) AppleWebKit/535.11 (KHTML, like Gecko) Chrome/17.0.963.78 Safari/535.11",
+          "country": "US",
+          "known_user": 1.0,
+          "url": "http://www.ncbi.nlm.nih.gov/pubmed/22415991",
+          "referrer": "http://www.facebook.com/l/7AQEFzjSi/1.usa.gov/wfLQtf",
+          "timestamp": 1331923247.0,
+          "host": "1.usa.gov",
+          "city": "Danvers"
+        },
+        {
+          "tz": "America/Denver",
+          "agent": "GoogleMaps/RochesterNY",
+          "country": "US",
+          "known_user": 0.0,
+          "url": "http://www.monroecounty.gov/etc/911/rss.php",
+          "referrer": "http://www.AwareMap.com/",
+          "timestamp": 1331923249.0,
+          "host": "j.mp",
+          "city": "Provo"
+        },
+        {
+          "tz": "America/New_York",
+          "agent": "Mozilla/4.0 (compatible; MSIE 8.0; Windows NT 6.1; WOW64; Trident/4.0; SLCC2; .NET CLR 2.0.50727; .NET CLR 3.5.30729; .NET CLR 3.0.30729; Media Center PC 6.0; .NET4.0C; .NET4.0E; InfoPath.3)",
+          "country": "US",
+          "known_user": 1.0,
+          "url": "http://boxer.senate.gov/en/press/releases/031612.cfm",
+          "referrer": "http://t.co/03elZC4Q",
+          "timestamp": 1331923250.0,
+          "host": "1.usa.gov",
+          "city": "Washington"
+        },
+        {
+          "tz": "America/Sao_Paulo",
+          "agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_6_8) AppleWebKit/534.52.7 (KHTML, like Gecko) Version/5.1.2 Safari/534.52.7",
+          "country": "BR",
+          "known_user": 0.0,
+          "url": "http://apod.nasa.gov/apod/ap120312.html",
+          "referrer": "direct",
+          "timestamp": 1331923249.0,
+          "host": "1.usa.gov",
+          "city": "Braz"
+        },
+        {
+          "tz": "America/New_York",
+          "agent": "Mozilla/5.0 (Windows NT 6.1; WOW64) AppleWebKit/535.11 (KHTML, like Gecko) Chrome/17.0.963.79 Safari/535.11",
+          "country": "US",
+          "known_user": 0.0,
+          "url": "http://www.shrewsbury-ma.gov/egov/gallery/134127368672998.png",
+          "referrer": "http://www.shrewsbury-ma.gov/selco/",
+          "timestamp": 1331923251.0,
+          "host": "bit.ly",
+          "city": "Shrewsbury"
+        }
+      ],
+      "published_at": "2026-11-28T11:26:51.451619+00:00",
+      "transform": {
+        "rows": 3560,
+        "extra_files": 1
+      },
+      "extra_files": [
+        {
+          "path": "example.txt",
+          "size_bytes": 1598282,
+          "sha256": "a762498e843e463411959809f56921d7bc4563be3b68ee395076bd540b73c8e0"
+        }
+      ]
+    }
+  ]
+}

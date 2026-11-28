@@ -1,0 +1,293 @@
+{
+  "schema_version": 1,
+  "dataset_id": "pydata-book",
+  "slug": "pydata-book",
+  "title": "Python for Data Analysis — companion files",
+  "category": "Book",
+  "summary": "The small example files used throughout the book (ex1.csv…ex7.csv, macrodata, stock prices, tips, JSON and HTML samples).",
+  "description": "Companion example files for Python for Data Analysis, 2nd edition (Wes McKinney). Used by the book track for reading text formats, missing data, reshaping, time series and plotting. The main file is the US macroeconomic dataset (statsmodels).",
+  "teaching_tags": [
+    "book",
+    "file-formats",
+    "time-series",
+    "reshaping"
+  ],
+  "position": 200,
+  "license": "Companion files distributed with the book's repository (no explicit licence file)",
+  "license_url": "https://github.com/wesm/pydata-book/tree/2nd-edition",
+  "license_status": "review-required",
+  "source_url": "https://github.com/wesm/pydata-book/tree/2nd-edition/examples",
+  "attribution": "Wes McKinney, Python for Data Analysis (O'Reilly), companion repository.",
+  "notes": "Pickle files from the repository are excluded on purpose.",
+  "generated_at": "2026-11-28T11:26:50.791090+00:00",
+  "generator": "scripts/fetch_book_datasets.py",
+  "versions": [
+    {
+      "version": 1,
+      "format": "csv",
+      "file": "macrodata.csv",
+      "object_key": "pydata-book/v1/macrodata.csv",
+      "relative_mount_path": "pydata-book/v1/macrodata.csv",
+      "sha256": "242dee4a4188894324cf152b49e31e1687e359cfdbc2ea5a2f8a69a9d0e1a849",
+      "size_bytes": 18242,
+      "row_count": 203,
+      "columns": [
+        {
+          "name": "year",
+          "dtype": "float64"
+        },
+        {
+          "name": "quarter",
+          "dtype": "float64"
+        },
+        {
+          "name": "realgdp",
+          "dtype": "float64"
+        },
+        {
+          "name": "realcons",
+          "dtype": "float64"
+        },
+        {
+          "name": "realinv",
+          "dtype": "float64"
+        },
+        {
+          "name": "realgovt",
+          "dtype": "float64"
+        },
+        {
+          "name": "realdpi",
+          "dtype": "float64"
+        },
+        {
+          "name": "cpi",
+          "dtype": "float64"
+        },
+        {
+          "name": "m1",
+          "dtype": "float64"
+        },
+        {
+          "name": "tbilrate",
+          "dtype": "float64"
+        },
+        {
+          "name": "unemp",
+          "dtype": "float64"
+        },
+        {
+          "name": "pop",
+          "dtype": "float64"
+        },
+        {
+          "name": "infl",
+          "dtype": "float64"
+        },
+        {
+          "name": "realint",
+          "dtype": "float64"
+        }
+      ],
+      "preview": [
+        {
+          "year": 1959.0,
+          "quarter": 1.0,
+          "realgdp": 2710.349,
+          "realcons": 1707.4,
+          "realinv": 286.898,
+          "realgovt": 470.045,
+          "realdpi": 1886.9,
+          "cpi": 28.98,
+          "m1": 139.7,
+          "tbilrate": 2.82,
+          "unemp": 5.8,
+          "pop": 177.146,
+          "infl": 0.0,
+          "realint": 0.0
+        },
+        {
+          "year": 1959.0,
+          "quarter": 2.0,
+          "realgdp": 2778.801,
+          "realcons": 1733.7,
+          "realinv": 310.859,
+          "realgovt": 481.301,
+          "realdpi": 1919.7,
+          "cpi": 29.15,
+          "m1": 141.7,
+          "tbilrate": 3.08,
+          "unemp": 5.1,
+          "pop": 177.83,
+          "infl": 2.34,
+          "realint": 0.74
+        },
+        {
+          "year": 1959.0,
+          "quarter": 3.0,
+          "realgdp": 2775.488,
+          "realcons": 1751.8,
+          "realinv": 289.226,
+          "realgovt": 491.26,
+          "realdpi": 1916.4,
+          "cpi": 29.35,
+          "m1": 140.5,
+          "tbilrate": 3.82,
+          "unemp": 5.3,
+          "pop": 178.657,
+          "infl": 2.74,
+          "realint": 1.09
+        },
+        {
+          "year": 1959.0,
+          "quarter": 4.0,
+          "realgdp": 2785.204,
+          "realcons": 1753.7,
+          "realinv": 299.356,
+          "realgovt": 484.052,
+          "realdpi": 1931.3,
+          "cpi": 29.37,
+          "m1": 140.0,
+          "tbilrate": 4.33,
+          "unemp": 5.6,
+          "pop": 179.386,
+          "infl": 0.27,
+          "realint": 4.06
+        },
+        {
+          "year": 1960.0,
+          "quarter": 1.0,
+          "realgdp": 2847.699,
+          "realcons": 1770.5,
+          "realinv": 331.722,
+          "realgovt": 462.199,
+          "realdpi": 1955.5,
+          "cpi": 29.54,
+          "m1": 139.6,
+          "tbilrate": 3.5,
+          "unemp": 5.2,
+          "pop": 180.007,
+          "infl": 2.31,
+          "realint": 1.19
+        }
+      ],
+      "published_at": "2026-11-28T11:26:50.792815+00:00",
+      "transform": {
+        "rows": 203,
+        "extra_files": 22
+      },
+      "extra_files": [
+        {
+          "path": "array_ex.txt",
+          "size_bytes": 224,
+          "sha256": "eefcbd23a96a26f78e2f43cd267299bb2377d630993da67dbe981779737bb6ad"
+        },
+        {
+          "path": "csv_mindex.csv",
+          "size_bytes": 111,
+          "sha256": "a952b869c3cc5d133507c7ed44211492eb9b81016640ec4fc8c509456e6f6da0"
+        },
+        {
+          "path": "ex1.csv",
+          "size_bytes": 58,
+          "sha256": "a0449c04a575b97dbc0bb33a660ec0a80ef7bedb2b8e506f295109587a15f36e"
+        },
+        {
+          "path": "ex1.xlsx",
+          "size_bytes": 5529,
+          "sha256": "9fb7a72ebef3d635403595c1c99570a2b57ddd67c95d45c2d060e340ec3c31bc"
+        },
+        {
+          "path": "ex2.csv",
+          "size_bytes": 42,
+          "sha256": "c4021b9fbda738d8466b9e2585628b8984344fb297780986c06610cde1d1cd2d"
+        },
+        {
+          "path": "ex3.csv",
+          "size_bytes": 169,
+          "sha256": "759e603d80f04bfdd3f7eec025e75483cd65f90d2994cca61c06ec0d20bfb648"
+        },
+        {
+          "path": "ex3.txt",
+          "size_bytes": 170,
+          "sha256": "358567cd4abef8d2b9ed7d1602975de734ea09132dc65f906c60e6761589a93a"
+        },
+        {
+          "path": "ex4.csv",
+          "size_bytes": 163,
+          "sha256": "6d1b9fa742ce035c14af8c05a80dc65041c2143ca8c88487b7ecddfc4ed0739f"
+        },
+        {
+          "path": "ex5.csv",
+          "size_bytes": 78,
+          "sha256": "98f053c78d1c1947f9fe70aa48e86d865cca1a5e96682b386accc0f35d8ca0da"
+        },
+        {
+          "path": "ex6.csv",
+          "size_bytes": 626863,
+          "sha256": "690aca754eeb91da283b257610b15115b865817a4f98c6bec36cb8bb4e795faa"
+        },
+        {
+          "path": "ex7.csv",
+          "size_bytes": 36,
+          "sha256": "b5251067255223ad85183ac7f90cf6337a680cc8e9518011d7fbe4899c436ce8"
+        },
+        {
+          "path": "example.json",
+          "size_bytes": 81,
+          "sha256": "af4d26009503259ef2ea5c823d18c8c83312ca0fb4556f341a4eea8b754ab1dd"
+        },
+        {
+          "path": "fdic_failed_bank_list.html",
+          "size_bytes": 281823,
+          "sha256": "df6717351a481cd3acf6897fced80f8187dec8ab21a97c1717849833acd4ea15"
+        },
+        {
+          "path": "segismundo.txt",
+          "size_bytes": 296,
+          "sha256": "37af29d469659bba96a173885e12e4e7c6a9c254bc63bd17e4742a3e0b042c30"
+        },
+        {
+          "path": "spx.csv",
+          "size_bytes": 150109,
+          "sha256": "39b11e55d33e5c60d2e00b49b2ccc549dee8eb9f9ce35bb90c86a127f17c2789"
+        },
+        {
+          "path": "stinkbug.png",
+          "size_bytes": 108161,
+          "sha256": "c5426fe07296dc077612d52a07040336a68065178cc74ebfa08451eca1186c97"
+        },
+        {
+          "path": "stock_px.csv",
+          "size_bytes": 400602,
+          "sha256": "31bf021f4236aaa258eda049a55e4a23fcb29d121518dec1d64c7cfabe607460"
+        },
+        {
+          "path": "stock_px_2.csv",
+          "size_bytes": 101402,
+          "sha256": "36a2ffe3841b7a2a429d45735ae80b4a410a72d7fb6f07e5feee52180d788dc7"
+        },
+        {
+          "path": "test_file.csv",
+          "size_bytes": 40,
+          "sha256": "8c92926099f710e6f8c893fe29b2edd6ec9376db96cf04b2a298d3bdb30f0acb"
+        },
+        {
+          "path": "tips.csv",
+          "size_bytes": 6545,
+          "sha256": "b62fac9f0ff1be01efe6f546a7682cdc27eef5abb09c10b86b4f5ba158fe690e"
+        },
+        {
+          "path": "tseries.csv",
+          "size_bytes": 91,
+          "sha256": "500e5b74beefdef5fe536d4eedc00c557c2c941ac21ee6ff4c2816ae83f4eb80"
+        },
+        {
+          "path": "volume.csv",
+          "size_bytes": 636635,
+          "sha256": "a479ee371a70313eccc9ba031531d31ac47d57c5ca2c32284bf3430d966d6beb"
+        }
+      ]
+    }
+  ]
+}

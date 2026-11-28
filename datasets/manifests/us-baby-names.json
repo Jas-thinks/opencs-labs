@@ -1,0 +1,163 @@
+{
+  "schema_version": 1,
+  "dataset_id": "us-baby-names",
+  "slug": "us-baby-names",
+  "title": "US baby names 1880–2010",
+  "category": "Book",
+  "summary": "Every name given to at least five US babies per year, 1880–2010 (SSA): 1.69M rows of name, sex, births, year.",
+  "description": "Social Security Administration name frequencies as used in the book's chapter 14. babynames.csv combines all years; yob/ holds one raw file per decade for practising the read-and-concat pattern.",
+  "teaching_tags": [
+    "book",
+    "groupby",
+    "pivot_table",
+    "capstone"
+  ],
+  "position": 230,
+  "license": "US Government work (Social Security Administration), public domain",
+  "license_url": "https://www.ssa.gov/oact/babynames/limits.html",
+  "license_status": "public-domain",
+  "source_url": "https://github.com/wesm/pydata-book/tree/2nd-edition/datasets/babynames",
+  "attribution": "US Social Security Administration via Python for Data Analysis companion repository.",
+  "notes": "",
+  "generated_at": "2026-11-28T12:20:44.224580+00:00",
+  "generator": "scripts/fetch_book_datasets.py",
+  "versions": [
+    {
+      "version": 1,
+      "format": "csv",
+      "file": "babynames.csv",
+      "object_key": "us-baby-names/v1/babynames.csv",
+      "relative_mount_path": "us-baby-names/v1/babynames.csv",
+      "sha256": "da5208986db07b1ecabf9e78ffb37d05c3f9a0c77ad16a2ec0362d7f84a28291",
+      "size_bytes": 28584620,
+      "row_count": 1690784,
+      "columns": [
+        {
+          "name": "name",
+          "dtype": "str"
+        },
+        {
+          "name": "sex",
+          "dtype": "str"
+        },
+        {
+          "name": "births",
+          "dtype": "int64"
+        },
+        {
+          "name": "year",
+          "dtype": "int64"
+        }
+      ],
+      "preview": [
+        {
+          "name": "Mary",
+          "sex": "F",
+          "births": 7065,
+          "year": 1880
+        },
+        {
+          "name": "Anna",
+          "sex": "F",
+          "births": 2604,
+          "year": 1880
+        },
+        {
+          "name": "Emma",
+          "sex": "F",
+          "births": 2003,
+          "year": 1880
+        },
+        {
+          "name": "Elizabeth",
+          "sex": "F",
+          "births": 1939,
+          "year": 1880
+        },
+        {
+          "name": "Minnie",
+          "sex": "F",
+          "births": 1746,
+          "year": 1880
+        }
+      ],
+      "published_at": "2026-11-28T12:20:44.225820+00:00",
+      "transform": {
+        "rows": 1690784,
+        "extra_files": 14
+      },
+      "extra_files": [
+        {
+          "path": "yob/yob1880.txt",
+          "size_bytes": 24933,
+          "sha256": "b4313507f1648036ae9740da400e6166e50bb7c0031750549ac31100e131c0b0"
+        },
+        {
+          "path": "yob/yob1890.txt",
+          "size_bytes": 33621,
+          "sha256": "1b6c723719c80a6bb15f1e3f2bc58da2c037f3835b6a123bf35f778bd3f8053d"
+        },
+        {
+          "path": "yob/yob1900.txt",
+          "size_bytes": 46898,
+          "sha256": "779f075b5d7bba535cac63a6c24d4b99e6536bc89532e22ce1e63593241bad18"
+        },
+        {
+          "path": "yob/yob1910.txt",
+          "size_bytes": 58699,
+          "sha256": "e6cb269832403127f94346382ccc5eadce684c3fd102b32c26d689793f3bfb9f"
+        },
+        {
+          "path": "yob/yob1920.txt",
+          "size_bytes": 137750,
+          "sha256": "ca74bc3989c5a21fea8ceaff6e60707e4e63d7148d92bdfe342227ba88feb0a8"
+        },
+        {
+          "path": "yob/yob1930.txt",
+          "size_bytes": 125892,
+          "sha256": "22987b62ff8f2bef80b1040832bdaac7cc7c4bac376a662f121cc37ca18d59b4"
+        },
+        {
+          "path": "yob/yob1940.txt",
+          "size_bytes": 115631,
+          "sha256": "78d3ef252a37ab37c058c16569d90c176242d43f3c710db9a12b76c77b6e4b44"
+        },
+        {
+          "path": "yob/yob1950.txt",
+          "size_bytes": 133205,
+          "sha256": "0483eab90f11530224a549f8d2e10856883488f51534c57a1bd7fdba626600a0"
+        },
+        {
+          "path": "yob/yob1960.txt",
+          "size_bytes": 154001,
+          "sha256": "1bd9a04835495e156995c9b6b39c12265c14eb06f4931b591d8d36cb23eac82b"
+        },
+        {
+          "path": "yob/yob1970.txt",
+          "size_bytes": 191360,
+          "sha256": "1aebffb5f411b5dc309dbea57c9df4289ec15559142c297b7146309abd599db1"
+        },
+        {
+          "path": "yob/yob1980.txt",
+          "size_bytes": 251121,
+          "sha256": "8c310a0d9f98addb28760a73465e87e90f06a3c0207de8e0da25b37c0519fe9d"
+        },
+        {
+          "path": "yob/yob1990.txt",
+          "size_bytes": 321960,
+          "sha256": "daa621864435ccc9220929d03e69b39dc1913cd78e008d5572392aa3b4f68dc5"
+        },
+        {
+          "path": "yob/yob2000.txt",
+          "size_bytes": 384911,
+          "sha256": "10baa100aceaa4af0b743dcedfc506ede2ba571158c95aa6f2c0d849129fd090"
+        },
+        {
+          "path": "yob/yob2010.txt",
+          "size_bytes": 436566,
+          "sha256": "f3bedc6b8064d22602afb72ec5909c935fe2d392d285e2dcf8c745aeb6bdbb9f"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,200 @@
+{
+  "schema_version": 1,
+  "dataset_id": "fec-2012",
+  "slug": "fec-2012",
+  "title": "2012 US presidential campaign contributions (sample)",
+  "category": "Book",
+  "summary": "A deterministic 120,000-row sample of the 1.0M contributions to 2012 presidential campaigns (FEC).",
+  "description": "Federal Election Commission contribution records (candidate, contributor occupation, employer, state, amount, date) from the book's chapter 14, sampled with a fixed seed so results are reproducible.",
+  "teaching_tags": [
+    "book",
+    "groupby",
+    "binning",
+    "capstone"
+  ],
+  "position": 250,
+  "license": "US Government work (Federal Election Commission), public domain",
+  "license_url": "https://www.fec.gov/updates/sale-or-use-contributor-information/",
+  "license_status": "public-domain",
+  "source_url": "https://github.com/wesm/pydata-book/tree/2nd-edition/datasets/fec",
+  "attribution": "Federal Election Commission via Python for Data Analysis companion repository.",
+  "notes": "Sample of 120,000 of 1,001,731 rows (random_state=12). FEC rules forbid using contributor names for solicitation.",
+  "generated_at": "2026-11-28T12:21:07.076913+00:00",
+  "generator": "scripts/fetch_book_datasets.py",
+  "versions": [
+    {
+      "version": 1,
+      "format": "csv",
+      "file": "fec_2012_sample.csv",
+      "object_key": "fec-2012/v1/fec_2012_sample.csv",
+      "relative_mount_path": "fec-2012/v1/fec_2012_sample.csv",
+      "sha256": "8f2788f660bebff885379df70da67f958b1ca9b497abf7d54a4fe4341a267f36",
+      "size_bytes": 16758317,
+      "row_count": 120000,
+      "columns": [
+        {
+          "name": "cmte_id",
+          "dtype": "str"
+        },
+        {
+          "name": "cand_id",
+          "dtype": "str"
+        },
+        {
+          "name": "cand_nm",
+          "dtype": "str"
+        },
+        {
+          "name": "contbr_nm",
+          "dtype": "str"
+        },
+        {
+          "name": "contbr_city",
+          "dtype": "str"
+        },
+        {
+          "name": "contbr_st",
+          "dtype": "str"
+        },
+        {
+          "name": "contbr_zip",
+          "dtype": "str"
+        },
+        {
+          "name": "contbr_employer",
+          "dtype": "str"
+        },
+        {
+          "name": "contbr_occupation",
+          "dtype": "str"
+        },
+        {
+          "name": "contb_receipt_amt",
+          "dtype": "float64"
+        },
+        {
+          "name": "contb_receipt_dt",
+          "dtype": "str"
+        },
+        {
+          "name": "receipt_desc",
+          "dtype": "str"
+        },
+        {
+          "name": "memo_cd",
+          "dtype": "str"
+        },
+        {
+          "name": "memo_text",
+          "dtype": "str"
+        },
+        {
+          "name": "form_tp",
+          "dtype": "str"
+        },
+        {
+          "name": "file_num",
+          "dtype": "int64"
+        }
+      ],
+      "preview": [
+        {
+          "cmte_id": "C00410118",
+          "cand_id": "P20002978",
+          "cand_nm": "Bachmann, Michelle",
+          "contbr_nm": "HARVEY, WILLIAM",
+          "contbr_city": "MOBILE",
+          "contbr_st": "AL",
+          "contbr_zip": "366010290",
+          "contbr_employer": "RETIRED",
+          "contbr_occupation": "RETIRED",
+          "contb_receipt_amt": 50.0,
+          "contb_receipt_dt": "23-JUN-11",
+          "receipt_desc": null,
+          "memo_cd": null,
+          "memo_text": null,
+          "form_tp": "SA17A",
+          "file_num": 736166
+        },
+        {
+          "cmte_id": "C00410118",
+          "cand_id": "P20002978",
+          "cand_nm": "Bachmann, Michelle",
+          "contbr_nm": "BLEVINS, DARONDA",
+          "contbr_city": "PIGGOTT",
+          "contbr_st": "AR",
+          "contbr_zip": "724548253",
+          "contbr_employer": "NONE",
+          "contbr_occupation": "RETIRED",
+          "contb_receipt_amt": 250.0,
+          "contb_receipt_dt": "05-JUL-11",
+          "receipt_desc": null,
+          "memo_cd": null,
+          "memo_text": null,
+          "form_tp": "SA17A",
+          "file_num": 749073
+        },
+        {
+          "cmte_id": "C00410118",
+          "cand_id": "P20002978",
+          "cand_nm": "Bachmann, Michelle",
+          "contbr_nm": "MILLER, WILLIAM",
+          "contbr_city": "SCOTTSDALE",
+          "contbr_st": "AZ",
+          "contbr_zip": "852513055",
+          "contbr_employer": "INFORMATION REQUESTED",
+          "contbr_occupation": "INFORMATION REQUESTED",
+          "contb_receipt_amt": 250.0,
+          "contb_receipt_dt": "11-JUL-11",
+          "receipt_desc": null,
+          "memo_cd": null,
+          "memo_text": null,
+          "form_tp": "SA17A",
+          "file_num": 749073
+        },
+        {
+          "cmte_id": "C00410118",
+          "cand_id": "P20002978",
+          "cand_nm": "Bachmann, Michelle",
+          "contbr_nm": "DOLAN, WILLIAM",
+          "contbr_city": "PHOENIX",
+          "contbr_st": "AZ",
+          "contbr_zip": "850145248",
+          "contbr_employer": "VA MEDICAL CENTER",
+          "contbr_occupation": "PHYSICIAN",
+          "contb_receipt_amt": 300.0,
+          "contb_receipt_dt": "08-JUL-11",
+          "receipt_desc": null,
+          "memo_cd": null,
+          "memo_text": null,
+          "form_tp": "SA17A",
+          "file_num": 749073
+        },
+        {
+          "cmte_id": "C00410118",
+          "cand_id": "P20002978",
+          "cand_nm": "Bachmann, Michelle",
+          "contbr_nm": "HENRY, JOAN",
+          "contbr_city": "YUBA CITY",
+          "contbr_st": "CA",
+          "contbr_zip": "959938506",
+          "contbr_employer": "NONE",
+          "contbr_occupation": "RETIRED",
+          "contb_receipt_amt": 100.0,
+          "contb_receipt_dt": "15-AUG-11",
+          "receipt_desc": null,
+          "memo_cd": null,
+          "memo_text": null,
+          "form_tp": "SA17A",
+          "file_num": 749073
+        }
+      ],
+      "published_at": "2026-11-28T12:21:07.078750+00:00",
+      "transform": {
+        "rows": 120000,
+        "extra_files": 0
+      },
+      "extra_files": []
+    }
+  ]
+}

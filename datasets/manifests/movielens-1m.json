@@ -1,0 +1,108 @@
+{
+  "schema_version": 1,
+  "dataset_id": "movielens-1m",
+  "slug": "movielens-1m",
+  "title": "MovieLens 1M",
+  "category": "Book",
+  "summary": "1,000,209 ratings of 3,706 movies by 6,040 users (GroupLens), as ratings.csv, users.csv and movies.csv.",
+  "description": "The GroupLens MovieLens 1M dataset used in the book's chapter 14 example: merge ratings with users and movies, then pivot mean ratings by gender. Converted from '::'-separated .dat files to CSV.",
+  "teaching_tags": [
+    "book",
+    "merge",
+    "pivot_table",
+    "capstone"
+  ],
+  "position": 220,
+  "license": "GroupLens research licence (non-commercial; no redistribution) — fetched from GroupLens at build time",
+  "license_url": "https://files.grouplens.org/datasets/movielens/ml-1m-README.txt",
+  "license_status": "restricted",
+  "source_url": "https://grouplens.org/datasets/movielens/1m/",
+  "attribution": "F. Maxwell Harper and Joseph A. Konstan. The MovieLens Datasets: History and Context. ACM TiiS 5(4), 2015.",
+  "notes": "Downloaded from GroupLens at build time, not stored in the repository. README.txt carries the terms.",
+  "generated_at": "2026-11-28T11:27:20.507341+00:00",
+  "generator": "scripts/fetch_book_datasets.py",
+  "versions": [
+    {
+      "version": 1,
+      "format": "csv",
+      "file": "ratings.csv",
+      "object_key": "movielens-1m/v1/ratings.csv",
+      "relative_mount_path": "movielens-1m/v1/ratings.csv",
+      "sha256": "97c57ebefc5d97e8115e795bb03ca42d9f0a77636df2c2b2be56c903db8f5ad0",
+      "size_bytes": 21593538,
+      "row_count": 1000209,
+      "columns": [
+        {
+          "name": "user_id",
+          "dtype": "int64"
+        },
+        {
+          "name": "movie_id",
+          "dtype": "int64"
+        },
+        {
+          "name": "rating",
+          "dtype": "int64"
+        },
+        {
+          "name": "timestamp",
+          "dtype": "int64"
+        }
+      ],
+      "preview": [
+        {
+          "user_id": 1,
+          "movie_id": 1193,
+          "rating": 5,
+          "timestamp": 978300760
+        },
+        {
+          "user_id": 1,
+          "movie_id": 661,
+          "rating": 3,
+          "timestamp": 978302109
+        },
+        {
+          "user_id": 1,
+          "movie_id": 914,
+          "rating": 3,
+          "timestamp": 978301968
+        },
+        {
+          "user_id": 1,
+          "movie_id": 3408,
+          "rating": 4,
+          "timestamp": 978300275
+        },
+        {
+          "user_id": 1,
+          "movie_id": 2355,
+          "rating": 5,
+          "timestamp": 978824291
+        }
+      ],
+      "published_at": "2026-11-28T11:27:20.508309+00:00",
+      "transform": {
+        "rows": 1000209,
+        "extra_files": 3
+      },
+      "extra_files": [
+        {
+          "path": "README.txt",
+          "size_bytes": 5577,
+          "sha256": "2d5ddce86ccbd247207456165827b4b9ddf27282bca93807d4c763e28414f133"
+        },
+        {
+          "path": "movies.csv",
+          "size_bytes": 165612,
+          "sha256": "f32cc1ee5daac3a8bc4e49825845da458bcfcd72272562c109c70476cfe6a727"
+        },
+        {
+          "path": "users.csv",
+          "size_bytes": 110242,
+          "sha256": "93e957f93c246a01fa500b72826602d410f0be129fa570baf3bd8de660157af0"
+        }
+      ]
+    }
+  ]
+}

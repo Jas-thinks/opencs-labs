@@ -1,0 +1,98 @@
+{
+  "schema_version": 1,
+  "dataset_id": "usda-food",
+  "slug": "usda-food",
+  "title": "USDA food nutrient database (subset)",
+  "category": "Book",
+  "summary": "6,636 foods with nutrient measurements (USDA); the raw nested JSON plus a flat foods.csv.",
+  "description": "The book's chapter 14 USDA example: database.json holds one record per food with a nested list of nutrients; foods.csv is the flattened food-level table (description, group, id, manufacturer).",
+  "teaching_tags": [
+    "book",
+    "json",
+    "nested-data",
+    "capstone"
+  ],
+  "position": 240,
+  "license": "US Government work (USDA), public domain",
+  "license_url": "https://www.usda.gov/policies-and-links",
+  "license_status": "public-domain",
+  "source_url": "https://github.com/wesm/pydata-book/tree/2nd-edition/datasets/usda_food",
+  "attribution": "US Department of Agriculture via Python for Data Analysis companion repository.",
+  "notes": "database.json is 32 MB: in the browser, loading it takes several seconds.",
+  "generated_at": "2026-11-28T12:20:48.062420+00:00",
+  "generator": "scripts/fetch_book_datasets.py",
+  "versions": [
+    {
+      "version": 1,
+      "format": "csv",
+      "file": "foods.csv",
+      "object_key": "usda-food/v1/foods.csv",
+      "relative_mount_path": "usda-food/v1/foods.csv",
+      "sha256": "005c9fc9dfe19fea1f6eebe91737dbaa12b057b57a9b78a89c54b319e1a5a04f",
+      "size_bytes": 576994,
+      "row_count": 6636,
+      "columns": [
+        {
+          "name": "description",
+          "dtype": "str"
+        },
+        {
+          "name": "group",
+          "dtype": "str"
+        },
+        {
+          "name": "id",
+          "dtype": "int64"
+        },
+        {
+          "name": "manufacturer",
+          "dtype": "str"
+        }
+      ],
+      "preview": [
+        {
+          "description": "Cheese, caraway",
+          "group": "Dairy and Egg Products",
+          "id": 1008,
+          "manufacturer": ""
+        },
+        {
+          "description": "Cheese, cheddar",
+          "group": "Dairy and Egg Products",
+          "id": 1009,
+          "manufacturer": ""
+        },
+        {
+          "description": "Cheese, edam",
+          "group": "Dairy and Egg Products",
+          "id": 1018,
+          "manufacturer": ""
+        },
+        {
+          "description": "Cheese, feta",
+          "group": "Dairy and Egg Products",
+          "id": 1019,
+          "manufacturer": ""
+        },
+        {
+          "description": "Cheese, mozzarella, part skim milk",
+          "group": "Dairy and Egg Products",
+          "id": 1028,
+          "manufacturer": ""
+        }
+      ],
+      "published_at": "2026-11-28T12:20:48.063378+00:00",
+      "transform": {
+        "rows": 6636,
+        "extra_files": 1
+      },
+      "extra_files": [
+        {
+          "path": "database.json",
+          "size_bytes": 31814355,
+          "sha256": "0708114d31e5dfa614ffaeafffbb2f78d0ef966c2624100749b8093f399722f2"
+        }
+      ]
+    }
+  ]
+}
