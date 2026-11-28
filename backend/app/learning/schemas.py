@@ -96,3 +96,20 @@ class LaunchResponse(BaseModel):
     notebook: NotebookOut
     url: str
     created: bool = True
+
+
+class LearningEventIn(BaseModel):
+    lesson_slug: str = Field(min_length=1, max_length=120)
+    stage: str = Field(default="", max_length=40)
+    block_id: str = Field(default="", max_length=120)
+    kind: Literal["view", "run", "check_pass", "check_fail", "hint", "quiz_pass", "quiz_fail"]
+    # Client timestamp; clamped server-side to the last 24 hours.
+    at: dt.datetime | None = None
+
+
+class LearningEventsIn(BaseModel):
+    events: list[LearningEventIn] = Field(min_length=1, max_length=200)
+
+
+class LearningEventsOut(BaseModel):
+    accepted: int

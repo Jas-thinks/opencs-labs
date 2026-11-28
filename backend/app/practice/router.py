@@ -14,6 +14,8 @@ from app.integrations.notebooks import NotebookBackend, get_notebook_backend
 from app.notebooks.schemas import NotebookOut
 from app.notebooks.service import NotebookService
 from app.practice.schemas import (
+    SandboxResult,
+    SandboxSubmit,
     AttemptCreateResponse,
     AttemptOut,
     ExerciseDetail,
@@ -91,6 +93,26 @@ def exercise_detail(
     slug: str, user: User = Depends(get_current_user), service: PracticeService = Depends(_service)
 ):
     return service.detail(user, slug)
+
+
+@router.post("/exercises/{slug}/submissions", response_model=SandboxResult, status_code=201)
+def submit_sandbox(
+    slug: str,
+    payload: SandboxSubmit,
+    request: Request,
+    user: User = Depends(get_current_user),
+    service: PracticeService = Depends(_service),
+):
+    """Grade in-page editor code with all tests (hidden ones included)."""
+    enforce_rate_limit(request, "practice-evaluate", settings.rate_limit_evaluate_per_minute)
+    return SandboxResult(**service.submit_sandbox(user, slug, payload.source))
+
+
+@router.get("/exercises/{slug}/submissions", response_model=list[SandboxResult])
+def sandbox_history(
+    slug: str, user: User = Depends(get_current_user), service: PracticeService = Depends(_service)
+):
+    return [SandboxResult(**row) for row in service.sandbox_history(user, slug)]
 
 
 @router.post("/exercises/{slug}/attempts", response_model=AttemptCreateResponse, status_code=201)

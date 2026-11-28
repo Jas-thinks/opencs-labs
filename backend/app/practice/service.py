@@ -22,6 +22,50 @@ from app.users.models import User
 logger = logging.getLogger("opencs.practice")
 
 
+MAX_SOURCE_CHARS = 60_000
+
+
+def starter_code(template: dict) -> str:
+    """Flatten a starter notebook into one editable script for the sandbox.
+
+    Markdown cells become comments so the instructions stay next to the code.
+    """
+    parts: list[str] = []
+    for item in template.get("cells", []):
+        if isinstance(item, str):
+            parts.append(item.rstrip())
+        elif isinstance(item, dict) and item.get("cell_type") == "markdown":
+            text = str(item.get("source", "")).strip()
+            parts.append("\n".join(f"# {line}".rstrip() for line in text.splitlines()))
+        elif isinstance(item, dict) and item.get("source"):
+            parts.append(str(item["source"]).rstrip())
+    return "\n\n".join(p for p in parts if p) + "\n"
+
+
+def _tests(evaluation: dict) -> list[dict]:
+    return [t for t in evaluation.get("tests", []) if isinstance(t, dict) and t.get("code")]
+
+
+def sample_tests(evaluation: dict) -> list[dict]:
+    """Tests shipped to the browser for instant feedback.
+
+    Tests flagged ``sample: true``; when none are flagged and there are at
+    least two tests, the first one (an exercise with a single test never
+    reveals it). Everything else stays server-side and only runs on Submit.
+    """
+    tests = _tests(evaluation)
+    flagged = [t for t in tests if t.get("sample")]
+    chosen = flagged or (tests[:1] if len(tests) >= 2 else [])
+    return [
+        {"id": str(t.get("id")), "description": str(t.get("description", "")), "code": str(t["code"])}
+        for t in chosen
+    ]
+
+
+def hidden_test_count(evaluation: dict) -> int:
+    return max(0, len(_tests(evaluation)) - len(sample_tests(evaluation)))
+
+
 class PracticeService:
     def __init__(
         self,
@@ -150,6 +194,10 @@ class PracticeService:
             "estimated_minutes": exercise.estimated_minutes,
             "completed": stats["completed"],
             "attempts": stats["attempts"],
+            "starter_code": starter_code(exercise.starter_notebook or {}),
+            "sample_tests": sample_tests(exercise.evaluation or {}),
+            "hidden_test_count": hidden_test_count(exercise.evaluation or {}),
+            "timeout_seconds": int((exercise.evaluation or {}).get("timeout_seconds") or 60),
         }
 
     # -- attempts --------------------------------------------------------
@@ -290,6 +338,92 @@ class PracticeService:
         self.db.commit()
         self.db.refresh(attempt)
         return self._attempt_out(attempt)
+
+    # -- sandbox (in-page editor) submissions ----------------------------
+    def submit_sandbox(self, user: User, slug: str, source: str) -> dict:
+        """Grade code from the in-page editor with every test (hidden included).
+
+        Same grader, runner, checks and timeouts as notebook attempts; the
+        submitted source is stored with the attempt.
+        """
+        exercise = self.get_exercise(slug)
+        evaluation = exercise.evaluation or {}
+        if not evaluation.get("tests"):
+            raise Conflict(
+                "NO_AUTOMATED_CHECKS",
+                "This exercise is assessed by your instructor; there are no automated checks.",
+            )
+        if len(source) > MAX_SOURCE_CHARS:
+            raise Conflict("SOURCE_TOO_LARGE", f"Code is limited to {MAX_SOURCE_CHARS} characters")
+        from app.notebooks.ipynb import code_cell
+
+        notebook = {
+            "nbformat": 4,
+            "nbformat_minor": 5,
+            "metadata": {"opencs": {"exercise": exercise.slug, "mode": "sandbox"}},
+            "cells": [code_cell(source)],
+        }
+        previous = self.db.scalar(
+            select(func.max(PracticeAttempt.attempt_number)).where(
+                PracticeAttempt.user_id == user.id, PracticeAttempt.exercise_id == exercise.id
+            )
+        )
+        started = dt.datetime.now(dt.UTC)
+        result = self.grader.evaluate(notebook, evaluation)
+        now = dt.datetime.now(dt.UTC)
+        attempt = PracticeAttempt(
+            user_id=user.id,
+            exercise_id=exercise.id,
+            attempt_number=int(previous or 0) + 1,
+            status="passed" if result.passed else "failed",
+            score=round(result.score, 3),
+            feedback=result_to_feedback(result, int(previous or 0) + 1),
+            started_at=started,
+            submitted_at=now,
+            completed_at=now if result.passed else None,
+            mode="sandbox",
+            source=source,
+        )
+        self.db.add(attempt)
+        self.db.commit()
+        self.db.refresh(attempt)
+        return self._sandbox_out(attempt, exercise)
+
+    @staticmethod
+    def _sandbox_out(attempt: PracticeAttempt, exercise: Exercise) -> dict:
+        feedback = attempt.feedback or {}
+        sample_ids = {t["id"] for t in sample_tests(exercise.evaluation or {})}
+        tests = [
+            {**t, "sample": str(t.get("id")) in sample_ids}
+            for t in feedback.get("tests", [])
+            if isinstance(t, dict)
+        ]
+        return {
+            "id": attempt.id,
+            "attempt_number": attempt.attempt_number,
+            "status": attempt.status,
+            "passed": attempt.status == "passed",
+            "score": attempt.score,
+            "tests": tests,
+            "message": feedback.get("error"),
+            "submitted_at": attempt.submitted_at,
+            "mode": attempt.mode,
+            "source": attempt.source,
+        }
+
+    def sandbox_history(self, user: User, slug: str, limit: int = 20) -> list[dict]:
+        exercise = self.get_exercise(slug)
+        rows = self.db.scalars(
+            select(PracticeAttempt)
+            .where(
+                PracticeAttempt.user_id == user.id,
+                PracticeAttempt.exercise_id == exercise.id,
+                PracticeAttempt.submitted_at.is_not(None),
+            )
+            .order_by(PracticeAttempt.attempt_number.desc())
+            .limit(limit)
+        )
+        return [self._sandbox_out(row, exercise) for row in rows]
 
     def feedback(self, user: User, attempt_id: str) -> dict:
         attempt = self._owned_attempt(user, attempt_id)

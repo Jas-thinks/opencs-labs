@@ -5,7 +5,7 @@ from __future__ import annotations
 import datetime as dt
 import uuid
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, UniqueConstraint, Uuid
+from sqlalchemy import Boolean, DateTime, ForeignKey, Index, Integer, String, UniqueConstraint, Uuid
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base, TimestampMixin, UUIDPrimaryKeyMixin
@@ -82,3 +82,31 @@ class LessonProgress(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     status: Mapped[str] = mapped_column(String(20), nullable=False, default="in_progress")
     last_section: Mapped[str | None] = mapped_column(String(120))
     completed_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+LEARNING_EVENT_KINDS = ("view", "run", "check_pass", "check_fail", "hint", "quiz_pass", "quiz_fail")
+
+
+class LearningEvent(UUIDPrimaryKeyMixin, Base):
+    """One interaction on a lesson page (view a stage, run a cell, pass a check).
+
+    Append-only; feeds the learner dashboard (activity calendar, streaks,
+    time on task) and lesson completion. Written in batches by the browser.
+    """
+
+    __tablename__ = "learning_events"
+    __table_args__ = (
+        Index("ix_learning_events_user_created", "user_id", "created_at"),
+        Index("ix_learning_events_lesson", "lesson_id"),
+    )
+
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    lesson_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("lessons.id", ondelete="CASCADE"), nullable=False
+    )
+    stage: Mapped[str] = mapped_column(String(40), nullable=False, default="")
+    block_id: Mapped[str] = mapped_column(String(120), nullable=False, default="")
+    kind: Mapped[str] = mapped_column(String(20), nullable=False)
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), nullable=False)

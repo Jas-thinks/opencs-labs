@@ -12,6 +12,8 @@ from app.db.session import get_db
 from app.integrations.notebooks import NotebookBackend, get_notebook_backend
 from app.learning.schemas import (
     LaunchResponse,
+    LearningEventsIn,
+    LearningEventsOut,
     LessonDetail,
     LessonProgressOut,
     PathsResponse,
@@ -68,6 +70,18 @@ def update_progress(
         last_section=progress.last_section,
         completed_at=progress.completed_at,
     )
+
+
+@router.post("/events", response_model=LearningEventsOut)
+def record_events(
+    payload: LearningEventsIn,
+    request: Request,
+    user: User = Depends(get_current_user),
+    service: LearningService = Depends(_service),
+):
+    """Batched lesson interactions from the browser (views, runs, checks)."""
+    enforce_rate_limit(request, "learning-events", 60)
+    return LearningEventsOut(accepted=service.record_events(user, payload.events))
 
 
 @router.post("/lessons/{slug}/launch", response_model=LaunchResponse)

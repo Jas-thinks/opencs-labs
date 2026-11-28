@@ -246,6 +246,45 @@ class LearningService:
         self.db.refresh(progress)
         return progress
 
+    # -- learning events --------------------------------------------------
+    def record_events(self, user: User, events: list) -> int:
+        """Append a batch of page interactions (unknown lessons are dropped)."""
+        from app.learning.models import LearningEvent
+
+        slugs = {event.lesson_slug for event in events}
+        lesson_ids = dict(
+            self.db.execute(
+                select(Lesson.slug, Lesson.id).where(
+                    Lesson.slug.in_(slugs), Lesson.is_published.is_(True)
+                )
+            ).all()
+        )
+        now = dt.datetime.now(dt.UTC)
+        earliest = now - dt.timedelta(hours=24)
+        accepted = 0
+        for event in events:
+            lesson_id = lesson_ids.get(event.lesson_slug)
+            if lesson_id is None:
+                continue
+            at = event.at
+            if at is not None and at.tzinfo is None:
+                at = at.replace(tzinfo=dt.UTC)
+            if at is None or at > now or at < earliest:
+                at = now
+            self.db.add(
+                LearningEvent(
+                    user_id=user.id,
+                    lesson_id=lesson_id,
+                    stage=event.stage,
+                    block_id=event.block_id,
+                    kind=event.kind,
+                    created_at=at,
+                )
+            )
+            accepted += 1
+        self.db.commit()
+        return accepted
+
     # -- notebook activity ------------------------------------------------
     def launch_activity(self, user: User, slug: str) -> tuple:
         lesson = self.get_lesson(slug)

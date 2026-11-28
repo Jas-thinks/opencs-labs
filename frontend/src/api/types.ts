@@ -108,7 +108,24 @@ export interface ExerciseRef {
 export type Block =
   | { type: "markdown"; text: string }
   | { type: "callout"; variant: "info" | "warning" | "tip" | "danger"; title?: string; text: string }
-  | { type: "code"; language?: string; caption?: string; source: string }
+  | {
+      type: "code";
+      id?: string;
+      language?: string;
+      caption?: string;
+      source: string;
+      /** Editable and runnable in the browser (default true). */
+      runnable?: boolean;
+      /** Hidden code run once before the first run in this lesson. */
+      setup?: string;
+      datasets?: string[];
+      /** Expected output text (otherwise taken from a following `output` block). */
+      expected?: string;
+    }
+  | ExerciseBlock
+  | DebugBlock
+  | QuizBlock
+  | BookRefBlock
   | {
       type: "output";
       kind: "text" | "table";
@@ -138,6 +155,62 @@ export type Block =
   | { type: "mistakes"; items: { error: string; explanation: string; fix: string }[] }
   | { type: "checklist"; items: string[] }
   | { type: "glossary"; items: { term: string; definition: string }[] };
+
+export interface CheckSpec {
+  id: string;
+  description?: string;
+  code: string;
+}
+
+export interface ExerciseBlock {
+  type: "exercise";
+  id: string;
+  title?: string;
+  prompt: string;
+  starter: string;
+  /** Hidden code run before the learner's code (data loading). */
+  setup?: string;
+  datasets?: string[];
+  checks: CheckSpec[];
+  hints?: string[];
+  solution?: string;
+  /** Failed checks before "Show solution" is offered (default 2). */
+  reveal_after?: number;
+}
+
+export interface DebugBlock {
+  type: "debug";
+  id: string;
+  title?: string;
+  prompt: string;
+  /** The broken code the learner fixes. */
+  code: string;
+  setup?: string;
+  datasets?: string[];
+  /** Exception name the broken code raises, e.g. "KeyError". */
+  error?: string;
+  checks: CheckSpec[];
+  hints?: string[];
+  fix?: string;
+  explanation?: string;
+}
+
+export interface QuizBlock {
+  type: "quiz";
+  id: string;
+  question: string;
+  options: { text: string; correct?: boolean; explain?: string }[];
+}
+
+export interface BookRefBlock {
+  type: "book_ref";
+  chapter: number | string;
+  section?: string;
+  title: string;
+  page?: number;
+  note?: string;
+  url?: string;
+}
 
 export interface ContentStage {
   key: string;
@@ -287,6 +360,41 @@ export interface ExerciseDetail {
   estimated_minutes: number;
   completed: boolean;
   attempts: number;
+  starter_code: string;
+  sample_tests: CheckSpec[];
+  hidden_test_count: number;
+  timeout_seconds: number;
+}
+
+export interface SandboxTestResult {
+  id: string;
+  description?: string;
+  passed: boolean;
+  message?: string;
+  sample?: boolean;
+}
+
+export interface SandboxResult {
+  id: string;
+  attempt_number: number;
+  status: string;
+  passed: boolean;
+  score: number | null;
+  tests: SandboxTestResult[];
+  message: string | null;
+  submitted_at: string | null;
+  mode: string;
+  source: string | null;
+}
+
+export type LearningEventKind = "view" | "run" | "check_pass" | "check_fail" | "hint" | "quiz_pass" | "quiz_fail";
+
+export interface LearningEventInput {
+  lesson_slug: string;
+  stage?: string;
+  block_id?: string;
+  kind: LearningEventKind;
+  at?: string;
 }
 
 export interface NotebookOut {

@@ -1,10 +1,13 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { api, ApiError } from "../../api/client";
 import { useAsync } from "../../app/useAsync";
 import { Prose } from "../../components/Blocks";
 import { Badge, ErrorBox, Loading, difficultyTone } from "../../components/ui";
 import type { AttemptOut, FeedbackResponse } from "../../api/types";
+import { RuntimeBanner } from "../../components/code/CodeCell";
+import { getRuntime } from "../../runtime/runtime";
+import { PracticeSandbox } from "./PracticeSandbox";
 
 export function ExercisePage() {
   const { exerciseSlug = "" } = useParams();
@@ -16,6 +19,10 @@ export function ExercisePage() {
   const [feedback, setFeedback] = useState<FeedbackResponse | null>(null);
   const [busy, setBusy] = useState<"start" | "evaluate" | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+
+  useEffect(() => {
+    getRuntime().warm(); // start downloading Python while the learner reads the task
+  }, []);
 
   function explain(cause: unknown, fallback: string): string {
     if (cause instanceof ApiError) {
@@ -95,8 +102,8 @@ export function ExercisePage() {
 
       {actionError && <div className="notice notice-error">{actionError}</div>}
 
-      <div className="grid" style={{ gridTemplateColumns: "minmax(0, 1fr) 320px", alignItems: "start" }}>
-        <div className="stack">
+      <div className="practice-layout">
+        <div className="stack practice-problem">
           <section className="card">
             <h2 style={{ marginBottom: 10 }}>Task</h2>
             <Prose text={instructionText} />
@@ -143,9 +150,14 @@ export function ExercisePage() {
           )}
         </div>
 
-        <aside className="stack">
+        <div className="stack practice-editor">
+          <RuntimeBanner />
+          <PracticeSandbox exercise={data} />
+        </div>
+
+        <aside className="stack practice-side">
           <section className="card stack-sm">
-            <h2 style={{ marginBottom: 4 }}>Notebook</h2>
+            <h2 style={{ marginBottom: 4 }}>Prefer a full notebook?</h2>
             <p className="small muted">
               Opens your own isolated Jupyter notebook with the starter cells. Nothing is shared with
               other students.

@@ -30,7 +30,63 @@ BLOCK_TYPES = {
     "checklist",
     "dataset",
     "glossary",
+    # schema v2 (interactive learning)
+    "exercise",
+    "debug",
+    "quiz",
+    "book_ref",
 }
+
+
+def validate_checks(where: str, checks) -> None:
+    if not isinstance(checks, list) or not checks:
+        error(f"{where}: needs at least one check")
+        return
+    ids = set()
+    for check in checks:
+        if not isinstance(check, dict) or not check.get("id") or not check.get("code"):
+            error(f"{where}: every check needs an id and code")
+            continue
+        if check["id"] in ids:
+            error(f"{where}: duplicate check id '{check['id']}'")
+        ids.add(check["id"])
+        try:
+            compile(check["code"], f"<{where}:{check['id']}>", "exec")
+        except SyntaxError as exc:
+            error(f"{where}: check '{check['id']}' is not valid Python: {exc}")
+
+
+def validate_block(slug: str, block: dict, block_ids: set[str]) -> None:
+    btype = block.get("type")
+    if btype in ("exercise", "debug", "quiz"):
+        block_id = block.get("id")
+        if not block_id:
+            error(f"{slug}: {btype} block without id")
+        elif block_id in block_ids:
+            error(f"{slug}: duplicate block id '{block_id}'")
+        else:
+            block_ids.add(block_id)
+    where = f"{slug}:{block.get('id', btype)}"
+    if btype == "exercise":
+        if not block.get("prompt") or "starter" not in block:
+            error(f"{where}: exercise needs prompt and starter")
+        validate_checks(where, block.get("checks"))
+    elif btype == "debug":
+        if not block.get("prompt") or not block.get("code"):
+            error(f"{where}: debug needs prompt and code")
+        validate_checks(where, block.get("checks"))
+    elif btype == "quiz":
+        options = block.get("options") or []
+        if not block.get("question") or len(options) < 2:
+            error(f"{where}: quiz needs a question and at least two options")
+        if not any(isinstance(o, dict) and o.get("correct") for o in options):
+            error(f"{where}: quiz needs a correct option")
+    elif btype == "book_ref":
+        if not block.get("chapter") or not block.get("title"):
+            error(f"{where}: book_ref needs chapter and title")
+    elif btype == "code":
+        if "runnable" in block and not isinstance(block["runnable"], bool):
+            error(f"{where}: runnable must be true/false")
 
 errors: list[str] = []
 warnings: list[str] = []
@@ -109,8 +165,10 @@ def main() -> int:
                 missing = [key for key in STAGES if key not in keys]
                 if missing:
                     error(f"{slug}: missing stages: {', '.join(missing)}")
+                block_ids: set[str] = set()
                 for stage in stages:
                     for block in stage.get("blocks", []):
+                        validate_block(slug, block, block_ids)
                         btype = block.get("type")
                         if btype not in BLOCK_TYPES:
                             error(f"{slug}: unknown block type '{btype}'")
@@ -139,6 +197,9 @@ def main() -> int:
         evaluation = spec.get("evaluation", {})
         if evaluation.get("type") and not evaluation.get("tests"):
             error(f"{path.name}: evaluation without tests would fail at runtime")
+        for test in evaluation.get("tests", []) or []:
+            if "sample" in test and not isinstance(test["sample"], bool):
+                error(f"{path.name}: test '{test.get('id')}' sample must be true/false")
         for dataset_slug in spec.get("datasets", []):
             if dataset_slug not in manifests:
                 error(f"{path.name}: unknown dataset '{dataset_slug}'")

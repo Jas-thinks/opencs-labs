@@ -2,6 +2,8 @@ import type {
   AddMembersResponse,
   AssignmentInput,
   RubricInput,
+  SandboxResult,
+  LearningEventInput,
   AssignmentListResponse,
   AssignmentOut,
   AttemptCreateResponse,
@@ -328,6 +330,18 @@ export const api = {
     request<SubmissionDetailOut>(`/submissions/${encodeURIComponent(id)}`),
   submissionNotebook: (id: string) =>
     request<NotebookDocument>(`/submissions/${encodeURIComponent(id)}/notebook`),
+  submitSandbox: (slug: string, source: string) =>
+    request<SandboxResult>(`/practice/exercises/${encodeURIComponent(slug)}/submissions`, {
+      method: "POST",
+      body: JSON.stringify({ source }),
+    }),
+  sandboxHistory: (slug: string) =>
+    request<SandboxResult[]>(`/practice/exercises/${encodeURIComponent(slug)}/submissions`),
+  learningEvents: (events: LearningEventInput[]) =>
+    request<{ accepted: number }>(`/learning/events`, {
+      method: "POST",
+      body: JSON.stringify({ events }),
+    }),
   openSubmissionCopy: (id: string) =>
     request<StartAssignmentOut>(`/submissions/${encodeURIComponent(id)}/open-copy`, { method: "POST" }),
   submissionDownloadUrl: (id: string) =>

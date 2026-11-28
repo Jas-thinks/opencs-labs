@@ -1,5 +1,8 @@
 import type { Block, ContentStage } from "../api/types";
 import { Chart } from "./Chart";
+import { CodeCell } from "./code/CodeCell";
+import { BookRefView, DebugBlockView, ExerciseBlockView, QuizBlockView } from "./learn/InteractiveBlocks";
+import { useLesson } from "./learn/LessonContext";
 
 /** Very small inline formatter: **bold**, `code`, and *italic*. No HTML injection. */
 function Inline({ text }: { text: string }) {
@@ -147,7 +150,43 @@ function DataTable({
   );
 }
 
-function BlockView({ block }: { block: Block }) {
+function RunnableCode({
+  block,
+  blockId,
+  expected,
+}: {
+  block: Extract<Block, { type: "code" }>;
+  blockId: string;
+  expected?: string;
+}) {
+  const lesson = useLesson();
+  if (!lesson || block.runnable === false || (block.language && block.language !== "python")) {
+    return (
+      <div className="stack-sm">
+        {block.caption && <div className="small muted">{block.caption}</div>}
+        <pre className="code-block">
+          <code>{block.source}</code>
+        </pre>
+      </div>
+    );
+  }
+  return (
+    <div className="stack-sm">
+      {block.caption && <div className="small muted">{block.caption}</div>}
+      <CodeCell
+        cellId={`${lesson.lessonSlug}:${blockId}`}
+        source={block.source.replace(/\n+$/, "")}
+        namespace={lesson.namespace}
+        datasets={[...lesson.datasets, ...(block.datasets ?? [])]}
+        setup={block.setup}
+        expected={block.expected ?? expected}
+        onRun={() => lesson.track("run", blockId)}
+      />
+    </div>
+  );
+}
+
+function BlockView({ block, blockId, expected }: { block: Block; blockId: string; expected?: string }) {
   switch (block.type) {
     case "markdown":
       return <Prose text={block.text} />;
@@ -159,14 +198,15 @@ function BlockView({ block }: { block: Block }) {
         </div>
       );
     case "code":
-      return (
-        <div className="stack-sm">
-          {block.caption && <div className="small muted">{block.caption}</div>}
-          <pre className="code-block">
-            <code>{block.source}</code>
-          </pre>
-        </div>
-      );
+      return <RunnableCode block={block} blockId={block.id ?? blockId} expected={expected} />;
+    case "exercise":
+      return <ExerciseBlockView block={block} />;
+    case "debug":
+      return <DebugBlockView block={block} />;
+    case "quiz":
+      return <QuizBlockView block={block} />;
+    case "book_ref":
+      return <BookRefView block={block} />;
     case "output":
       if (block.kind === "table" && block.columns && block.rows) {
         return <DataTable columns={block.columns} rows={block.rows} />;
@@ -267,14 +307,33 @@ function BlockView({ block }: { block: Block }) {
   }
 }
 
+/**
+ * A stage's blocks. Inside a lesson, a runnable code block absorbs the text
+ * `output` block that follows it: that output becomes the cell's "Expected
+ * output" until the learner runs it.
+ */
 export function StageView({ stage }: { stage: ContentStage }) {
-  return (
-    <div className="stack">
-      {stage.blocks.map((block, index) => (
-        <BlockView key={index} block={block} />
-      ))}
-    </div>
-  );
+  const lesson = useLesson();
+  const nodes: React.ReactNode[] = [];
+  const blocks = stage.blocks;
+  for (let index = 0; index < blocks.length; index++) {
+    const block = blocks[index];
+    const next = blocks[index + 1];
+    const id = `${stage.key}-${index}`;
+    if (
+      lesson &&
+      block.type === "code" &&
+      block.runnable !== false &&
+      next?.type === "output" &&
+      next.kind === "text"
+    ) {
+      nodes.push(<BlockView key={index} block={block} blockId={id} expected={next.text ?? ""} />);
+      index += 1;
+      continue;
+    }
+    nodes.push(<BlockView key={index} block={block} blockId={id} />);
+  }
+  return <div className="stack">{nodes}</div>;
 }
 
 export { Prose, Inline };

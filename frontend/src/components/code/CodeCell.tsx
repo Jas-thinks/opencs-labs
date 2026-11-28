@@ -156,7 +156,7 @@ export function CodeCell(props: CodeCellProps) {
           </button>
         ) : (
           <button
-            className="btn btn-sm btn-primary"
+            className="btn btn-sm btn-primary code-cell-run"
             type="button"
             onClick={run}
             title="Run (Ctrl/Cmd+Enter)"

@@ -9,7 +9,7 @@ from __future__ import annotations
 import datetime as dt
 import uuid
 
-from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Integer, String, UniqueConstraint, Uuid
+from sqlalchemy import Text, Boolean, DateTime, Float, ForeignKey, Integer, String, UniqueConstraint, Uuid
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base, TimestampMixin, UUIDPrimaryKeyMixin
@@ -61,5 +61,11 @@ class PracticeAttempt(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     started_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     submitted_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
     completed_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
+    # "notebook" (JupyterLab attempt) or "sandbox" (submitted from the in-page editor).
+    mode: Mapped[str] = mapped_column(
+        String(16), nullable=False, default="notebook", server_default="notebook"
+    )
+    # Source snapshot for sandbox submissions (what was graded).
+    source: Mapped[str | None] = mapped_column(Text)
 
     exercise: Mapped[Exercise] = relationship(lazy="joined")
