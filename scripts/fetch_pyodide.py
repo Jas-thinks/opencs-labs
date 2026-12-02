@@ -30,8 +30,8 @@ NPM_BASE = f"https://cdn.jsdelivr.net/npm/pyodide@{VERSION}/"
 FULL_BASE = f"https://cdn.jsdelivr.net/pyodide/v{VERSION}/full/"
 CORE_FILES = ["pyodide.mjs", "pyodide.asm.mjs", "pyodide.asm.wasm", "python_stdlib.zip"]
 
-# Packages imported by book chapters 2-12 (numpy, pandas, matplotlib).
-CORE_PACKAGES = ["numpy", "pandas", "matplotlib"]
+# Packages used by book chapters 2-12 (numpy, pandas, matplotlib, time zones).
+CORE_PACKAGES = ["numpy", "pandas", "matplotlib", "tzdata"]
 # Chapter 13 (modelling libraries) — optional because it adds ~25 MB.
 EXTRA_PACKAGES = ["scipy", "statsmodels", "scikit-learn", "patsy"]
 
@@ -76,7 +76,7 @@ def main() -> int:
     dest.mkdir(parents=True, exist_ok=True)
 
     stamp = dest / ".version"
-    wanted = f"{VERSION} extra={args.extra}"
+    wanted = f"{VERSION} extra={args.extra} tzdata"
     if stamp.exists() and stamp.read_text().strip() == wanted:
         print(f"pyodide {VERSION} already present in {dest}")
         return 0

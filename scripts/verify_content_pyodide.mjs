@@ -25,7 +25,7 @@ if (!lessonsPath) {
 const { loadPyodide } = await import(pathToFileURL(resolve(pyodideDir, "pyodide.mjs")).href);
 const show = (line) => /^(ERROR|WARN|    )/.test(line) && console.log(line);
 const py = await loadPyodide({ indexURL: pyodideDir + "/", stdout: show, stderr: () => {} });
-await py.loadPackage(["numpy", "pandas", "matplotlib", "scipy", "statsmodels", "scikit-learn", "patsy"], {
+await py.loadPackage(["numpy", "pandas", "matplotlib", "scipy", "statsmodels", "scikit-learn", "patsy", "tzdata"], {
   messageCallback: () => {},
 });
 
