@@ -31,7 +31,7 @@ FULL_BASE = f"https://cdn.jsdelivr.net/pyodide/v{VERSION}/full/"
 CORE_FILES = ["pyodide.mjs", "pyodide.asm.mjs", "pyodide.asm.wasm", "python_stdlib.zip"]
 
 # Packages imported by book chapters 2-12 (numpy, pandas, matplotlib).
-CORE_PACKAGES = ["numpy", "pandas", "matplotlib"]
+CORE_PACKAGES = ["numpy", "pandas", "matplotlib", "tzdata"]
 # Chapter 13 (modelling libraries) — optional because it adds ~25 MB.
 EXTRA_PACKAGES = ["scipy", "statsmodels", "scikit-learn", "patsy"]
 

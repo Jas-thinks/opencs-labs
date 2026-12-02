@@ -31,6 +31,7 @@ type Pyodide = {
   globals: { get: (name: string) => (...args: unknown[]) => PyProxy };
   runPython: (code: string) => unknown;
   toPy: (value: unknown) => unknown;
+  loadPackage: (names: string | string[], opts?: object) => Promise<unknown>;
   loadPackagesFromImports: (code: string, opts?: object) => Promise<unknown>;
 };
 
@@ -218,6 +219,7 @@ async function boot(): Promise<Pyodide> {
   };
   const py = await mod.loadPyodide({ indexURL: base, stdout: () => {}, stderr: () => {} });
   post({ type: "progress", message: "Loading numpy and pandas…" });
+  await py.loadPackage("tzdata", { messageCallback: () => {} });
   await py.loadPackagesFromImports("import numpy, pandas", { messageCallback: () => {} });
   py.runPython(BOOTSTRAP);
   const python = String(py.runPython("import sys; sys.version.split()[0]"));
