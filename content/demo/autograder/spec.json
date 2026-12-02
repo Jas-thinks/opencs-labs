@@ -1,0 +1,209 @@
+{
+ "schema": 1,
+ "runtime": {
+  "cell_timeout_s": 10,
+  "total_timeout_s": 90,
+  "memory_mb": 192,
+  "seed": 0,
+  "inputs": []
+ },
+ "datasets": [
+  "tips/v1"
+ ],
+ "sections": {
+  "mode": "auto",
+  "custom": []
+ },
+ "criteria": {
+  "q1": {
+   "section": "q1",
+   "checks": [
+    {
+     "id": "q1-shape",
+     "kind": "value",
+     "name": "tips",
+     "at": "q1",
+     "points": 1,
+     "visibility": "sample",
+     "compare": {
+      "shape_only": true
+     },
+     "description": "`tips` has the right shape"
+    },
+    {
+     "id": "q1-frame",
+     "kind": "value",
+     "name": "tips",
+     "at": "q1",
+     "points": 1,
+     "visibility": "hidden",
+     "compare": {},
+     "description": "`tips` matches the solution"
+    }
+   ]
+  },
+  "q2": {
+   "section": "q2",
+   "checks": [
+    {
+     "id": "q2-value",
+     "kind": "value",
+     "name": "avg_tip_pct",
+     "at": "q2",
+     "points": 1,
+     "visibility": "sample",
+     "compare": {
+      "rtol": 0.0001
+     },
+     "description": "`avg_tip_pct` matches the solution"
+    },
+    {
+     "id": "q2-no-literal",
+     "kind": "code",
+     "at": "q2",
+     "points": 1,
+     "visibility": "hidden",
+     "no_literal_answer": {
+      "name": "avg_tip_pct"
+     },
+     "description": "the answer is not hard-coded"
+    }
+   ]
+  },
+  "q3": {
+   "section": "q3",
+   "checks": [
+    {
+     "id": "q3-value",
+     "kind": "value",
+     "name": "big_dinners",
+     "at": "q3",
+     "points": 2,
+     "visibility": "hidden",
+     "compare": {
+      "ignore_index": true,
+      "ignore_row_order": true
+     },
+     "description": "`big_dinners` matches the solution"
+    }
+   ]
+  },
+  "q4": {
+   "section": "q4",
+   "checks": [
+    {
+     "id": "q4-examples",
+     "kind": "function",
+     "name": "tip_pct",
+     "at": "q4",
+     "points": 1,
+     "visibility": "sample",
+     "cases": [
+      {
+       "id": "c1",
+       "args": [
+        24.59,
+        3.61
+       ],
+       "kwargs": {}
+      }
+     ],
+     "hidden": {
+      "count": 0
+     },
+     "scoring": "all",
+     "description": "`tip_pct()` returns the right result"
+    },
+    {
+     "id": "q4-hidden",
+     "kind": "function",
+     "name": "tip_pct",
+     "at": "q4",
+     "points": 1,
+     "visibility": "hidden",
+     "cases": [],
+     "hidden": {
+      "count": 20,
+      "generators": [
+       {
+        "kind": "float",
+        "lo": 5,
+        "hi": 60,
+        "decimals": 2
+       },
+       {
+        "kind": "float",
+        "lo": 0.5,
+        "hi": 15,
+        "decimals": 2
+       }
+      ]
+     },
+     "scoring": "proportional",
+     "description": "`tip_pct()` returns the right result for hidden inputs"
+    }
+   ]
+  },
+  "q5": {
+   "section": "q5",
+   "checks": [
+    {
+     "id": "q5-result",
+     "kind": "section_value",
+     "at": "q5",
+     "points": 2,
+     "visibility": "hidden",
+     "compare": {},
+     "description": "The result shown at the end of q5 matches the solution"
+    }
+   ]
+  },
+  "q6": {
+   "section": "q6",
+   "checks": [
+    {
+     "id": "q6-type",
+     "kind": "figure",
+     "at": "q6",
+     "points": 1,
+     "visibility": "hidden",
+     "type": "bar",
+     "series": 1,
+     "description": "q6 draws a bar chart"
+    },
+    {
+     "id": "q6-labels",
+     "kind": "figure",
+     "at": "q6",
+     "points": 1,
+     "visibility": "hidden",
+     "type": "bar",
+     "title": true,
+     "xlabel": true,
+     "ylabel": true,
+     "description": "the chart has a title and axis labels"
+    }
+   ]
+  },
+  "q7": {
+   "section": "q7",
+   "manual": true,
+   "hints": [
+    {
+     "id": "q7-answered",
+     "kind": "answered",
+     "at": "q7",
+     "min_words": 20,
+     "scored": false,
+     "points": 0,
+     "visibility": "hidden",
+     "description": "q7 has a written answer (\u2265 20 words)"
+    }
+   ]
+  }
+ },
+ "visibility": {
+  "show_messages": "after_release",
+  "show_expected_for_sample": true
+ }
+}

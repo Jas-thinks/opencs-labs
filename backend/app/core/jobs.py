@@ -45,6 +45,10 @@ class Job(Base):
     created_at: Mapped[dt.datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, default=utcnow
     )
+    # Lower runs first. Grading uses 5/10/20/50; everything else defaults to 100.
+    priority: Mapped[int] = mapped_column(Integer, nullable=False, default=100, server_default="100")
+    # Long-running jobs renew this so the reclaimer does not run them twice.
+    heartbeat_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 def enqueue(
@@ -53,14 +57,30 @@ def enqueue(
     payload: dict[str, Any] | None = None,
     *,
     run_at: dt.datetime | None = None,
+    priority: int = 100,
 ) -> Job:
     """Add a job to the caller's transaction. The caller commits."""
-    job = Job(kind=kind, payload=payload or {}, run_at=run_at or utcnow())
+    job = Job(
+        kind=kind,
+        payload=payload or {},
+        run_at=run_at or utcnow(),
+        priority=priority,
+    )
     db.add(job)
     return job
 
 
 MAINTENANCE_KINDS = ("close_idle_sessions", "prune_autosaves", "publish_due_posts")
+
+# Grading jobs are claimed only by the dedicated grading pool, never by the
+# outbox worker (a two-minute grading run must not starve notifications).
+AUTOGRADE_KINDS = (
+    "autograde_submission",
+    "autograde_try",
+    "autograde_generate",
+    "autograde_verify",
+    "prune_autograde_try_runs",
+)
 
 
 def schedule_maintenance(session_factory: sessionmaker = SessionLocal) -> int:
@@ -101,23 +121,30 @@ class JobWorker:
         }
 
     # -- claiming --------------------------------------------------------
-    def _reclaim_stuck(self, db) -> None:
+    def _reclaim_stuck(self, db, *, exclude_kinds: tuple[str, ...] = ()) -> None:
         cutoff = utcnow() - dt.timedelta(seconds=settings.job_stuck_seconds)
-        db.execute(
-            update(Job)
-            .where(Job.status == JOB_RUNNING, Job.locked_at < cutoff)
-            .values(status=JOB_PENDING, locked_at=None)
-        )
+        stmt = update(Job).where(Job.status == JOB_RUNNING, Job.locked_at < cutoff)
+        if exclude_kinds:
+            stmt = stmt.where(Job.kind.notin_(exclude_kinds))
+        db.execute(stmt.values(status=JOB_PENDING, locked_at=None))
 
-    def _claim(self, db) -> Job | None:
-        self._reclaim_stuck(db)
+    def _claim(
+        self,
+        db,
+        *,
+        kinds: tuple[str, ...] | None = None,
+        exclude_kinds: tuple[str, ...] = (),
+        heartbeat: bool = False,
+    ) -> Job | None:
+        if not heartbeat:
+            self._reclaim_stuck(db, exclude_kinds=exclude_kinds)
         now = utcnow()
-        stmt = (
-            select(Job)
-            .where(Job.status == JOB_PENDING, Job.run_at <= now)
-            .order_by(Job.run_at)
-            .limit(1)
-        )
+        stmt = select(Job).where(Job.status == JOB_PENDING, Job.run_at <= now)
+        if kinds:
+            stmt = stmt.where(Job.kind.in_(kinds))
+        if exclude_kinds:
+            stmt = stmt.where(Job.kind.notin_(exclude_kinds))
+        stmt = stmt.order_by(Job.priority, Job.run_at).limit(1)
         try:
             stmt = stmt.with_for_update(skip_locked=True)
         except Exception:  # noqa: BLE001 - dialect without row locking
@@ -129,7 +156,12 @@ class JobWorker:
         claimed = db.execute(
             update(Job)
             .where(Job.id == job.id, Job.status == JOB_PENDING)
-            .values(status=JOB_RUNNING, locked_at=now, attempts=Job.attempts + 1)
+            .values(
+                status=JOB_RUNNING,
+                locked_at=now,
+                heartbeat_at=now,
+                attempts=Job.attempts + 1,
+            )
         ).rowcount
         if not claimed:
             db.rollback()
@@ -155,10 +187,12 @@ class JobWorker:
         db.commit()
         logger.warning("job %s (%s) failed: %s", job.id, job.kind, error)
 
-    def run_once(self) -> bool:
+    def run_once(self, *, kinds: tuple[str, ...] | None = None,
+                 exclude_kinds: tuple[str, ...] = AUTOGRADE_KINDS) -> bool:
         db = self.session_factory()
         try:
-            job = self._claim(db)
+            # The outbox worker never takes grading jobs; the grading pool does.
+            job = self._claim(db, kinds=kinds, exclude_kinds=exclude_kinds)
             if job is None:
                 return False
             handler = self.handlers.get(job.kind)

@@ -58,6 +58,13 @@ class Assignment(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     starter_version_id: Mapped[uuid.UUID | None] = mapped_column(
         Uuid(as_uuid=True), ForeignKey("notebook_versions.id", ondelete="SET NULL")
     )
+    # Autograding: off | review | auto_release.
+    autograde_mode: Mapped[str] = mapped_column(
+        String(16), nullable=False, default="off", server_default="off"
+    )
+    # Active verified spec. Plain UUID (not a DB FK) to keep the SQLite schema
+    # free of a circular foreign key; the application maintains the invariant.
+    autograde_spec_id: Mapped[uuid.UUID | None] = mapped_column(Uuid(as_uuid=True))
     created_by: Mapped[uuid.UUID] = mapped_column(
         Uuid(as_uuid=True), ForeignKey("users.id"), nullable=False
     )
@@ -131,6 +138,8 @@ class Submission(UUIDPrimaryKeyMixin, Base):
     status: Mapped[str] = mapped_column(String(20), nullable=False, default="submitted")
     is_late: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     auto_score: Mapped[float | None] = mapped_column(Float)
+    auto_max_score: Mapped[float | None] = mapped_column(Float)
+    autograde_status: Mapped[str | None] = mapped_column(String(16))
     final_score: Mapped[float | None] = mapped_column(Float)
     score_source: Mapped[str] = mapped_column(String(16), nullable=False, default="none")
     submitted_at: Mapped[dt.datetime] = mapped_column(
@@ -169,6 +178,12 @@ class SubmissionGrade(UUIDPrimaryKeyMixin, Base):
     # for an override, kept per revision so history is auditable.
     final_score: Mapped[float | None] = mapped_column(Float)
     override_reason: Mapped[str | None] = mapped_column(Text)
+    # manual | auto | auto+manual
+    source: Mapped[str] = mapped_column(
+        String(16), nullable=False, default="manual", server_default="manual"
+    )
+    # Plain UUID (no DB FK) to avoid a circular constraint on SQLite.
+    autograde_run_id: Mapped[uuid.UUID | None] = mapped_column(Uuid(as_uuid=True))
 
 
 class GradeCriterionScore(UUIDPrimaryKeyMixin, Base):

@@ -19,6 +19,8 @@ from sqlalchemy import text
 
 from app import __version__
 from app.analytics.router import router as analytics_router
+from app.autograde.router import router as autograde_router
+from app.autograde.worker import GradingWorkerPool
 from app.notifications.router import router as notifications_router
 from app.stream.router import router as stream_router
 from app.teaching.router import router as teaching_router
@@ -47,15 +49,21 @@ logger = logging.getLogger("opencs")
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     tasks: list[asyncio.Task] = []
+    grading_pool: GradingWorkerPool | None = None
     if settings.background_workers_enabled:
         tasks = [
             asyncio.create_task(watcher_loop(), name="opencs-autosave-watcher"),
             asyncio.create_task(job_worker_loop(), name="opencs-job-worker"),
         ]
         logger.info("background workers started")
+    if settings.autograde_enabled and settings.effective_grading_worker:
+        grading_pool = GradingWorkerPool()
+        grading_pool.start()
     try:
         yield
     finally:
+        if grading_pool is not None:
+            grading_pool.stop()
         for task in tasks:
             task.cancel()
         if tasks:
@@ -111,6 +119,7 @@ def create_app() -> FastAPI:
     app.include_router(notebooks_router, prefix=prefix)
     app.include_router(courses_router, prefix=prefix)
     app.include_router(grading_router, prefix=prefix)
+    app.include_router(autograde_router, prefix=prefix)
     app.include_router(analytics_router, prefix=prefix)
     app.include_router(stream_router, prefix=prefix)
     app.include_router(notifications_router, prefix=prefix)

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import re
 import uuid
 from typing import Any
@@ -32,6 +33,8 @@ from app.notebooks.service import NotebookService
 from app.notebooks.versions import NotebookVersionService
 from app.practice.models import Exercise, PracticeAttempt
 from app.users.models import User
+
+logger = logging.getLogger("opencs.grading")
 
 SLUG_RE = re.compile(r"[^a-z0-9]+")
 
@@ -121,6 +124,8 @@ class GradingService:
             "archived_at": assignment.archived_at,
             "is_visible": is_visible_to_students(assignment),
             "has_starter": assignment.starter_version_id is not None,
+            "autograde_mode": getattr(assignment, "autograde_mode", "off"),
+            "autograde_ready": getattr(assignment, "autograde_spec_id", None) is not None,
             "submission_count": submission_count,
             "my_submission": (
                 {
@@ -376,6 +381,9 @@ class GradingService:
             assignment.starter_version_id = None
         elif starter_id is not None:
             assignment.starter_version_id = self._snapshot_starter(user, starter_id)
+        mode = data.get("autograde_mode")
+        if mode is not None:
+            self._apply_autograde_mode(user, assignment, mode)
         if "topic" in data:
             data["topic"] = data["topic"] or None
         # Store UTC: SQLite drops tzinfo without converting.
@@ -585,15 +593,53 @@ class GradingService:
         return self.get_rubric(user, str(assignment.id))
 
     def _has_grades(self, assignment_id: uuid.UUID) -> bool:
+        # Unreleased auto drafts are staff-only and must not lock the rubric.
         return (
             self.db.scalar(
                 select(SubmissionGrade.id)
                 .join(Submission, Submission.id == SubmissionGrade.submission_id)
-                .where(Submission.assignment_id == assignment_id)
+                .where(
+                    Submission.assignment_id == assignment_id,
+                    (SubmissionGrade.source != "auto")
+                    | (SubmissionGrade.released_at.is_not(None)),
+                )
                 .limit(1)
             )
             is not None
         )
+
+    def _apply_autograde_mode(self, user: User, assignment: Assignment, mode: str) -> None:
+        if mode not in ("off", "review", "auto_release"):
+            raise Conflict("SPEC_INVALID", "autograde_mode must be off, review or auto_release")
+        if mode == "auto_release":
+            from app.autograde.models import AutogradeSpec
+
+            spec = (self.db.get(AutogradeSpec, assignment.autograde_spec_id)
+                    if assignment.autograde_spec_id else None)
+            if spec is None or spec.status != "verified":
+                raise Conflict("AUTOGRADER_NOT_VERIFIED",
+                               "Verify the autograder before enabling auto-release")
+            rubric = self.db.scalar(
+                select(Rubric).where(Rubric.assignment_id == assignment.id))
+            keys = {c.key for c in rubric.criteria} if rubric else set()
+            spec_criteria = spec.spec.get("criteria") or {}
+            manual = {k for k, v in spec_criteria.items() if v.get("manual")}
+            missing = keys - set(spec_criteria)
+            if manual or missing:
+                raise Conflict(
+                    "AUTO_RELEASE_NEEDS_FULL_COVERAGE",
+                    "Auto-release requires every criterion to be graded automatically",
+                    {"manual": sorted(manual), "missing": sorted(missing)},
+                )
+        if mode == "off":
+            from app.autograde.models import AutogradeRun
+
+            self.db.execute(
+                update(AutogradeRun)
+                .where(AutogradeRun.assignment_id == assignment.id,
+                       AutogradeRun.status == "queued")
+                .values(status="cancelled", cancel_reason="disabled")
+            )
 
     # -- teacher: run a submission ------------------------------------------
     def open_submission_copy(self, user: User, submission_id: str) -> dict:
@@ -670,6 +716,15 @@ class GradingService:
             submitted_at=now,
         )
         self.db.add(submission)
+        self.db.flush()
+        # Enqueue autograding in the SAME transaction (outbox pattern). A
+        # failure here must never block a student's turn-in.
+        try:
+            from app.autograde.service import AutogradeService
+
+            AutogradeService(self.db).on_submission(submission)
+        except Exception:  # noqa: BLE001
+            logger.exception("autograde enqueue failed for submission %s", submission.id)
         self.db.commit()
         self.db.refresh(submission)
         return self._submission_out(submission, student=user, version=version, for_owner=True)
@@ -741,9 +796,29 @@ class GradingService:
             "status": student_status(submission) if for_owner else submission.status,
             "has_draft": (not for_owner) and submission.status == "graded",
             "is_late": submission.is_late,
-            "auto_score": submission.auto_score,
+            # Students must not see the automatic score before a grade is
+            # released (review mode keeps it staff-only).
+            "auto_score": (
+                submission.auto_score
+                if (not for_owner or submission.final_score is not None) else None
+            ),
+            "auto_max_score": (
+                submission.auto_max_score
+                if (not for_owner or submission.final_score is not None) else None
+            ),
             "final_score": submission.final_score,
             "score_source": submission.score_source,
+            "autograde": (
+                {
+                    "status": submission.autograde_status,
+                    **({} if for_owner else {
+                        "score": submission.auto_score,
+                        "max_score": submission.auto_max_score,
+                    }),
+                }
+                if submission.autograde_status
+                else None
+            ),
             "submitted_at": submission.submitted_at,
             "graded_at": submission.graded_at,
             "notebook_version": (
@@ -986,6 +1061,16 @@ class GradingService:
             or 0
         ) + 1
         now = now_utc()
+        source = "manual"
+        autograde_run_id = None
+        run_id = getattr(payload, "from_autograde_run_id", None)
+        if run_id:
+            from app.autograde.models import AutogradeRun
+
+            run = self.db.get(AutogradeRun, run_id)
+            if run is not None and run.submission_id == submission.id:
+                source = "auto+manual"
+                autograde_run_id = run.id
         grade = SubmissionGrade(
             submission_id=submission.id,
             revision=revision,
@@ -996,6 +1081,8 @@ class GradingService:
             published_at=now,
             final_score=final_score,
             override_reason=override_reason if abs(final_score - total_points) > 1e-9 else None,
+            source=source,
+            autograde_run_id=autograde_run_id,
         )
         self.db.add(grade)
         self.db.flush()
@@ -1009,7 +1096,7 @@ class GradingService:
                 )
             )
         if payload.release:
-            self._release(submission, grade, now)
+            self._release(submission, grade, now, source=source)
         else:
             # Draft: staff-only. The student keeps seeing the last returned
             # grade (submission.final_score) until this revision is returned.
@@ -1018,14 +1105,15 @@ class GradingService:
         self.db.refresh(grade)
         return self._grade_out(grade, criteria)
 
-    def _release(self, submission: Submission, grade: SubmissionGrade, now) -> None:
+    def _release(self, submission: Submission, grade: SubmissionGrade, now,
+                 *, source: str | None = None) -> None:
         grade.released_at = now
         submission.final_score = (
             grade.final_score if grade.final_score is not None else grade.total_points
         )
         submission.status = "returned"
         submission.graded_at = now
-        submission.score_source = "manual"
+        submission.score_source = source or grade.source or "manual"
         enqueue(
             self.db,
             "notify_grade",
@@ -1043,7 +1131,7 @@ class GradingService:
             raise Conflict("NOT_GRADED", "Grade this submission before returning it")
         if latest.released_at is not None:
             raise Conflict("ALREADY_RETURNED", "The latest grade has already been returned")
-        self._release(submission, latest, now_utc())
+        self._release(submission, latest, now_utc(), source=latest.source)
         self.db.commit()
         self.db.refresh(latest)
         return self._grade_out(latest)
@@ -1061,7 +1149,9 @@ class GradingService:
         ):
             latest = self._latest_revision(submission.id, released_only=False)
             if latest is not None and latest.released_at is None:
-                self._release(submission, latest, now)
+                if latest.source == "auto" and _incomplete_auto_draft(self.db, latest):
+                    continue
+                self._release(submission, latest, now, source=latest.source)
                 returned += 1
         self.db.commit()
         return returned
@@ -1159,3 +1249,19 @@ class GradingService:
                 }
             )
         return results
+
+
+def _incomplete_auto_draft(db, grade: SubmissionGrade) -> bool:
+    """True when an auto draft does not cover every rubric criterion yet."""
+    rubric = db.get(Rubric, grade.rubric_id)
+    if rubric is None:
+        return False
+    scored = db.scalar(
+        select(func.count()).select_from(GradeCriterionScore).where(
+            GradeCriterionScore.submission_grade_id == grade.id)
+    ) or 0
+    total = db.scalar(
+        select(func.count()).select_from(RubricCriterion).where(
+            RubricCriterion.rubric_id == rubric.id)
+    ) or 0
+    return scored < total

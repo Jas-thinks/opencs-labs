@@ -119,12 +119,16 @@ build_artifacts() {
   git -C "$REPO" checkout -- datasets/manifests 2>/dev/null || true   # drop timestamp-only churn
   tar -C "$REPO/datasets" -czf "$ART/datasets.tgz" serving
 
-  say "jupyterlab extension (needs Node >= 20.19 on PATH, or NODE22=/path/to/bin)"
-  local ext="$BUILD/ext"; rm -rf "$ext"; mkdir -p "$ext"
-  cp -r "$REPO/jupyterlab-extension/"{package.json,package-lock.json,tsconfig.json,schema,style,src} "$ext/"
-  ( cd "$ext" && export PATH="${NODE22:+$NODE22:}${JLAB_VENV:+$JLAB_VENV/bin:}$PATH" \
-    && npm ci --include=dev --no-audit --no-fund --silent && npx tsc && jupyter labextension build . >/dev/null )
-  tar -C "$ext/opencs_jupyterlab_datasets/labextension" -czf "$ART/labextension.tgz" .
+  if [[ "${SKIP_EXTENSION:-}" == 1 ]]; then
+    say "jupyterlab extension skipped (SKIP_EXTENSION=1; unchanged and not needed by ship)"
+  else
+    say "jupyterlab extension (needs Node >= 20.19 on PATH, or NODE22=/path/to/bin)"
+    local ext="$BUILD/ext"; rm -rf "$ext"; mkdir -p "$ext"
+    cp -r "$REPO/jupyterlab-extension/"{package.json,package-lock.json,tsconfig.json,schema,style,src} "$ext/"
+    ( cd "$ext" && export PATH="${NODE22:+$NODE22:}${JLAB_VENV:+$JLAB_VENV/bin:}$PATH" \
+      && npm ci --include=dev --no-audit --no-fund --silent && npx tsc && jupyter labextension build . >/dev/null )
+    tar -C "$ext/opencs_jupyterlab_datasets/labextension" -czf "$ART/labextension.tgz" .
+  fi
   ls -la "$ART"
 }
 
@@ -249,6 +253,11 @@ SQL
 
 cmd_migrate() {
   r ctl "cd $ROOT/current/backend && set -a && . $ROOT/env/worker.env && set +a && $ROOT/venv/bin/alembic upgrade head && cd .. && OPENCE_DATASET_SERVING_DIR=$ROOT/datasets/serving $ROOT/venv/bin/python scripts/seed.py | tail -5"
+}
+
+# Seed the auto-graded demo assignment on ctl (uses the worker env + notebook venv).
+cmd_demo_autograder() {
+  r ctl "cd $ROOT/current && set -a && . $ROOT/env/worker.env && set +a && $ROOT/venv/bin/python scripts/demo_autograder.py $*"
 }
 
 # --------------------------------------------------------------------------- #
@@ -509,6 +518,6 @@ cmd_logs() {
 
 cmd="${1:-}"; shift || true
 case "$cmd" in
-  render|preflight|cleanup|release|runtimes|postgres|migrate|start|stop|status|verify|rollout|rollback|monitoring|logs|config|package|schema|cd|cd-steps|runner-setup) "cmd_${cmd//-/_}" "$@" ;;
+  render|preflight|cleanup|release|runtimes|postgres|migrate|start|stop|status|verify|rollout|rollback|monitoring|logs|config|package|schema|cd|cd-steps|runner-setup|demo-autograder) "cmd_${cmd//-/_}" "$@" ;;
   *) sed -n '2,25p' "$0"; exit 64 ;;
 esac
