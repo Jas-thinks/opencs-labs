@@ -1,6 +1,11 @@
 import type {
   AddMembersResponse,
   AssignmentInput,
+  AutogradeMode,
+  AutogradeRunOut,
+  AutogradeSpecRow,
+  AutogradeTask,
+  AutograderState,
   RubricInput,
   LearnerDashboard,
   CourseInsights,
@@ -427,4 +432,53 @@ export const api = {
     }),
   studentHome: () => request<StudentHome>("/me/home"),
   gradingQueue: () => request<{ items: QueueRow[] }>("/teaching/queue"),
+
+  // autograder
+  getAutograder: (assignmentId: string) =>
+    request<AutograderState>(`/assignments/${encodeURIComponent(assignmentId)}/autograder`),
+  saveAutograder: (assignmentId: string, spec: Record<string, unknown>, solutionVersionId?: string) =>
+    request<AutogradeSpecRow>(`/assignments/${encodeURIComponent(assignmentId)}/autograder`, {
+      method: "PUT",
+      body: JSON.stringify({ spec, solution_version_id: solutionVersionId }),
+    }),
+  uploadAutogradeSolution: (assignmentId: string, file_name: string, notebook: NotebookDocument) =>
+    request<{ version_id: string; file_name: string; version_number?: number }>(
+      `/assignments/${encodeURIComponent(assignmentId)}/autograder/solution`,
+      { method: "POST", body: JSON.stringify({ file_name, notebook }) },
+    ),
+  generateAutograder: (assignmentId: string) =>
+    request<{ task_id: string }>(
+      `/assignments/${encodeURIComponent(assignmentId)}/autograder/generate`, { method: "POST" }),
+  verifyAutograder: (assignmentId: string) =>
+    request<{ task_id: string }>(
+      `/assignments/${encodeURIComponent(assignmentId)}/autograder/verify`, {
+        method: "POST",
+        body: JSON.stringify({ acknowledge_starter: false }),
+      }),
+  autograderTask: (assignmentId: string, taskId: string) =>
+    request<AutogradeTask>(
+      `/assignments/${encodeURIComponent(assignmentId)}/autograder/tasks/${encodeURIComponent(taskId)}`),
+  applyAutograderRubric: (assignmentId: string) =>
+    request<RubricOut>(
+      `/assignments/${encodeURIComponent(assignmentId)}/autograder/apply-rubric`,
+      { method: "POST", body: JSON.stringify({}) }),
+  rerunAutograder: (assignmentId: string, scope = "latest") =>
+    request<{ queued: number }>(`/assignments/${encodeURIComponent(assignmentId)}/autograder/rerun`, {
+      method: "POST", body: JSON.stringify({ scope }),
+    }),
+  autogradeSubmission: (submissionId: string) =>
+    request<AutogradeRunOut>(`/submissions/${encodeURIComponent(submissionId)}/autograde`, {
+      method: "POST",
+    }),
+  submissionAutograde: (submissionId: string) =>
+    request<{ latest: AutogradeRunOut | null; history: AutogradeRunOut[] }>(
+      `/submissions/${encodeURIComponent(submissionId)}/autograde`),
+  autograderStats: (assignmentId: string) =>
+    request<{ checks: { id: string; criterion: string | null; pass_rate: number; n: number }[]; runs: { done: number } }>(
+      `/assignments/${encodeURIComponent(assignmentId)}/autograder/stats`),
+  setAutogradeMode: (assignmentId: string, mode: AutogradeMode) =>
+    request<AssignmentOut>(`/assignments/${encodeURIComponent(assignmentId)}`, {
+      method: "PATCH",
+      body: JSON.stringify({ autograde_mode: mode }),
+    }),
 };

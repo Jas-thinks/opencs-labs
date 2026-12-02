@@ -1,5 +1,6 @@
 """Single import point for all ORM models (used by Alembic and tests)."""
 
+from app.autograde.models import AutogradeBlob, AutogradeRun, AutogradeSpec  # noqa: F401
 from app.core.jobs import Job  # noqa: F401
 from app.courses.models import Course, Enrollment  # noqa: F401
 from app.datasets.models import Dataset, DatasetVersion  # noqa: F401
@@ -25,6 +26,9 @@ from app.users.models import EmailVerification, User  # noqa: F401
 
 __all__ = [
     "Assignment",
+    "AutogradeBlob",
+    "AutogradeRun",
+    "AutogradeSpec",
     "Course",
     "CoursePost",
     "CoursePostAttachment",

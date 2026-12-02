@@ -8,6 +8,7 @@ import { Badge, ErrorBox, Loading } from "../../components/ui";
 import { ConfirmButton, MarkdownField, errorMessage, fromLocalInput, toLocalInput } from "../../components/kit";
 import { useCourse } from "./CourseShell";
 import { visibilityBadge } from "./ClassworkTab";
+import { AutograderSetup } from "../autograde/AutograderSetup";
 
 type PublishMode = "draft" | "now" | "schedule";
 
@@ -31,6 +32,7 @@ export function AssignmentEditor() {
       </Link>
       <AssignmentForm key={existing.data?.id ?? "new"} existing={existing.data} onSaved={existing.reload} />
       {existing.data && <RubricEditor assignment={existing.data} onSaved={existing.reload} />}
+      {existing.data && <AutograderSetup assignmentId={existing.data.id} />}
     </div>
   );
 }

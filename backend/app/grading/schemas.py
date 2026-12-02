@@ -50,6 +50,7 @@ class AssignmentUpdate(BaseModel):
     allow_late: bool | None = None
     late_penalty_pct: int | None = Field(default=None, ge=0, le=100)
     is_published: bool | None = None
+    autograde_mode: Literal["off", "review", "auto_release"] | None = None
 
 
 class AssignmentOut(BaseModel):
@@ -70,6 +71,9 @@ class AssignmentOut(BaseModel):
     allow_late: bool
     late_penalty_pct: int
     is_published: bool
+    # Autograding mode and whether a verified spec is active (staff view).
+    autograde_mode: str = "off"
+    autograde_ready: bool = False
     # published, not archived and past publish_at: what students actually see
     is_visible: bool = False
     has_starter: bool = False
@@ -164,8 +168,10 @@ class SubmissionOut(BaseModel):
     status: str
     is_late: bool
     auto_score: float | None = None
+    auto_max_score: float | None = None
     final_score: float | None = None
     score_source: str = "none"
+    autograde: dict | None = None
     submitted_at: dt.datetime
     graded_at: dt.datetime | None = None
     notebook_version: NotebookVersionRef | None = None
@@ -192,6 +198,8 @@ class GradeRequest(BaseModel):
     # False = save as a draft visible only to course staff. Defaults to True so
     # existing API clients keep the original publish-on-save behaviour.
     release: bool = True
+    # Optional evidence link when a teacher accepts an autograder result.
+    from_autograde_run_id: uuid.UUID | None = None
 
 
 class CriterionScoreOut(BaseModel):

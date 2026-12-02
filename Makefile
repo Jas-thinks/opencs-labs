@@ -1,6 +1,7 @@
 .PHONY: help venv install migrate seed fetch-datasets sync-datasets validate content \
         backend frontend dev up down logs build-image loadtest notebook-venv local-notebooks \
-        test test-backend test-frontend test-env test-security test-integration check clean
+        test test-backend test-frontend test-env test-security test-integration check clean \
+        test-autograde-runner demo-autograder
 
 PY := backend/.venv/bin/python
 PIP := backend/.venv/bin/pip
@@ -93,6 +94,12 @@ test-backend:
 
 test-frontend:
 	cd frontend && npm run test -- --run
+
+test-autograde-runner:
+	$(NOTEBOOK_PY) -m pytest -q notebook-image/autograde/tests
+
+demo-autograder:
+	$(PY) scripts/demo_autograder.py
 
 test-env: build-image
 	docker run --rm \

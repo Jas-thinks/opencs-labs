@@ -68,6 +68,9 @@ def test_migration_applies_on_sqlite(tmp_path, filename):
         "submission_grades",
         "grade_criterion_scores",
         "jobs",
+        "autograde_specs",
+        "autograde_runs",
+        "autograde_blobs",
     }:
         assert expected in tables, f"missing table {expected}"
 

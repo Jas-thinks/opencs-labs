@@ -425,3 +425,29 @@ computed on demand from the normalized tables.
 start are limited per user; evaluation is limited more tightly. Limits are
 configured by `OPENCE_RATE_LIMIT_*` and applied per backend process (see
 `docs/TECHNICAL_DECISIONS.md`).
+
+## Autograder (ADR-013)
+
+Staff endpoints (course staff on the assignment's course):
+
+| Method & path | Purpose |
+|---|---|
+| `GET /assignments/{id}/autograder` | mode, active spec, latest draft, stale reasons, solution |
+| `PUT /assignments/{id}/autograder` | save a new draft spec version |
+| `POST /assignments/{id}/autograder/solution` | attach a solution notebook (`{file_name, notebook}`) |
+| `POST /assignments/{id}/autograder/generate` | propose checks from the solution (job) |
+| `POST /assignments/{id}/autograder/verify` | build the reference bundle and verify (job) |
+| `GET /assignments/{id}/autograder/tasks/{task_id}` | job status + report/proposal |
+| `POST /assignments/{id}/autograder/apply-rubric` | apply the rubric proposal |
+| `POST /assignments/{id}/autograder/rerun` | re-run the latest attempts |
+| `GET /assignments/{id}/autograder/stats` | per-check pass rates |
+| `POST /submissions/{id}/autograde` | grade one submission now |
+| `GET /submissions/{id}/autograde` | latest run (filtered for students) |
+
+`PATCH /assignments/{id}` accepts `autograde_mode` (`off|review|auto_release`).
+
+Error codes: `SPEC_INVALID`, `SPEC_DUPLICATE_CHECK_ID`, `SPEC_UNKNOWN_CRITERION`,
+`SPEC_EMPTY_CRITERION`, `SPEC_TOO_LARGE`, `SPEC_BAD_NAME`, `SPEC_BAD_REGEX`,
+`SPEC_UNKNOWN_DATASET`, `SPEC_BAD_ASSERT`, `AUTO_RELEASE_NEEDS_FULL_COVERAGE`,
+`AUTOGRADER_NOT_VERIFIED`, `NO_SPEC`, `NO_SOLUTION`, `TASK_IN_PROGRESS`,
+`RUN_IN_PROGRESS`, `TRY_NOT_AVAILABLE`.

@@ -542,6 +542,8 @@ export interface AssignmentOut {
   archived_at: string | null;
   is_visible: boolean;
   has_starter: boolean;
+  autograde_mode: AutogradeMode;
+  autograde_ready: boolean;
   created_by: string;
   created_at: string;
   updated_at: string;
@@ -573,6 +575,7 @@ export interface AssignmentInput {
   exercise_slug?: string | null;
   starter_notebook_id?: string | null;
   clear_starter?: boolean;
+  autograde_mode?: AutogradeMode;
   /** Create only: custom rubric; max_points is derived from (and must match) its criteria. */
   rubric?: RubricInput;
 }
@@ -622,8 +625,10 @@ export interface SubmissionOut {
   status: string;
   is_late: boolean;
   auto_score: number | null;
+  auto_max_score?: number | null;
   final_score: number | null;
   score_source: string;
+  autograde?: AutogradeSummary | null;
   submitted_at: string;
   graded_at: string | null;
   notebook_version: { version_number: number; sha256: string } | null;
@@ -666,6 +671,7 @@ export interface GradeInput {
   final_score?: number | null;
   override_reason?: string | null;
   release?: boolean;
+  from_autograde_run_id?: string | null;
 }
 
 export interface SubmissionDetailOut extends SubmissionOut {
@@ -1041,4 +1047,72 @@ export interface CourseInsights {
     modules: { slug: string; title: string; lessons: number }[];
     students: { user_id: string; name: string; percent: Record<string, number> }[];
   };
+}
+
+/* ---- autograder --------------------------------------------------------- */
+export type AutogradeMode = "off" | "review" | "auto_release";
+
+export interface AutogradeSpecRow {
+  id: string;
+  version: number;
+  status: string;
+  spec: Record<string, unknown>;
+  verify_report: { ok: boolean; steps: { step: string; status: string; message?: string }[] } | null;
+  rubric_proposal: {
+    criteria: { key: string; label: string; max_points: number }[];
+    warnings?: string[];
+  } | null;
+  reference_sha256: string | null;
+  solution_version_id: string | null;
+}
+
+export interface AutograderState {
+  mode: AutogradeMode;
+  active: AutogradeSpecRow | null;
+  draft: AutogradeSpecRow | null;
+  stale: boolean;
+  stale_reasons: string[];
+  solution: { version_id: string; version_number?: number } | null;
+}
+
+export interface AutogradeTask {
+  task_id: string;
+  kind: string;
+  status: "pending" | "running" | "done" | "failed";
+  result: unknown;
+  error: string | null;
+}
+
+export interface AutogradeCheckResult {
+  id: string;
+  kind?: string;
+  outcome: string;
+  message?: string | null;
+  diff?: Record<string, unknown> | null;
+  description?: string;
+  criterion_key?: string | null;
+  visibility?: string;
+  points?: number | null;
+}
+
+export interface AutogradeRunOut {
+  id: string;
+  status: string;
+  trigger: string;
+  score: number | null;
+  max_score: number | null;
+  notebook_status: string | null;
+  duration_s: number | null;
+  error: string | null;
+  criteria: { criterion_id: string; key: string; label: string; points: number | null; max_points: number; manual: boolean }[];
+  checks: AutogradeCheckResult[];
+  cells: { index: number; status: string; ename?: string | null; evalue?: string | null; section?: string | null }[];
+  notes: { code: string; detail: string }[];
+  superseded?: boolean;
+}
+
+export interface AutogradeSummary {
+  status: string;
+  score?: number | null;
+  max_score?: number | null;
 }

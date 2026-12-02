@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { api } from "../../api/client";
-import type { SubmissionDetailOut, SubmissionOut } from "../../api/types";
+import type { AutogradeRunOut, SubmissionDetailOut, SubmissionOut } from "../../api/types";
 import { useAsync } from "../../app/useAsync";
 import { Badge, Empty, ErrorBox, Loading } from "../../components/ui";
 import { formatDateTime, errorMessage } from "../../components/kit";
 import { NotebookView } from "../../components/NotebookView";
 import { NotebookRunner } from "../../components/code/NotebookRunner";
+import { AutogradePanel } from "../autograde/AutogradePanel";
+import { AutogradeStatusChip } from "../autograde/AutogradeStatusChip";
 
 type Filter = "all" | "submitted" | "draft" | "returned" | "late";
 
@@ -169,9 +171,16 @@ export function GradingWorkspace() {
                   onClick={() => select(s.id)}
                 >
                   <span className="grader-name">{s.student?.display_name ?? s.user_id}</span>
-                  <span className="row" style={{ gap: 4 }}>
+                  <span className="row" style={{ gap: 4, flexWrap: "wrap" }}>
                     {s.is_late && <Badge tone="red">late</Badge>}
                     {statusBadge(s)}
+                    {s.autograde && (
+                      <AutogradeStatusChip
+                        status={s.autograde.status}
+                        score={s.autograde.score}
+                        maxScore={s.autograde.max_score}
+                      />
+                    )}
                   </span>
                   <span className="small dim">
                     attempt {s.attempt_number} · {formatDateTime(s.submitted_at)}
@@ -219,6 +228,7 @@ function SubmissionPanes({
 }) {
   const detail = useAsync(() => api.submission(submissionId), [submissionId]);
   const notebook = useAsync(() => api.submissionNotebook(submissionId), [submissionId]);
+  const [autoRun, setAutoRun] = useState<AutogradeRunOut | null>(null);
   const [view, setView] = useState<"snapshot" | "run">("snapshot");
   const [opening, setOpening] = useState(false);
   const [openError, setOpenError] = useState<string | null>(null);
@@ -300,12 +310,14 @@ function SubmissionPanes({
           <NotebookRunner key={submissionId} document={notebook.data} namespace={`submission:${submissionId}`} />
         )}
       </section>
-      <section className="card grader-rubric">
+      <section className="card grader-rubric stack">
+        <AutogradePanel submissionId={submissionId} onAccept={setAutoRun} />
         {detail.loading && <Loading label="Loading rubric…" />}
         {detail.error && <ErrorBox error={detail.error} retry={detail.reload} />}
         {detail.data && (
           <GradeForm
             detail={detail.data}
+            autoRun={autoRun}
             onSaved={() => {
               detail.reload();
               onChanged();
@@ -322,7 +334,15 @@ interface ScoreDraft {
   comment: string;
 }
 
-export function GradeForm({ detail, onSaved }: { detail: SubmissionDetailOut; onSaved: () => void }) {
+export function GradeForm({
+  detail,
+  onSaved,
+  autoRun,
+}: {
+  detail: SubmissionDetailOut;
+  onSaved: () => void;
+  autoRun?: AutogradeRunOut | null;
+}) {
   const rubric = detail.rubric;
   const latest = detail.latest_grade;
   const [scores, setScores] = useState<Record<string, ScoreDraft>>({});
@@ -338,14 +358,21 @@ export function GradeForm({ detail, onSaved }: { detail: SubmissionDetailOut; on
     const draft: Record<string, ScoreDraft> = {};
     for (const criterion of rubric.criteria) {
       const previous = latest?.criteria.find((c) => c.criterion_id === criterion.id);
-      draft[criterion.id] = { points: previous ? String(previous.points) : "", comment: previous?.comment ?? "" };
+      const auto = autoRun?.criteria.find((c) => c.key === criterion.key && c.points != null);
+      draft[criterion.id] = {
+        points: previous ? String(previous.points) : auto ? String(auto.points) : "",
+        comment: previous?.comment ?? (auto ? "From the autograder" : ""),
+      };
     }
     setScores(draft);
-    setFeedback(latest?.feedback ?? "");
+    setFeedback(
+      latest?.feedback ??
+        (autoRun ? `Automatically graded: ${autoRun.score}/${autoRun.max_score}.` : ""),
+    );
     const overridden = latest && latest.final_score !== null && latest.final_score !== latest.total_points;
     setOverride(overridden ? String(latest!.final_score) : "");
     setReason(latest?.override_reason ?? "");
-  }, [rubric, latest]);
+  }, [rubric, latest, autoRun]);
 
   if (!rubric) {
     return (
@@ -378,6 +405,7 @@ export function GradeForm({ detail, onSaved }: { detail: SubmissionDetailOut; on
         final_score: override === "" ? null : Number(override),
         override_reason: overriding ? reason : null,
         release,
+        from_autograde_run_id: autoRun?.id ?? null,
       });
       setMessage(release ? `Returned (revision ${grade.revision})` : `Draft saved (revision ${grade.revision})`);
       onSaved();

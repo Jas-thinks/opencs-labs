@@ -172,6 +172,49 @@ class Settings(BaseSettings):
     # notebook environment's Python. No isolation beyond the runner's timeout.
     grade_runner_path: str = str(REPO_ROOT / "notebook-image" / "grade_runner.py")
 
+    # --- autograder (asynchronous, notebook-based) -----------------------
+    # Global kill switch. False makes every assignment behave as autograde_mode
+    # "off" and stops submissions from enqueuing work.
+    autograde_enabled: bool = True
+    # docker | kubernetes | bwrap | rlimit | local. Empty falls back to `grader`.
+    autograde_sandbox: Literal["", "docker", "kubernetes", "bwrap", "rlimit", "local"] = ""
+    # Parent directory of the `autograde` package (notebook-image/).
+    autograde_runner_dir: str = str(REPO_ROOT / "notebook-image")
+    # Interpreter used for the runner in bwrap/rlimit/local modes. Empty falls
+    # back to local_notebook_python, then sys.executable.
+    autograde_python: str = ""
+    # The grading worker pool is separate from the outbox worker so a 2-minute
+    # grading run cannot starve notifications.
+    grading_worker_enabled: bool | None = None
+    autograde_max_parallel: int = 1
+    autograde_poll_seconds: int = 2
+    autograde_heartbeat_seconds: int = 15
+    autograde_max_attempts: int = 3
+    autograde_max_memory_mb: int = 1024
+    autograde_default_cell_timeout_s: int = 20
+    autograde_default_total_timeout_s: int = 120
+    autograde_reference_max_bytes: int = 20 * 1024 * 1024
+    autograde_starter_max_fraction: float = 0.10
+    autograde_try_per_hour: int = 6
+    autograde_try_queue_limit: int = 30
+    autograde_try_retention_days: int = 7
+    # Required to use the `local` sandbox when env == production.
+    allow_insecure_grader: bool = False
+
+    @property
+    def effective_grader(self) -> str:
+        return self.autograde_sandbox or self.grader
+
+    @property
+    def effective_grading_worker(self) -> bool:
+        if self.grading_worker_enabled is None:
+            return self.background_workers_enabled
+        return self.grading_worker_enabled
+
+    @property
+    def autograde_python_bin(self) -> str:
+        return self.autograde_python or self.local_notebook_python or "python3"
+
     # --- rate limiting ---------------------------------------------------
     rate_limit_enabled: bool = True
     rate_limit_launch_per_minute: int = 10

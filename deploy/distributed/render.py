@@ -156,6 +156,21 @@ def app_env(inv: dict, sec: dict, node: dict, *, worker: bool) -> dict[str, str 
         "OPENCE_GRADER": "local",
         "OPENCE_GRADE_RUNNER_PATH": f"{ROOT}/current/notebook-image/grade_runner.py",
         "OPENCE_LOCAL_NOTEBOOK_PYTHON": f"{ROOT}/nb-venv/bin/python",
+        # Autograder: every API enqueues automatically; only ctl runs the
+        # grading pool (background worker node). The runner uses the notebook
+        # venv, which already pins pyarrow/IPython/pandas.
+        "OPENCE_AUTOGRADE_ENABLED": "true",
+        "OPENCE_GRADING_WORKER_ENABLED": "true" if worker else "false",
+        **({
+            "OPENCE_AUTOGRADE_SANDBOX": "rlimit",
+            "OPENCE_AUTOGRADE_RUNNER_DIR": f"{ROOT}/current/notebook-image",
+            "OPENCE_AUTOGRADE_PYTHON": f"{ROOT}/nb-venv/bin/python",
+            "OPENCE_AUTOGRADE_MAX_PARALLEL": 1,
+            # 512 MiB cgroup: keep the student process well below the limit.
+            "OPENCE_AUTOGRADE_MAX_MEMORY_MB": 192,
+            "OPENCE_AUTOGRADE_DEFAULT_CELL_TIMEOUT_S": 20,
+            "OPENCE_AUTOGRADE_DEFAULT_TOTAL_TIMEOUT_S": 120,
+        } if worker else {}),
         "OPENCE_RATE_LIMIT_ENABLED": "true",
         "OPENCE_MAX_ACTIVE_SESSIONS": t["max_active_sessions"],
         # Exactly one process runs the outbox poller and autosave watcher.
