@@ -38,15 +38,30 @@ class OpenCSLocalSpawner(LocalProcessSpawner):
     def user_env(self, env: dict[str, str]) -> dict[str, str]:
         """Build the child environment without a passwd lookup for the user.
 
-        Mirrors the stock implementation's contract (HOME/USER/LOGNAME/SHELL and
-        the PATH fallback) while sourcing the identity from the service account.
+        HOME/USER/LOGNAME are *assigned*, not defaulted: JupyterHub starts from
+        its own environment, which already has HOME set to the Hub's home, so a
+        setdefault would leave every server/kernel pointing at shared state.
         """
         pw = self._service_pw()
-        env.setdefault("HOME", self._home())
-        env.setdefault("USER", self.user.name)
-        env.setdefault("LOGNAME", self.user.name)
+        home = self._home()
+        env["HOME"] = home
+        env["USER"] = self.user.name
+        env["LOGNAME"] = self.user.name
         env.setdefault("SHELL", pw.pw_shell or "/bin/sh")
         env.setdefault("PATH", "/usr/local/bin:/usr/bin:/bin")
+        # Per-user Jupyter/IPython/matplotlib state. Without this every user
+        # shares ~/.local/share/jupyter/runtime, so kernel connection files and
+        # logs collide and a kernel can inherit a stale/deleted directory.
+        paths = {
+            "JUPYTER_RUNTIME_DIR": os.path.join(home, ".local", "share", "jupyter", "runtime"),
+            "JUPYTER_DATA_DIR": os.path.join(home, ".local", "share", "jupyter"),
+            "IPYTHONDIR": os.path.join(home, ".ipython"),
+            "MPLCONFIGDIR": os.path.join(home, ".config", "matplotlib"),
+            "XDG_CACHE_HOME": os.path.join(home, ".cache"),
+        }
+        for key, path in paths.items():
+            env[key] = path
+            os.makedirs(path, mode=0o700, exist_ok=True)
         return env
 
     def _home(self) -> str:
@@ -54,7 +69,7 @@ class OpenCSLocalSpawner(LocalProcessSpawner):
             home = os.path.join(self.home_root, self.user.name)
         else:
             home = os.path.join(self._service_pw().pw_dir, "opencs-runtime", "notebooks", self.user.name)
-        os.makedirs(home, exist_ok=True)
+        os.makedirs(home, mode=0o700, exist_ok=True)
         return home
 
     def get_state(self) -> dict[str, Any]:
@@ -63,15 +78,30 @@ class OpenCSLocalSpawner(LocalProcessSpawner):
         return state
 
     def make_preexec_fn(self, name: str):
-        """No setuid preexec hook.
+        """Chdir the child into its per-user home (no setuid).
 
-        ``LocalProcessSpawner`` returns ``set_user_setuid(name)``, which looks
-        the Hub username up in passwd and drops privileges to it. These targets
-        have no account per Hub user, and the server already runs as the service
-        account, so there is nothing to drop to.
+        ``LocalProcessSpawner`` never passes ``cwd=`` to Popen: its default
+        preexec does ``set_user_setuid(name)``, which also chdirs to the passwd
+        home. We return None there because these targets have no per-user OS
+        accounts — but that also dropped the chdir, so the server and every
+        kernel inherited the Hub's cwd. Once the Hub's release directory was
+        pruned by a deploy, that path was ``(deleted)`` and ``ipykernel_launcher``
+        crashed in ``os.getcwd()``. Chdir explicitly here.
         """
-        return None
+        home = self._home()
+
+        def _preexec() -> None:
+            try:
+                os.chdir(home)
+            except OSError:
+                os.chdir("/tmp")
+
+        return _preexec
 
     def start(self) -> tuple[str, str]:
         self.home_dir = self._home()
+        # Spawner.notebook_dir is what the single-user server uses as its root;
+        # keep it identical to the per-user home so kernels never see a
+        # templated or shared directory.
+        self.notebook_dir = self.home_dir
         return super().start()

@@ -257,10 +257,10 @@ class HubClient:
 
     # -- helpers ---------------------------------------------------------
     def open_url(self, username: str, file_name: str | None = None) -> str:
-        base = f"{self.public_url}/user/{username}/lab"
-        if file_name:
-            from urllib.parse import quote
+        from urllib.parse import quote
 
+        base = f"{self.public_url}/user/{quote(username)}/lab"
+        if file_name:
             return f"{base}/tree/{quote(file_name)}"
         return f"{base}/tree"
 

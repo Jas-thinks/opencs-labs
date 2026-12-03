@@ -178,8 +178,17 @@ copy_dir() {  # src_alias dst_alias path   (both nodes on the same physical host
 
 build_nb_venv() {  # alias: notebook/Hub runtime + the dataset extension
   local a=$1 sha; sha=$(cat "$ART/SHA")
-  r "$a" "set -e; [ -x $ROOT/nb-venv/bin/jupyterhub-singleuser ] && echo 'nb-venv present' && exit 0
-          python3 -m venv $ROOT/nb-venv && $ROOT/nb-venv/bin/pip install -q --upgrade pip wheel
+  # "Present" is not enough: verify the packages and the kernelspec the kernel
+  # launcher needs. The old check only looked for jupyterhub-singleuser, so a
+  # venv built before the ipykernel line skipped kernelspec creation forever.
+  r "$a" "set -e
+          if [ -x $ROOT/nb-venv/bin/jupyterhub-singleuser ] \
+             && $ROOT/nb-venv/bin/python -c 'import ipykernel, jupyterhub, jwt, jupyter_client' 2>/dev/null \
+             && [ -f $ROOT/nb-venv/share/jupyter/kernels/python3/kernel.json ]; then
+            echo 'nb-venv verified'; exit 0
+          fi
+          python3 -m venv $ROOT/nb-venv
+          $ROOT/nb-venv/bin/pip install -q --upgrade pip wheel
           $ROOT/nb-venv/bin/pip install -q --no-cache-dir -r $ROOT/releases/$sha/notebook-image/requirements.lock jupyterhub-idle-culler==2.0.0 PyJWT==2.10.1
           $ROOT/nb-venv/bin/python -m ipykernel install --sys-prefix --name python3 --display-name 'Python 3 (OpenCS)'
           echo nb-venv built"
@@ -322,6 +331,17 @@ cmd_verify() {
   curl -fsS -c "$jar" -H 'Content-Type: application/json' -d '{"email":"student@opencs.local","password":"opencs-demo"}' -o /dev/null -w "  login      %{http_code} %{time_total}s\n" "$o/api/v1/auth/login"
   curl -fsS -b "$jar" -o /dev/null -w "  /me        %{http_code} %{time_total}s\n" "$o/api/v1/me"
   rm -f "$jar"
+}
+
+# Start a real kernel on each shard and run pandas/matplotlib.
+_kernel_check() {
+  r "$1" "$ROOT/nb-venv/bin/python $ROOT/current/scripts/check_kernel_runtime.py" 2>&1 \
+    | sed "s/^/[$1] /"
+}
+
+cmd_kernel_check() {
+  # Default to the Hub shards: API/pg/edge nodes have no notebook venv.
+  each "$(aliases "${1:-hub}")" _kernel_check
 }
 
 cmd_rollout() {
@@ -518,6 +538,6 @@ cmd_logs() {
 
 cmd="${1:-}"; shift || true
 case "$cmd" in
-  render|preflight|cleanup|release|runtimes|postgres|migrate|start|stop|status|verify|rollout|rollback|monitoring|logs|config|package|schema|cd|cd-steps|runner-setup|demo-autograder) "cmd_${cmd//-/_}" "$@" ;;
+  render|preflight|cleanup|release|runtimes|postgres|migrate|start|stop|status|verify|rollout|rollback|monitoring|logs|config|package|schema|cd|cd-steps|runner-setup|demo-autograder|kernel-check) "cmd_${cmd//-/_}" "$@" ;;
   *) sed -n '2,25p' "$0"; exit 64 ;;
 esac

@@ -44,10 +44,14 @@ exec "$ROOT/venv/bin/uvicorn" app.main:app \
 EOF
       ;;
     hub)
+      # Run from $ROOT (stable) and pass the config by absolute path. Running
+      # from current/jupyterhub made the Hub's cwd a release directory that
+      # `ship` prunes; the cwd then became "(deleted)" and every spawned server
+      # and kernel inherited it, crashing ipykernel's os.getcwd().
       cat <<EOF
-cd "$ROOT/current/jupyterhub" && set -a && . "$ROOT/env/hub.env" && set +a && \
+cd "$ROOT" && set -a && . "$ROOT/env/hub.env" && set +a && \
 export PYTHONPATH="$ROOT/current/jupyterhub" && \
-exec "$ROOT/nb-venv/bin/jupyterhub" -f jupyterhub_config.py
+exec "$ROOT/nb-venv/bin/jupyterhub" -f "$ROOT/current/jupyterhub/jupyterhub_config.py"
 EOF
       ;;
     edge)

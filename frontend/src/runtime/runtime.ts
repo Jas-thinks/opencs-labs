@@ -9,6 +9,7 @@
 import { useSyncExternalStore } from "react";
 import type { NotebookOutput } from "../api/types";
 import {
+  datasetRootFor,
   referencedDatasetDirs,
   referencedDatasetFiles,
   type CheckResult,
@@ -29,6 +30,10 @@ export interface RunOptions {
   namespace: string;
   /** Dataset slugs ("tips" or "tips/v1") to mount besides paths found in the code. */
   datasets?: string[];
+  /** Extra dataset files (slug/vN/file) discovered from the whole document. */
+  files?: string[];
+  /** Mount root override; inferred from the code when omitted. */
+  datasetRoot?: string;
   timeoutMs?: number;
 }
 
@@ -228,16 +233,24 @@ export class PythonRuntime {
 
   async run(code: string, options: RunOptions, tests?: CheckSpec[]): Promise<RunResult> {
     let files: string[];
+    const allCode = [code, ...(tests ?? []).map((t) => t.code)].join("\n");
     try {
       const declared = await Promise.all((options.datasets ?? []).map((slug) => datasetFile(slug)));
-      const allCode = [code, ...(tests ?? []).map((t) => t.code)].join("\n");
       const indirect = (await Promise.all(referencedDatasetDirs(allCode).map((key) => datasetAllFiles(key)))).flat();
-      files = [...new Set([...declared, ...referencedDatasetFiles(allCode), ...indirect])];
+      files = [
+        ...new Set([
+          ...(options.files ?? []),
+          ...declared,
+          ...referencedDatasetFiles(allCode),
+          ...indirect,
+        ]),
+      ];
     } catch (exc) {
       const evalue = String((exc as Error)?.message ?? exc);
       const error = { ename: "FileNotFoundError", evalue, traceback: [`FileNotFoundError: ${evalue}`] };
       return { ok: false, outputs: [{ output_type: "error", ...error }], error, durationMs: 0 };
     }
+    const datasetRoot = options.datasetRoot ?? datasetRootFor(allCode);
     const worker = this.ensureWorker();
     const id = this.nextId++;
     return new Promise<RunResult>((resolve) => {
@@ -249,6 +262,7 @@ export class PythonRuntime {
         code,
         namespace: options.namespace,
         files,
+        datasetRoot,
         tests,
       } satisfies WorkerRequest);
     });

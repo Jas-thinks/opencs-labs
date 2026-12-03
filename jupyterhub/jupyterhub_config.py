@@ -257,17 +257,21 @@ if SPAWNER == "local":
     c.Spawner.default_url = "/lab"
     c.Spawner.http_timeout = int(_env("OPENCE_SPAWN_HTTP_TIMEOUT", "180"))
     c.Spawner.start_timeout = int(_env("OPENCE_SPAWN_START_TIMEOUT", "120"))
-    # Root each server at the user's own directory. Rooting it at the shared
-    # home tree let every student browse every other student's notebooks.
-    c.Spawner.notebook_dir = os.path.join(_home, "{username}")
+    # Each server is rooted at the user's own directory. Rooting it at the
+    # shared home tree let every student browse every other student's
+    # notebooks. OpenCSLocalSpawner.start() sets the per-user value; this is
+    # only the fallback (Spawner traits do not reliably expand "{username}").
+    c.Spawner.notebook_dir = _home
     # One BLAS/OpenMP thread per kernel: the node has a 1-CPU cgroup, and the
     # libraries otherwise size thread pools from the host's 120 visible cores,
-    # which costs memory and thrashes the single CPU.
+    # which costs memory and thrashes the single CPU. MALLOC_ARENA_MAX bounds
+    # glibc arenas inside the 512 MiB container.
     c.Spawner.environment = {
         "OMP_NUM_THREADS": "1",
         "OPENBLAS_NUM_THREADS": "1",
         "MKL_NUM_THREADS": "1",
         "NUMEXPR_MAX_THREADS": "1",
+        "MALLOC_ARENA_MAX": "2",
     }
 elif SPAWNER == "docker":
     c.JupyterHub.spawner_class = "dockerspawner.DockerSpawner"

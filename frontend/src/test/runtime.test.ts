@@ -1,5 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
-import { referencedDatasetFiles, type WorkerRequest, type WorkerResponse } from "../runtime/protocol";
+import {
+  DATASET_MOUNT,
+  DATASET_SERVING_MOUNT,
+  datasetRootFor,
+  referencedDatasetFiles,
+  type WorkerRequest,
+  type WorkerResponse,
+} from "../runtime/protocol";
 import { PythonRuntime } from "../runtime/runtime";
 
 class FakeWorker {
@@ -41,6 +48,12 @@ describe("referencedDatasetFiles", () => {
   it("rejects traversal", () => {
     expect(referencedDatasetFiles("/opt/opencs/datasets/a/v1/../../etc")).toEqual([]);
   });
+  it("recognises the cluster serving path and picks its mount root", () => {
+    const code = `pd.read_csv("/home/student/opencs/datasets/serving/iris/v1/iris.csv")`;
+    expect(referencedDatasetFiles(code)).toEqual(["iris/v1/iris.csv"]);
+    expect(datasetRootFor(code)).toBe(DATASET_SERVING_MOUNT);
+    expect(datasetRootFor("/opt/opencs/datasets/tips/v1/tips.csv")).toBe(DATASET_MOUNT);
+  });
 });
 
 describe("PythonRuntime", () => {
@@ -78,6 +91,21 @@ describe("PythonRuntime", () => {
     await vi.advanceTimersByTimeAsync(1);
     expect(runtime.generation).toBe(generation + 1);
     vi.useRealTimers();
+  });
+
+  it("merges document files and forwards the serving mount root", async () => {
+    const worker = echoWorker();
+    const runtime = new PythonRuntime(() => worker as never);
+    await runtime.run("x = 1", {
+      namespace: "grading",
+      files: ["iris/v1/iris.csv"],
+      datasetRoot: DATASET_SERVING_MOUNT,
+    });
+    const run = worker.sent.find((m) => m.type === "run");
+    expect(run).toMatchObject({
+      files: ["iris/v1/iris.csv"],
+      datasetRoot: DATASET_SERVING_MOUNT,
+    });
   });
 
   it("sends tests for checks in a separate namespace", async () => {

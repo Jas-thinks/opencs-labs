@@ -11,6 +11,7 @@
 import type { NotebookOutput } from "../api/types";
 import {
   DATASET_MOUNT,
+  DATASET_PREFIXES,
   PYODIDE_VERSION,
   type CheckResult,
   type RunError,
@@ -26,6 +27,7 @@ type Pyodide = {
   FS: {
     mkdirTree: (path: string) => void;
     writeFile: (path: string, data: Uint8Array) => void;
+    symlink?: (target: string, path: string) => void;
     analyzePath: (path: string) => { exists: boolean };
   };
   globals: { get: (name: string) => (...args: unknown[]) => PyProxy };
@@ -227,16 +229,32 @@ async function boot(): Promise<Pyodide> {
   return py;
 }
 
-async function mount(py: Pyodide, files: string[]) {
+async function mount(py: Pyodide, files: string[], root: string = DATASET_MOUNT) {
+  // Mount under the root the notebook was authored for, and expose the same
+  // file at every other known root (symlink, so large datasets are not copied).
+  const roots = [...new Set([root, ...DATASET_PREFIXES])];
+  const primary = roots[0];
   for (const rel of files) {
-    if (mounted.has(rel)) continue;
+    const key = `${primary}\u0000${rel}`;
+    if (mounted.has(key)) continue;
     const response = await fetch(new URL(`/dataset-files/${rel}`, self.location.origin).href);
     if (!response.ok) throw new Error(`dataset file not available: ${rel} (HTTP ${response.status})`);
     const bytes = new Uint8Array(await response.arrayBuffer());
-    const target = `${DATASET_MOUNT}/${rel}`;
+    const target = `${primary}/${rel}`;
     py.FS.mkdirTree(target.slice(0, target.lastIndexOf("/")));
     py.FS.writeFile(target, bytes);
-    mounted.add(rel);
+    for (const other of roots.slice(1)) {
+      const alias = `${other}/${rel}`;
+      if (alias === target) continue;
+      try {
+        py.FS.mkdirTree(alias.slice(0, alias.lastIndexOf("/")));
+        if (py.FS.symlink) py.FS.symlink(target, alias);
+        else if (bytes.byteLength <= 1024 * 1024) py.FS.writeFile(alias, bytes);
+      } catch {
+        // A failed alias must not block the primary mount.
+      }
+    }
+    mounted.add(key);
   }
 }
 
@@ -259,7 +277,7 @@ async function handle(request: WorkerRequest) {
   }
   const started = performance.now();
   try {
-    await mount(py, request.files);
+    await mount(py, request.files, request.datasetRoot || DATASET_MOUNT);
     const imports = [request.code, ...(request.tests ?? []).map((t) => t.code)].join("\n");
     await py.loadPackagesFromImports(imports, { messageCallback: () => {} });
     post({ type: "executing", id: request.id });

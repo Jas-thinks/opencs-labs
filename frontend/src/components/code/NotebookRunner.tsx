@@ -1,6 +1,11 @@
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { NotebookDocument, NotebookOutput } from "../../api/types";
-import { getRuntime, useRuntimeStatus } from "../../runtime/runtime";
+import { datasetAllFiles, getRuntime, useRuntimeStatus } from "../../runtime/runtime";
+import {
+  datasetRootFor,
+  referencedDatasetDirs,
+  referencedDatasetFiles,
+} from "../../runtime/protocol";
 import { Prose } from "../Blocks";
 import { OutputView, joinSource } from "../NotebookView";
 import { CodeEditor } from "./CodeEditor";
@@ -39,17 +44,57 @@ export function NotebookRunner({ document, namespace }: { document: NotebookDocu
   const cancel = useRef(false);
   const codeIndexes = cells.map((c, i) => (c.cell_type === "code" ? i : -1)).filter((i) => i >= 0);
 
+  // Datasets are a property of the notebook, not of one cell: mount every file
+  // referenced anywhere before the first run, under the root the notebook was
+  // authored for (the cluster uses /home/student/opencs/datasets/serving).
+  const documentSource = useMemo(
+    () => cells.map((cell) => joinSource(cell.source)).join("\n"),
+    [cells],
+  );
+  const directFiles = useMemo(() => referencedDatasetFiles(documentSource), [documentSource]);
+  const datasetDirs = useMemo(() => referencedDatasetDirs(documentSource), [documentSource]);
+  const datasetRoot = useMemo(() => datasetRootFor(documentSource), [documentSource]);
+  const [dirFiles, setDirFiles] = useState<string[]>([]);
+  useEffect(() => {
+    let active = true;
+    if (datasetDirs.length === 0) {
+      setDirFiles([]);
+      return () => {
+        active = false;
+      };
+    }
+    Promise.all(datasetDirs.map((key) => datasetAllFiles(key)))
+      .then((groups) => {
+        if (active) setDirFiles([...new Set(groups.flat())]);
+      })
+      .catch(() => {
+        if (active) setDirFiles([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, [datasetDirs]);
+  const mountFiles = useMemo(
+    () => [...new Set([...directFiles, ...dirFiles])],
+    [directFiles, dirFiles],
+  );
+
   const patch = (index: number, next: Partial<CellState>) =>
     setState((cur) => ({ ...cur, [index]: { ...cur[index], ...next } }));
 
   const runCell = useCallback(
     async (index: number, code: string) => {
       patch(index, { status: "running" });
-      const result = await runtime.run(neutraliseMagics(code), { namespace, timeoutMs: 30_000 });
+      const result = await runtime.run(neutraliseMagics(code), {
+        namespace,
+        timeoutMs: 30_000,
+        files: mountFiles,
+        datasetRoot,
+      });
       patch(index, { status: result.ok ? "ok" : "error", outputs: result.outputs, durationMs: result.durationMs });
       return result;
     },
-    [namespace, runtime],
+    [datasetRoot, mountFiles, namespace, runtime],
   );
 
   async function runAll() {
@@ -78,6 +123,9 @@ export function NotebookRunner({ document, namespace }: { document: NotebookDocu
 
   const done = codeIndexes.filter((i) => state[i].status === "ok").length;
   const failed = codeIndexes.find((i) => state[i].status === "error");
+  const savedExecuted = codeIndexes.filter((i) => cells[i].execution_count != null).length;
+  const savedOutputs = codeIndexes.filter((i) => (cells[i].outputs ?? []).length > 0).length;
+  const showSavedSummary = done === 0 && !running && failed === undefined;
 
   return (
     <div className="nb nb-runner">
@@ -85,7 +133,9 @@ export function NotebookRunner({ document, namespace }: { document: NotebookDocu
         <div className="small dim">
           {status.status === "loading"
             ? status.message || "Starting Python…"
-            : `${done}/${codeIndexes.length} code cells ran in this browser`}
+            : showSavedSummary
+              ? `Showing the submitted notebook · ${savedExecuted}/${codeIndexes.length} code cells executed${savedOutputs ? ` · ${savedOutputs} with saved outputs` : ""}`
+              : `${done}/${codeIndexes.length} code cells ran in this browser`}
           {failed !== undefined && <span style={{ color: "var(--red)" }}> · stopped at cell {failed + 1}</span>}
         </div>
         <div className="row" style={{ gap: 6 }}>
@@ -125,7 +175,7 @@ export function NotebookRunner({ document, namespace }: { document: NotebookDocu
           <div key={index} className={`nb-cell runner-cell is-${s.status}`} data-code-cell="">
             <div className="spread">
               <div className="nb-prompt">
-                In [{s.status === "running" ? "*" : s.status === "ok" || s.status === "error" ? codeIndexes.indexOf(index) + 1 : " "}]:
+                In [{s.status === "running" ? "*" : s.status === "ok" || s.status === "error" ? codeIndexes.indexOf(index) + 1 : cell.execution_count ?? " "}]:
                 {s.durationMs !== undefined && s.status !== "running" && (
                   <span className="dim"> {(s.durationMs / 1000).toFixed(2)} s</span>
                 )}
@@ -145,6 +195,16 @@ export function NotebookRunner({ document, namespace }: { document: NotebookDocu
               onRun={() => !running && runCell(index, s.code)}
               label={`Cell ${index + 1}`}
             />
+            {submitted.length > 0 && (
+              <div className="nb-outputs runner-submitted">
+                <div className="runner-tag">
+                  Submitted output{cell.execution_count != null ? ` · In [${cell.execution_count}]` : ""}
+                </div>
+                {submitted.map((output, i) => (
+                  <OutputView key={i} output={output} />
+                ))}
+              </div>
+            )}
             {s.outputs && s.outputs.length > 0 && (
               <div className="nb-outputs">
                 <div className="runner-tag">Output in your browser</div>
@@ -152,16 +212,6 @@ export function NotebookRunner({ document, namespace }: { document: NotebookDocu
                   <OutputView key={i} output={output} />
                 ))}
               </div>
-            )}
-            {submitted.length > 0 && (
-              <details className="runner-submitted" open={!s.outputs}>
-                <summary>Submitted output</summary>
-                <div className="nb-outputs">
-                  {submitted.map((output, i) => (
-                    <OutputView key={i} output={output} />
-                  ))}
-                </div>
-              </details>
             )}
           </div>
         );
